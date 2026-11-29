@@ -28,7 +28,7 @@ lint:
 	  $(VERILATOR) --lint-only -Wall --language 1364-2005 -Irtl -y rtl $$f || exit 1; \
 	done
 
-TBS := tb_gddr5_cmd_enc tb_gddr5_bank_fsm tb_gddr5_act_window tb_gddr5_timing tb_gddr5_sched tb_gddr5_req_fifo tb_gddr5_addr_map
+TBS := tb_gddr5_cmd_enc tb_gddr5_bank_fsm tb_gddr5_act_window tb_gddr5_timing tb_gddr5_sched tb_gddr5_req_fifo tb_gddr5_addr_map tb_gddr5_refresh
 
 sim: $(addprefix $(BUILD)/,$(addsuffix .log,$(TBS)))
 
@@ -72,6 +72,10 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=timing TAG=_odd PARAMS="$(TIM_ODD)"
 	$(MAKE) -C tests_cocotb DUT=sched
 	$(MAKE) -C tests_cocotb DUT=sched TAG=_ap PARAMS="-Pgddr5_sched.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_cocotb DUT=refresh TAG=_a PARAMS="-Pgddr5_refresh.TREFIPB=20 -Pgddr5_refresh.MAX_DEBT=4 -Pgddr5_refresh.URGENT_DEBT=3 -Pgddr5_refresh.TRFCPB=5 -Pgddr5_refresh.TRREFD=2"
+	$(MAKE) -C tests_cocotb DUT=refresh TAG=_b PARAMS="-Pgddr5_refresh.TREFIPB=7 -Pgddr5_refresh.MAX_DEBT=8 -Pgddr5_refresh.URGENT_DEBT=6 -Pgddr5_refresh.TRFCPB=3 -Pgddr5_refresh.TRREFD=1"
+	$(MAKE) -C tests_cocotb DUT=refresh TAG=_c PARAMS="-Pgddr5_refresh.TREFIPB=1 -Pgddr5_refresh.MAX_DEBT=2 -Pgddr5_refresh.URGENT_DEBT=1 -Pgddr5_refresh.TRFCPB=1 -Pgddr5_refresh.TRREFD=0"
+	$(MAKE) -C tests_cocotb DUT=refresh TAG=_e PARAMS="-Pgddr5_refresh.TREFIPB=11 -Pgddr5_refresh.MAX_DEBT=31 -Pgddr5_refresh.URGENT_DEBT=20 -Pgddr5_refresh.TRFCPB=9 -Pgddr5_refresh.TRREFD=4"
 	$(MAKE) -C tests_cocotb DUT=addr_map TAG=_m0 PARAMS="-Pgddr5_addr_map.MODE=0 -Pgddr5_addr_map.XOR_BANK=0"
 	$(MAKE) -C tests_cocotb DUT=addr_map TAG=_m1 PARAMS="-Pgddr5_addr_map.MODE=1 -Pgddr5_addr_map.XOR_BANK=0"
 	$(MAKE) -C tests_cocotb DUT=addr_map TAG=_m0x PARAMS="-Pgddr5_addr_map.MODE=0 -Pgddr5_addr_map.XOR_BANK=1"
