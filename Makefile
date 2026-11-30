@@ -18,6 +18,8 @@ CORE_W32   := -Pgddr5_ctrl_core.TRCDRD=2 -Pgddr5_ctrl_core.TRCDWR=2 -Pgddr5_ctrl
 
 TOP_SMALL := -Pgddr5_ctrl_top.TRCDRD=4 -Pgddr5_ctrl_top.TRCDWR=3 -Pgddr5_ctrl_top.TRAS=8 -Pgddr5_ctrl_top.TRC=14 -Pgddr5_ctrl_top.TRP=4 -Pgddr5_ctrl_top.TRTP=2 -Pgddr5_ctrl_top.TW2PRE=6 -Pgddr5_ctrl_top.TRFCPB=10 -Pgddr5_ctrl_top.TRRDS=2 -Pgddr5_ctrl_top.TRRDL=3 -Pgddr5_ctrl_top.TFAW=10 -Pgddr5_ctrl_top.T32AW=100 -Pgddr5_ctrl_top.TCCDS=2 -Pgddr5_ctrl_top.TCCDL=4 -Pgddr5_ctrl_top.TW2RS=6 -Pgddr5_ctrl_top.TW2RL=8 -Pgddr5_ctrl_top.TRTW=5 -Pgddr5_ctrl_top.TPPD=2
 
+REF_BASE := -Pgddr5_ctrl_core.TRCDRD=4 -Pgddr5_ctrl_core.TRCDWR=3 -Pgddr5_ctrl_core.TRAS=8 -Pgddr5_ctrl_core.TRC=14 -Pgddr5_ctrl_core.TRP=4 -Pgddr5_ctrl_core.TRTP=2 -Pgddr5_ctrl_core.TW2PRE=6 -Pgddr5_ctrl_core.TRFCPB=10 -Pgddr5_ctrl_core.TRRDS=2 -Pgddr5_ctrl_core.TRRDL=3 -Pgddr5_ctrl_core.TFAW=10 -Pgddr5_ctrl_core.T32AW=100 -Pgddr5_ctrl_core.TCCDS=2 -Pgddr5_ctrl_core.TCCDL=4 -Pgddr5_ctrl_core.TW2RS=6 -Pgddr5_ctrl_core.TW2RL=8 -Pgddr5_ctrl_core.TRTW=5 -Pgddr5_ctrl_core.TPPD=2
+
 .PHONY: all lint sim cocotb clean
 
 all: lint sim cocotb
@@ -85,6 +87,10 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d1 PARAMS="-Pgddr5_req_fifo.DEPTH=1"
 	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d16 PARAMS="-Pgddr5_req_fifo.DEPTH=16 -Pgddr5_req_fifo.WIDTH=26"
 	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d5 PARAMS="-Pgddr5_req_fifo.DEPTH=5 -Pgddr5_req_fifo.WIDTH=7"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref TAG=_a PARAMS="$(REF_BASE) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFIPB=30 -Pgddr5_ctrl_core.MAX_DEBT=8 -Pgddr5_ctrl_core.URGENT_DEBT=5 -Pgddr5_ctrl_core.TRREFD=3"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref TAG=_b PARAMS="$(REF_BASE) -Pgddr5_ctrl_core.AUTO_PRECHARGE=1 -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFIPB=50 -Pgddr5_ctrl_core.MAX_DEBT=6 -Pgddr5_ctrl_core.URGENT_DEBT=4 -Pgddr5_ctrl_core.TRREFD=2"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref TAG=_c PARAMS="$(REF_BASE) -Pgddr5_ctrl_core.TPPD=8 -Pgddr5_ctrl_core.TRRDL=9 -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFIPB=60 -Pgddr5_ctrl_core.MAX_DEBT=8 -Pgddr5_ctrl_core.URGENT_DEBT=6 -Pgddr5_ctrl_core.TRREFD=8"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref TAG=_d PARAMS="$(REF_BASE) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFIPB=12 -Pgddr5_ctrl_core.MAX_DEBT=3 -Pgddr5_ctrl_core.URGENT_DEBT=2 -Pgddr5_ctrl_core.TRREFD=3"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_m0 PARAMS="-Pgddr5_ctrl_top.MAP_MODE=0"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_xap PARAMS="-Pgddr5_ctrl_top.MAP_XOR=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"
