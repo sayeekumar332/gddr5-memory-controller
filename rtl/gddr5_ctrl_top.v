@@ -9,7 +9,8 @@
 // the FIFO holds decoded requests of {write, bank, row, col}. The core takes
 // them in order. Same-address ordering is therefore preserved.
 //
-// Not included yet (later steps): refresh, initialization and mode registers,
+// Refresh is optional (REFRESH_EN, off by default). Not included yet (later
+// steps): initialization and mode registers,
 // training, data paths, PHY. All timing parameters are forwarded to the core.
 // -----------------------------------------------------------------------------
 module gddr5_ctrl_top #(
@@ -17,6 +18,12 @@ module gddr5_ctrl_top #(
     parameter MAP_MODE   = 1,
     parameter MAP_XOR    = 0,
     parameter AUTO_PRECHARGE = 0,
+    // refresh
+    parameter REFRESH_EN   = 0,
+    parameter TREFIPB      = 244,
+    parameter MAX_DEBT     = 8,
+    parameter URGENT_DEBT  = 6,
+    parameter TRREFD       = 6,
     // gddr5_bank_fsm
     parameter TRCDRD = 12,
     parameter TRCDWR = 8,
@@ -83,7 +90,9 @@ module gddr5_ctrl_top #(
     output wire [15:0] bank_idle,
     output wire        err_bank,
     output wire        err_timing,
-    output wire        err_enc
+    output wire        err_enc,
+    output wire [4:0]  ref_debt,
+    output wire        err_refresh
 );
 
     // ---- address map ----------------------------------------------------------
@@ -114,6 +123,8 @@ module gddr5_ctrl_top #(
 
     gddr5_ctrl_core #(
         .AUTO_PRECHARGE(AUTO_PRECHARGE),
+        .REFRESH_EN(REFRESH_EN), .TREFIPB(TREFIPB), .MAX_DEBT(MAX_DEBT),
+        .URGENT_DEBT(URGENT_DEBT), .TRREFD(TRREFD),
         .TRCDRD(TRCDRD), .TRCDWR(TRCDWR), .TRAS(TRAS), .TRC(TRC), .TRP(TRP),
         .TRTP(TRTP), .TW2PRE(TW2PRE), .TRFCPB(TRFCPB),
         .BG_ENABLE(BG_ENABLE), .GROUP_LSB(GROUP_LSB),
@@ -132,7 +143,8 @@ module gddr5_ctrl_top #(
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),
         .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank), .cmd_addr(cmd_addr),
         .busy(c_busy), .req_done(req_done), .bank_idle(bank_idle),
-        .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc));
+        .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc),
+        .ref_debt(ref_debt), .err_refresh(err_refresh));
 
     assign busy = c_busy || f_valid;
 
