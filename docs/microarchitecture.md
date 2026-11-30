@@ -343,6 +343,8 @@ Inputs: request queue entries (from `gddr5_host_if` through `gddr5_addr_map`), b
 
 **Controller core (rev 0.3).** `gddr5_ctrl_core` joins the command path: `gddr5_sched`, sixteen `gddr5_bank_fsm`, `gddr5_timing` and `gddr5_cmd_enc`. A request goes in on a valid/ready handshake and the encoded command pins come out one cycle after the command is chosen. The core adds no policy of its own. It is verified end to end in `tests_cocotb/test_ctrl_core.py`, which checks the issued command sequence against an independent open-row tracker, every command against the bank and cross-bank reference models, and the encoder pins against the encoder reference. It runs in six parameter sets, including two with a tight tFAW and t32AW so that the activate windows bind in an in-order stream.
 
+**Refresh integration (rev 0.4).** `gddr5_ctrl_core` can include `gddr5_refresh` (`REFRESH_EN=1`). A refresh takes the command bus ahead of the scheduler, an urgent debt holds the scheduler and precharges a bank that blocks the refresh, and the core keeps ACTIVE-to-REFPB and REFPB-to-ACTIVE spacing. It is off by default until initialization exists. See `rtl/gddr5_ctrl_core_README.md`.
+
 **One command per CK.** The scheduler chooses at most one command each cycle. Because of F2, every command is accompanied by its two-phase address, which `gddr5_cmd_enc` produces.
 
 ### 6.6 `gddr5_refresh` — refresh, self-refresh, power-down
