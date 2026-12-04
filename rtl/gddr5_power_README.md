@@ -111,7 +111,7 @@ A mutation check on `gddr5_power.v` (28 mutants) was caught except for one equiv
 - With `POWER_EN = 1` the CKE# pin comes from this module and `cke_n_in` is ignored after init. Ports `pd_req`, `sr_req`, `train_done`, `in_pd`, `in_sr`, `need_train` are new.
 - The wrapper derives `TCKE`, `TPD`, `TXPN` from the speed grade (the 1.35 V table is ambiguous; the larger reading is used), `TRDSRE` = CL+2, `TWRSRE` = WL+2+1+max(tDAL, CRCWL+2) and `TXSNRW` = tRFC.
 - Verified by `tests_cocotb/test_top_power.py` (bus and pin protocol checker; `DUT=top_power`, `DUT=hynix_power`).
-- WCK2CK training after self-refresh exit is not performed; `need_train` and `train_done` are the hooks.
+- WCK2CK training after self-refresh exit is done by `gddr5_wck_train` when `WCK_TRAIN_EN = 1` in the top level (`need_train` starts it, its `done` is `train_done`); without it `need_train` and `train_done` are open hooks.
 - Active power-down, the PLL-off power-down option and the LP2 bit (MR5) are not used.
 - The clock may be stopped after `TCKSRE` in self-refresh; stopping and restarting it is outside the controller.
 - The datasheet text and Figure 74 differ in naming (tXS, tXSNRW, tXSRW); the AC table's tXSNRW (= tRFC) is used for the wait before the exit REFRESH, and the total before the first command that can be READ or WRITE is `TXSNRW + TRFC`, which is at least tXSRW (tRFC + tRCD) when `TRFC` is at least tRCD.

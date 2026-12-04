@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 // gddr5_wck_ch: one WCK2CK phase channel (WCK01 or WCK23).
 //
 // go_chk   : confirm the starting reading. CONFIRM consecutive samples of
