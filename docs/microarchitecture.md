@@ -201,6 +201,10 @@ A simple register bus for software or a testbench to set modes and read status.
 ### 6.1 `gddr5_init_mrs` — power-up and mode-register programming
 **Spec basis:** §3.1 (power-up), §3.2 (initialization with stable power), §3.3 (Vendor ID), §6.
 
+**Implemented (rev 0.6):** `gddr5_init` runs the controller side of the SK hynix power-up sequence with a caller-supplied mode-register table: [`rtl/gddr5_init_README.md`](../rtl/gddr5_init_README.md). It is connected in `gddr5_ctrl_top` and the Hynix wrapper (`INIT_EN`); address training, the vendor-ID read and the register-value generation are open.
+
+**Power (rev 1.0).** `gddr5_power` (power-down, self-refresh) is connected in `gddr5_ctrl_top` and the Hynix wrapper (`POWER_EN`, off by default): [`rtl/gddr5_power_README.md`](../rtl/gddr5_power_README.md). WCK2CK training after self-refresh exit is open (`need_train`/`train_done` hooks).
+
 Responsibilities:
 - Sequence the device pins through the power-up steps the controller owns: stable clock, RESET_n low with NOPs, the 200 µs waits, setting CKE_n for the ADD/CMD termination setting and releasing RESET_n so the device latches its mode, then NOPs and PRECHARGE ALL.
 - Program every mode register in the order the standard allows, honoring tMRD after each.
@@ -339,6 +343,10 @@ Inputs: request queue entries (from `gddr5_host_if` through `gddr5_addr_map`), b
 
 **Policy (release 1):** open-page, row-hit first, then oldest first. Reads and writes are batched to reduce bus turnaround (tRTW and tWTR penalties); the batch size is a CSR parameter. Same-address ordering is preserved. Anything more advanced (priority classes, QoS) is out of scope for release 1.
 
+**Release-1 step (rev 0.3).** The first implementation, `gddr5_sched`, is the in-order subset: it works one decoded request at a time, in arrival order, and issues a column command on a row hit, PRECHARGE then ACTIVE on a row miss, or ACTIVE on an empty bank. A command issues only when both the bank's own flag (`gddr5_bank_fsm`) and the cross-bank flag (`gddr5_timing`) are high. A `hold` input lets the initialization, refresh and training sequencers take the command bus. An `AUTO_PRECHARGE` parameter selects open-page or auto-precharge on every column command. Row-hit-first reordering over a request queue, batching, and the refresh priority above are added in later steps.
+
+**Controller core (rev 0.3).** `gddr5_ctrl_core` joins the command path: `gddr5_sched`, sixteen `gddr5_bank_fsm`, `gddr5_timing` and `gddr5_cmd_enc`. A request goes in on a valid/ready handshake and the encoded command pins come out one cycle after the command is chosen. The core adds no policy of its own. It is verified end to end in `tests_cocotb/test_ctrl_core.py`, which checks the issued command sequence against an independent open-row tracker, every command against the bank and cross-bank reference models, and the encoder pins against the encoder reference. It runs in six parameter sets, including two with a tight tFAW and t32AW so that the activate windows bind in an in-order stream.
+
 **One command per CK.** The scheduler chooses at most one command each cycle. Because of F2, every command is accompanied by its two-phase address, which `gddr5_cmd_enc` produces.
 
 ### 6.6 `gddr5_refresh` — refresh, self-refresh, power-down
@@ -347,8 +355,11 @@ Inputs: request queue entries (from `gddr5_host_if` through `gddr5_addr_map`), b
 **Refresh**
 - Maintains a **refresh debt counter** incremented every tREFI. The device allows up to eight postponed refreshes (F8), so the controller may defer when busy but must issue before debt reaches the limit. The maximum spacing between two REFRESH commands is 9 × tREFI.
 - Before an all-bank REFRESH, it asks the scheduler to precharge all banks. After REFRESH, no command is issued until tRFC has elapsed. The standard also advises NOPs only during the tKO calibration window after a refresh.
+- **All-bank scheduler (rev 0.4).** `gddr5_refresh_ab` implements the all-bank case: [`rtl/gddr5_refresh_ab_README.md`](../rtl/gddr5_refresh_ab_README.md). `gddr5_ctrl_core` uses it when `REFRESH_EN = 1` and issues PRECHARGE ALL and REFRESH itself ([core README, Section 5.1](../rtl/gddr5_ctrl_core_README.md)).
 - **Per-bank refresh** (REFPB) is used when enabled in MR8 and supported by the vendor. REF and REFPB are distinguished by address pin A8. The target bank must be idle, and the per-bank interval is tREFIPB.
 - The standard allows training commands (WRTR, RDTR, LDFF) to run in parallel with refresh after tREFTR if MR5 bit A2 is 0; the controller exposes this to `gddr5_training` as an optional mode.
+
+**Implemented (rev 0.9):** `gddr5_power` sequences precharge power-down and self-refresh entry and exit: [`rtl/gddr5_power_README.md`](../rtl/gddr5_power_README.md). It is not yet connected to `gddr5_ctrl_top`.
 
 **Self-refresh** (§7.16)
 - *Entry:* all banks precharged and tRP met, last read/write data (and CRC) complete (tRDSRE / tWRSRE). The entry command looks like a REFRESH with CKE_n driven high. After entry the controller sends NOPs for tCKSRE. Clocks may then be stopped or changed.
@@ -553,7 +564,7 @@ These are deliberate gaps in revision 0.1, not hidden assumptions.
 | O3 | READ timing and DQ preamble details (§7.9, §7.10) | Read and add data-window timing diagrams |
 | O4 | Address training and WCK2CK protocol details (§5.2, §5.3) | Read in full; write `docs/training_algorithm.md` |
 | O5 | Exact MR field definitions (§6.1–6.11) | Generate a field table from the standard when writing `gddr5_csr` |
-| O6 | Timing values per speed bin | Not copied from the standard; supplied as parameters from a vendor datasheet |
+| O6 | Timing values per speed bin | Not copied from the standard; supplied as parameters from a vendor datasheet. First device: [SK hynix H5GQ2H24AFR](devices/sk-hynix-h5gq2h24afr.md), wrapper `gddr5_h5gq2h24afr` |
 | O7 | Power-down, frequency change, DVS and DCC details (§7.18, §7.22–7.25) | Read when those phases start |
 | O8 | Scheduler tuning (batch size, idle timeout) | Decide empirically in phase 2 |
 | O9 | Default speed grade | Pick the slowest rated grade first to make timing easy to close |
@@ -568,3 +579,10 @@ Decisions to confirm with the project owner: default density (8 Gb x32 assumed),
 |---|---|---|
 | 0.1 | 2026-11-18 | Initial draft from JESD212C.01 sections 2–8 (see Section 14 for what remains) |
 | 0.2 | 2026-11-19 | Section 6.7 rewritten from Table 17 (full command encodings including write-mask variants, training commands, auto-precharge polarity); open items O1, O2 narrowed |
+| 0.3 | 2026-12-04 | Device profile for the SK hynix H5GQ2H24AFR (geometry parameters on `gddr5_ctrl_top`, `gddr5_h5gq2h24afr` wrapper); O6 points to it |
+| 0.4 | 2026-12-04 | `gddr5_refresh_ab` (all-bank refresh scheduler) added; Section 6.6 points to it |
+| 0.5 | 2026-12-04 | All-bank refresh connected to `gddr5_ctrl_core` (`REFRESH_EN`); PRECHARGE ALL and REFRESH issue from the core; Hynix wrapper enables it |
+| 0.6 | 2026-12-04 | `gddr5_init` (power-up sequencer) added; `gddr5_ctrl_core` gets an external command port; Section 6.1 points to it |
+| 0.7 | 2026-12-04 | `gddr5_init` connected in `gddr5_ctrl_top` and the Hynix wrapper (`INIT_EN`); `gddr5_ctrl_core` gets a refresh-pause input (`ref_sync`) |
+| 0.8 | 2026-12-04 | Hynix wrapper generates the mode-register table for the power-up sequence (MR0 to MR7) |
+| 0.9 | 2026-12-04 | `gddr5_power` (power-down and self-refresh manager) added; `gddr5_ctrl_core` gets `drain` and `all_idle`; Section 6.6 points to it |

@@ -12,6 +12,12 @@ VERILATOR ?= verilator
 RTL_FILES := $(filter-out %.vh,$(wildcard rtl/*.v))
 BUILD     := build
 
+CORE_SMALL := -Pgddr5_ctrl_core.TRCDRD=4 -Pgddr5_ctrl_core.TRCDWR=3 -Pgddr5_ctrl_core.TRAS=8 -Pgddr5_ctrl_core.TRC=14 -Pgddr5_ctrl_core.TRP=4 -Pgddr5_ctrl_core.TRTP=2 -Pgddr5_ctrl_core.TW2PRE=6 -Pgddr5_ctrl_core.TRFCPB=10 -Pgddr5_ctrl_core.TRRDS=2 -Pgddr5_ctrl_core.TRRDL=3 -Pgddr5_ctrl_core.TFAW=10 -Pgddr5_ctrl_core.T32AW=100 -Pgddr5_ctrl_core.TCCDS=2 -Pgddr5_ctrl_core.TCCDL=4 -Pgddr5_ctrl_core.TW2RS=6 -Pgddr5_ctrl_core.TW2RL=8 -Pgddr5_ctrl_core.TRTW=5 -Pgddr5_ctrl_core.TPPD=2
+CORE_FAW   := -Pgddr5_ctrl_core.TRCDRD=2 -Pgddr5_ctrl_core.TRCDWR=2 -Pgddr5_ctrl_core.TRAS=4 -Pgddr5_ctrl_core.TRC=8 -Pgddr5_ctrl_core.TRP=2 -Pgddr5_ctrl_core.TRTP=1 -Pgddr5_ctrl_core.TW2PRE=3 -Pgddr5_ctrl_core.TRFCPB=10 -Pgddr5_ctrl_core.TRRDS=1 -Pgddr5_ctrl_core.TRRDL=2 -Pgddr5_ctrl_core.TFAW=24 -Pgddr5_ctrl_core.T32AW=60 -Pgddr5_ctrl_core.TCCDS=1 -Pgddr5_ctrl_core.TCCDL=2 -Pgddr5_ctrl_core.TW2RS=2 -Pgddr5_ctrl_core.TW2RL=3 -Pgddr5_ctrl_core.TRTW=3 -Pgddr5_ctrl_core.TPPD=1
+CORE_W32   := -Pgddr5_ctrl_core.TRCDRD=2 -Pgddr5_ctrl_core.TRCDWR=2 -Pgddr5_ctrl_core.TRAS=4 -Pgddr5_ctrl_core.TRC=8 -Pgddr5_ctrl_core.TRP=2 -Pgddr5_ctrl_core.TRTP=1 -Pgddr5_ctrl_core.TW2PRE=3 -Pgddr5_ctrl_core.TRFCPB=10 -Pgddr5_ctrl_core.TRRDS=1 -Pgddr5_ctrl_core.TRRDL=2 -Pgddr5_ctrl_core.TFAW=8 -Pgddr5_ctrl_core.T32AW=150 -Pgddr5_ctrl_core.TCCDS=1 -Pgddr5_ctrl_core.TCCDL=2 -Pgddr5_ctrl_core.TW2RS=2 -Pgddr5_ctrl_core.TW2RL=3 -Pgddr5_ctrl_core.TRTW=3 -Pgddr5_ctrl_core.TPPD=1
+
+TOP_SMALL := -Pgddr5_ctrl_top.TRCDRD=4 -Pgddr5_ctrl_top.TRCDWR=3 -Pgddr5_ctrl_top.TRAS=8 -Pgddr5_ctrl_top.TRC=14 -Pgddr5_ctrl_top.TRP=4 -Pgddr5_ctrl_top.TRTP=2 -Pgddr5_ctrl_top.TW2PRE=6 -Pgddr5_ctrl_top.TRFCPB=10 -Pgddr5_ctrl_top.TRRDS=2 -Pgddr5_ctrl_top.TRRDL=3 -Pgddr5_ctrl_top.TFAW=10 -Pgddr5_ctrl_top.T32AW=100 -Pgddr5_ctrl_top.TCCDS=2 -Pgddr5_ctrl_top.TCCDL=4 -Pgddr5_ctrl_top.TW2RS=6 -Pgddr5_ctrl_top.TW2RL=8 -Pgddr5_ctrl_top.TRTW=5 -Pgddr5_ctrl_top.TPPD=2
+
 .PHONY: all lint sim cocotb clean
 
 all: lint sim cocotb
@@ -22,7 +28,7 @@ lint:
 	  $(VERILATOR) --lint-only -Wall --language 1364-2005 -Irtl -y rtl $$f || exit 1; \
 	done
 
-TBS := tb_gddr5_cmd_enc tb_gddr5_bank_fsm tb_gddr5_act_window tb_gddr5_timing
+TBS := tb_gddr5_cmd_enc tb_gddr5_bank_fsm tb_gddr5_act_window tb_gddr5_timing tb_gddr5_sched tb_gddr5_req_fifo tb_gddr5_addr_map tb_gddr5_refresh tb_gddr5_h5gq2h24afr tb_gddr5_refresh_ab tb_gddr5_init
 
 sim: $(addprefix $(BUILD)/,$(addsuffix .log,$(TBS)))
 
@@ -64,6 +70,77 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=timing TAG=_nobg PARAMS="$(TIM_NOBG)"
 	$(MAKE) -C tests_cocotb DUT=timing TAG=_lsb1 PARAMS="$(TIM_LSB1)"
 	$(MAKE) -C tests_cocotb DUT=timing TAG=_odd PARAMS="$(TIM_ODD)"
+	$(MAKE) -C tests_cocotb DUT=sched
+	$(MAKE) -C tests_cocotb DUT=sched TAG=_ap PARAMS="-Pgddr5_sched.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_cocotb DUT=refresh TAG=_a PARAMS="-Pgddr5_refresh.TREFIPB=20 -Pgddr5_refresh.MAX_DEBT=4 -Pgddr5_refresh.URGENT_DEBT=3 -Pgddr5_refresh.TRFCPB=5 -Pgddr5_refresh.TRREFD=2"
+	$(MAKE) -C tests_cocotb DUT=refresh TAG=_b PARAMS="-Pgddr5_refresh.TREFIPB=7 -Pgddr5_refresh.MAX_DEBT=8 -Pgddr5_refresh.URGENT_DEBT=6 -Pgddr5_refresh.TRFCPB=3 -Pgddr5_refresh.TRREFD=1"
+	$(MAKE) -C tests_cocotb DUT=refresh TAG=_c PARAMS="-Pgddr5_refresh.TREFIPB=1 -Pgddr5_refresh.MAX_DEBT=2 -Pgddr5_refresh.URGENT_DEBT=1 -Pgddr5_refresh.TRFCPB=1 -Pgddr5_refresh.TRREFD=0"
+	$(MAKE) -C tests_cocotb DUT=refresh TAG=_e PARAMS="-Pgddr5_refresh.TREFIPB=11 -Pgddr5_refresh.MAX_DEBT=31 -Pgddr5_refresh.URGENT_DEBT=20 -Pgddr5_refresh.TRFCPB=9 -Pgddr5_refresh.TRREFD=4"
+	$(MAKE) -C tests_cocotb DUT=addr_map TAG=_m0 PARAMS="-Pgddr5_addr_map.MODE=0 -Pgddr5_addr_map.XOR_BANK=0"
+	$(MAKE) -C tests_cocotb DUT=addr_map TAG=_m1 PARAMS="-Pgddr5_addr_map.MODE=1 -Pgddr5_addr_map.XOR_BANK=0"
+	$(MAKE) -C tests_cocotb DUT=addr_map TAG=_m0x PARAMS="-Pgddr5_addr_map.MODE=0 -Pgddr5_addr_map.XOR_BANK=1"
+	$(MAKE) -C tests_cocotb DUT=addr_map TAG=_m1x PARAMS="-Pgddr5_addr_map.MODE=1 -Pgddr5_addr_map.XOR_BANK=1"
+	$(MAKE) -C tests_cocotb DUT=addr_map TAG=_w PARAMS="-Pgddr5_addr_map.MODE=1 -Pgddr5_addr_map.XOR_BANK=1 -Pgddr5_addr_map.ROW_W=10 -Pgddr5_addr_map.COL_W=5"
+	$(MAKE) -C tests_cocotb DUT=req_fifo
+	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d1 PARAMS="-Pgddr5_req_fifo.DEPTH=1"
+	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d16 PARAMS="-Pgddr5_req_fifo.DEPTH=16 -Pgddr5_req_fifo.WIDTH=26"
+	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d5 PARAMS="-Pgddr5_req_fifo.DEPTH=5 -Pgddr5_req_fifo.WIDTH=7"
+	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_a PARAMS="-Pgddr5_refresh_ab.TREFI=60 -Pgddr5_refresh_ab.TRFC=11 -Pgddr5_refresh_ab.TRP=6"
+	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_b PARAMS="-Pgddr5_refresh_ab.TREFI=25 -Pgddr5_refresh_ab.TRFC=20 -Pgddr5_refresh_ab.TRP=3 -Pgddr5_refresh_ab.MAX_DEBT=4 -Pgddr5_refresh_ab.URGENT_DEBT=2"
+	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_c PARAMS="-Pgddr5_refresh_ab.TREFI=200 -Pgddr5_refresh_ab.TRFC=1 -Pgddr5_refresh_ab.TRP=1 -Pgddr5_refresh_ab.MAX_DEBT=8 -Pgddr5_refresh_ab.URGENT_DEBT=7"
+	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_d PARAMS="-Pgddr5_refresh_ab.TREFI=7 -Pgddr5_refresh_ab.TRFC=0 -Pgddr5_refresh_ab.TRP=0 -Pgddr5_refresh_ab.MAX_DEBT=2 -Pgddr5_refresh_ab.URGENT_DEBT=1"
+	$(MAKE) -C tests_cocotb DUT=ctrl_top
+	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_m0 PARAMS="-Pgddr5_ctrl_top.MAP_MODE=0"
+	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_xap PARAMS="-Pgddr5_ctrl_top.MAP_XOR=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_d1 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1"
+	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_d3 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=3 -Pgddr5_ctrl_top.MAP_MODE=0"
+	$(MAKE) -C tests_cocotb DUT=hynix TAG=_a PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0"
+	$(MAKE) -C tests_cocotb DUT=hynix TAG=_b PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=800 -Pgddr5_h5gq2h24afr.BG_ENABLE=0 -Pgddr5_h5gq2h24afr.MAP_MODE=0"
+	$(MAKE) -C tests_cocotb DUT=hynix TAG=_c PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=1000 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.WL=4 -Pgddr5_h5gq2h24afr.CL=15 -Pgddr5_h5gq2h24afr.MAP_XOR=1"
+	$(MAKE) -C tests_cocotb DUT=hynix TAG=_d PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=800 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.X16=1 -Pgddr5_h5gq2h24afr.BANK_GROUPS=8 -Pgddr5_h5gq2h24afr.AUTO_PRECHARGE=1 -Pgddr5_h5gq2h24afr.FIFO_DEPTH=3"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_a PARAMS="-Pgddr5_init.T_RESET=10 -Pgddr5_init.T_ATS=3 -Pgddr5_init.T_ATH=2 -Pgddr5_init.T_PWR=20 -Pgddr5_init.CKE_AT_RESET=1 -Pgddr5_init.NOP_COUNT=2 -Pgddr5_init.TRP=4 -Pgddr5_init.TMRD=3 -Pgddr5_init.WCK_WAIT=5 -Pgddr5_init.TRFC=6 -Pgddr5_init.N_MRS=3 -Pgddr5_init.N_MRS_A=1 -Pgddr5_init.MRS_BANKS=64'h0000000000000321 -Pgddr5_init.MRS_OPS=192'h000000000000000000000000000000000000000789456123"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_b PARAMS="-Pgddr5_init.T_RESET=4 -Pgddr5_init.T_ATS=2 -Pgddr5_init.T_ATH=2 -Pgddr5_init.T_PWR=3 -Pgddr5_init.NOP_COUNT=2 -Pgddr5_init.TRP=4 -Pgddr5_init.WCK_WAIT=2 -Pgddr5_init.TRFC=3 -Pgddr5_init.N_MRS=0 -Pgddr5_init.N_MRS_A=0"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_c PARAMS="-Pgddr5_init.T_RESET=1 -Pgddr5_init.T_ATS=1 -Pgddr5_init.T_ATH=1 -Pgddr5_init.T_PWR=3 -Pgddr5_init.CKE_AT_RESET=1 -Pgddr5_init.NOP_COUNT=1 -Pgddr5_init.TRP=1 -Pgddr5_init.TMRD=1 -Pgddr5_init.WCK_WAIT=0 -Pgddr5_init.TRFC=1 -Pgddr5_init.N_MRS=2 -Pgddr5_init.N_MRS_A=2 -Pgddr5_init.MRS_BANKS=64'h54 -Pgddr5_init.MRS_OPS=192'hABC0F0"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_d PARAMS="-Pgddr5_init.T_RESET=7 -Pgddr5_init.T_ATS=4 -Pgddr5_init.T_ATH=3 -Pgddr5_init.T_PWR=40 -Pgddr5_init.NOP_COUNT=3 -Pgddr5_init.TRP=5 -Pgddr5_init.TMRD=2 -Pgddr5_init.WCK_WAIT=9 -Pgddr5_init.TRFC=7 -Pgddr5_init.N_MRS=16 -Pgddr5_init.N_MRS_A=6 -Pgddr5_init.MRS_BANKS=64'hFEDCBA9876543210 -Pgddr5_init.MRS_OPS=192'h111222333444555666777888999AAABBBCCCDDDEEEFFF000"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_e PARAMS="-Pgddr5_init.T_RESET=5 -Pgddr5_init.T_ATS=2 -Pgddr5_init.T_ATH=2 -Pgddr5_init.T_PWR=12 -Pgddr5_init.NOP_COUNT=2 -Pgddr5_init.TRP=3 -Pgddr5_init.TMRD=4 -Pgddr5_init.WCK_WAIT=6 -Pgddr5_init.TRFC=5 -Pgddr5_init.N_MRS=4 -Pgddr5_init.N_MRS_A=0 -Pgddr5_init.MRS_BANKS=64'h3210 -Pgddr5_init.MRS_OPS=192'hF00E00D00C00"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_f PARAMS="-Pgddr5_init.T_RESET=3 -Pgddr5_init.T_ATS=2 -Pgddr5_init.T_ATH=1 -Pgddr5_init.T_PWR=6 -Pgddr5_init.NOP_COUNT=0 -Pgddr5_init.TRP=0 -Pgddr5_init.TMRD=0 -Pgddr5_init.WCK_WAIT=0 -Pgddr5_init.TRFC=0 -Pgddr5_init.N_MRS=3 -Pgddr5_init.N_MRS_A=3 -Pgddr5_init.MRS_BANKS=64'h210 -Pgddr5_init.MRS_OPS=192'h003002001"
+	$(MAKE) -C tests_cocotb DUT=core_ext TAG=_a PARAMS="$(CORE_SMALL)"
+	$(MAKE) -C tests_cocotb DUT=core_ext TAG=_b PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=60 -Pgddr5_ctrl_core.TRFC=14"
+	$(MAKE) -C tests_cocotb DUT=top_init TAG=_a PARAMS="-Pgddr5_ctrl_top.INIT_EN=1 -Pgddr5_ctrl_top.REFRESH_EN=1 -Pgddr5_ctrl_top.TREFI=20 -Pgddr5_ctrl_top.TRFC=6 -Pgddr5_ctrl_top.TRP=4 -Pgddr5_ctrl_top.INIT_T_RESET=60 -Pgddr5_ctrl_top.INIT_T_ATS=3 -Pgddr5_ctrl_top.INIT_T_ATH=2 -Pgddr5_ctrl_top.INIT_T_PWR=100 -Pgddr5_ctrl_top.INIT_CKE_AT_RESET=1 -Pgddr5_ctrl_top.INIT_TMRD=3 -Pgddr5_ctrl_top.INIT_WCK_WAIT=5 -Pgddr5_ctrl_top.INIT_N_MRS=3 -Pgddr5_ctrl_top.INIT_N_MRS_A=1 -Pgddr5_ctrl_top.INIT_MRS_BANKS=801 -Pgddr5_ctrl_top.INIT_MRS_OPS=32367796515"
+	$(MAKE) -C tests_cocotb DUT=top_init TAG=_b PARAMS="-Pgddr5_ctrl_top.INIT_EN=1 -Pgddr5_ctrl_top.REFRESH_EN=1 -Pgddr5_ctrl_top.TREFI=30 -Pgddr5_ctrl_top.TRFC=4 -Pgddr5_ctrl_top.TRP=3 -Pgddr5_ctrl_top.INIT_T_RESET=40 -Pgddr5_ctrl_top.INIT_T_ATS=2 -Pgddr5_ctrl_top.INIT_T_ATH=2 -Pgddr5_ctrl_top.INIT_T_PWR=30 -Pgddr5_ctrl_top.INIT_NOP_COUNT=3 -Pgddr5_ctrl_top.INIT_TMRD=2 -Pgddr5_ctrl_top.INIT_WCK_WAIT=0 -Pgddr5_ctrl_top.INIT_N_MRS=0 -Pgddr5_ctrl_top.INIT_N_MRS_A=0"
+	$(MAKE) -C tests_cocotb DUT=hynix_init TAG=_a PARAMS="-Pgddr5_h5gq2h24afr.TCK_PS=50000 -Pgddr5_h5gq2h24afr.INIT_EN=1 -Pgddr5_h5gq2h24afr.INIT_WCK_WAIT=5 -Pgddr5_h5gq2h24afr.INIT_CKE_AT_RESET=1"
+	$(MAKE) -C tests_cocotb DUT=top_power TAG=_a PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.REFRESH_EN=1 -Pgddr5_ctrl_top.TREFI=60 -Pgddr5_ctrl_top.TRFC=14 -Pgddr5_ctrl_top.POWER_EN=1 -Pgddr5_ctrl_top.PM_TCKE=4 -Pgddr5_ctrl_top.PM_TCKSRE=3 -Pgddr5_ctrl_top.PM_TCKSRX=3 -Pgddr5_ctrl_top.PM_TPD=5 -Pgddr5_ctrl_top.PM_TXPN=6 -Pgddr5_ctrl_top.PM_TXSNRW=14 -Pgddr5_ctrl_top.PM_TRDSRE=7 -Pgddr5_ctrl_top.PM_TWRSRE=11"
+	$(MAKE) -C tests_cocotb DUT=top_power TAG=_b PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.REFRESH_EN=1 -Pgddr5_ctrl_top.TREFI=60 -Pgddr5_ctrl_top.TRFC=14 -Pgddr5_ctrl_top.POWER_EN=1 -Pgddr5_ctrl_top.PM_TCKE=4 -Pgddr5_ctrl_top.PM_TCKSRE=3 -Pgddr5_ctrl_top.PM_TCKSRX=3 -Pgddr5_ctrl_top.PM_TPD=5 -Pgddr5_ctrl_top.PM_TXPN=6 -Pgddr5_ctrl_top.PM_TXSNRW=14 -Pgddr5_ctrl_top.PM_TRDSRE=40 -Pgddr5_ctrl_top.PM_TWRSRE=60"
+	$(MAKE) -C tests_cocotb DUT=hynix_power TAG=_a PARAMS="-Pgddr5_h5gq2h24afr.POWER_EN=1"
+	$(MAKE) -C tests_cocotb DUT=hynix_power TAG=_b PARAMS="-Pgddr5_h5gq2h24afr.POWER_EN=1 -Pgddr5_h5gq2h24afr.TCK_PS=800 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.CL=16"
+	$(MAKE) -C tests_cocotb DUT=hynix_mr TAG=_a
+	$(MAKE) -C tests_cocotb DUT=hynix_mr TAG=_b PARAMS="-Pgddr5_h5gq2h24afr.TCK_PS=1000 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.WL=4 -Pgddr5_h5gq2h24afr.CL=15 -Pgddr5_h5gq2h24afr.BG_ENABLE=0"
+	$(MAKE) -C tests_cocotb DUT=hynix_mr TAG=_c PARAMS="-Pgddr5_h5gq2h24afr.TCK_PS=667 -Pgddr5_h5gq2h24afr.WL=7 -Pgddr5_h5gq2h24afr.CL=20 -Pgddr5_h5gq2h24afr.WR=19 -Pgddr5_h5gq2h24afr.CRC_EN=1 -Pgddr5_h5gq2h24afr.CRCWL=14 -Pgddr5_h5gq2h24afr.CRCRL=0 -Pgddr5_h5gq2h24afr.PLL_ON=0 -Pgddr5_h5gq2h24afr.PLL_BW=7 -Pgddr5_h5gq2h24afr.WCK_PIN=1 -Pgddr5_h5gq2h24afr.RDBI=1 -Pgddr5_h5gq2h24afr.WDBI=1 -Pgddr5_h5gq2h24afr.ABI_ON=0 -Pgddr5_h5gq2h24afr.DATA_TERM=2 -Pgddr5_h5gq2h24afr.WCK_TERM=2 -Pgddr5_h5gq2h24afr.SR_INT=2 -Pgddr5_h5gq2h24afr.LOW_FREQ=1 -Pgddr5_h5gq2h24afr.AUTO_SYNC=1 -Pgddr5_h5gq2h24afr.DATA_PREAMBLE=1"
+	$(MAKE) -C tests_cocotb DUT=hynix_mr TAG=_d PARAMS="-Pgddr5_h5gq2h24afr.TCK_PS=6000 -Pgddr5_h5gq2h24afr.WL=1 -Pgddr5_h5gq2h24afr.CL=5 -Pgddr5_h5gq2h24afr.DATA_TERM=0 -Pgddr5_h5gq2h24afr.WCK_TERM=0 -Pgddr5_h5gq2h24afr.SR_INT=1 -Pgddr5_h5gq2h24afr.PLL_BW=5 -Pgddr5_h5gq2h24afr.CRCWL=7 -Pgddr5_h5gq2h24afr.CRCRL=1"
+	$(MAKE) -C tests_cocotb DUT=hynix_mr TAG=_e PARAMS="-Pgddr5_h5gq2h24afr.RDBI=1 -Pgddr5_h5gq2h24afr.WDBI=0 -Pgddr5_h5gq2h24afr.AUTO_SYNC=1 -Pgddr5_h5gq2h24afr.DATA_PREAMBLE=0 -Pgddr5_h5gq2h24afr.CRC_EN=1 -Pgddr5_h5gq2h24afr.CRCWL=10 -Pgddr5_h5gq2h24afr.CRCRL=2"
+	$(MAKE) -C tests_cocotb DUT=hynix_mr TAG=_f PARAMS="-Pgddr5_h5gq2h24afr.RDBI=0 -Pgddr5_h5gq2h24afr.WDBI=1 -Pgddr5_h5gq2h24afr.AUTO_SYNC=0 -Pgddr5_h5gq2h24afr.DATA_PREAMBLE=1 -Pgddr5_h5gq2h24afr.ABI_ON=0 -Pgddr5_h5gq2h24afr.PLL_BW=2"
+	$(MAKE) -C tests_cocotb DUT=power TAG=_a PARAMS="-Pgddr5_power.TCKE=4 -Pgddr5_power.TCKSRE=3 -Pgddr5_power.TCKSRX=3 -Pgddr5_power.TPD=5 -Pgddr5_power.TXPN=6 -Pgddr5_power.TXSNRW=9 -Pgddr5_power.TRFC=8 -Pgddr5_power.TRDSRE=7 -Pgddr5_power.TWRSRE=11"
+	$(MAKE) -C tests_cocotb DUT=power TAG=_b PARAMS="-Pgddr5_power.TCKE=4 -Pgddr5_power.TCKSRE=3 -Pgddr5_power.TCKSRX=3 -Pgddr5_power.TPD=5 -Pgddr5_power.TXPN=6 -Pgddr5_power.TXSNRW=9 -Pgddr5_power.TRFC=8 -Pgddr5_power.TRDSRE=7 -Pgddr5_power.TWRSRE=11 -Pgddr5_power.TRAIN_EN=1 -Pgddr5_power.TRAIN_PD=1"
+	$(MAKE) -C tests_cocotb DUT=power TAG=_c PARAMS="-Pgddr5_power.TCKE=4 -Pgddr5_power.TCKSRE=3 -Pgddr5_power.TCKSRX=3 -Pgddr5_power.TPD=5 -Pgddr5_power.TXPN=6 -Pgddr5_power.TXSNRW=9 -Pgddr5_power.TRFC=8 -Pgddr5_power.TRDSRE=7 -Pgddr5_power.TWRSRE=11 -Pgddr5_power.TRAIN_EN=1"
+	$(MAKE) -C tests_cocotb DUT=power TAG=_d PARAMS="-Pgddr5_power.TCKE=1 -Pgddr5_power.TCKSRE=0 -Pgddr5_power.TCKSRX=0 -Pgddr5_power.TPD=1 -Pgddr5_power.TXPN=1 -Pgddr5_power.TXSNRW=1 -Pgddr5_power.TRFC=1 -Pgddr5_power.TRDSRE=0 -Pgddr5_power.TWRSRE=1"
+	$(MAKE) -C tests_cocotb DUT=power TAG=_e
+	$(MAKE) -C tests_cocotb DUT=power TAG=_f PARAMS="-Pgddr5_power.TCKE=12 -Pgddr5_power.TCKSRE=2 -Pgddr5_power.TCKSRX=2 -Pgddr5_power.TPD=3 -Pgddr5_power.TXPN=4 -Pgddr5_power.TXSNRW=5 -Pgddr5_power.TRFC=4 -Pgddr5_power.TRDSRE=6 -Pgddr5_power.TWRSRE=9"
+	$(MAKE) -C tests_cocotb DUT=core_drain TAG=_a PARAMS="$(CORE_SMALL)"
+	$(MAKE) -C tests_cocotb DUT=core_drain TAG=_b PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=60 -Pgddr5_ctrl_core.TRFC=14"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref_ab TAG=_a PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=150 -Pgddr5_ctrl_core.TRFC=14"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref_ab TAG=_b PARAMS="-Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=500 -Pgddr5_ctrl_core.TRFC=98"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref_ab TAG=_c PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=100 -Pgddr5_ctrl_core.TRFC=30 -Pgddr5_ctrl_core.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref_ab TAG=_d PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=70 -Pgddr5_ctrl_core.TRFC=60 -Pgddr5_ctrl_core.URGENT_DEBT=3"
+	$(MAKE) -C tests_cocotb DUT=ctrl_ref_ab TAG=_e PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.TPPD=20 -Pgddr5_ctrl_core.TRC=30 -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=120 -Pgddr5_ctrl_core.TRFC=14"
+	$(MAKE) -C tests_cocotb DUT=hynix_ref TAG=_a
+	$(MAKE) -C tests_cocotb DUT=hynix_ref TAG=_b PARAMS="-Pgddr5_h5gq2h24afr.TCK_PS=8000"
+	$(MAKE) -C tests_cocotb DUT=hynix_ref TAG=_c PARAMS="-Pgddr5_h5gq2h24afr.TCK_PS=1000 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.WL=4 -Pgddr5_h5gq2h24afr.CL=15 -Pgddr5_h5gq2h24afr.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_cocotb DUT=ctrl_core
+	$(MAKE) -C tests_cocotb DUT=ctrl_core TAG=_ap PARAMS="-Pgddr5_ctrl_core.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_cocotb DUT=ctrl_core TAG=_small PARAMS="$(CORE_SMALL)"
+	$(MAKE) -C tests_cocotb DUT=ctrl_core TAG=_small_ap PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_cocotb DUT=ctrl_core TAG=_faw PARAMS="$(CORE_FAW)"
+	$(MAKE) -C tests_cocotb DUT=ctrl_core TAG=_w32 PARAMS="$(CORE_W32)"
 
 clean:
 	rm -rf $(BUILD)
