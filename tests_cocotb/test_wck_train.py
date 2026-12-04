@@ -317,3 +317,36 @@ async def mixed_unresolved(dut):
     phy, log, steps = await run_once(dut, p, [3, 3], [0, 0], modes=("alt", "late"))
     assert [e for e in log if e[1] == "done"][0][2] == (0, 1)
     assert len([e for e in log if e[1] == "mrs" and e[2][0] == 3]) == 2
+
+
+@cocotb.test()
+async def idle_recheck(dut):
+    """all_idle must hold in two consecutive cycles: a one-cycle pulse starts nothing."""
+    await start_dut(dut)
+    p = params(dut)
+    dut.all_idle.value = 0
+    await FallingEdge(dut.clk)
+    dut.start.value = 1
+    await FallingEdge(dut.clk)
+    dut.start.value = 0
+    for _ in range(6):
+        await FallingEdge(dut.clk)
+    # one cycle of all_idle: the request is accepted but the recheck fails
+    dut.all_idle.value = 1
+    await FallingEdge(dut.clk)
+    assert int(dut.active.value), "the recheck cycle is not active (the parent must hold)"
+    dut.all_idle.value = 0
+    for _ in range(30):
+        await FallingEdge(dut.clk)
+        assert not int(dut.cmd_valid.value), "run started on a one-cycle all_idle"
+        assert not int(dut.active.value), "active on a one-cycle all_idle"
+    assert int(dut.busy.value), "the request was dropped"
+    dut.all_idle.value = 1
+    seen = False
+    for _ in range(40):
+        await FallingEdge(dut.clk)
+        if int(dut.cmd_valid.value):
+            seen = True
+            break
+    assert seen, "no run after all_idle came back"
+    assert int(dut.active.value)

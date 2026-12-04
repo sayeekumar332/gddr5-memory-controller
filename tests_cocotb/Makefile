@@ -10,6 +10,8 @@
 #   make DUT=core_drain       the drain input of gddr5_ctrl_core
 #   make DUT=top_power        power-down and self-refresh inside gddr5_ctrl_top
 #   make DUT=hynix_power      the same on the H5GQ2H24AFR wrapper
+#   make DUT=top_train        WCK2CK training inside gddr5_ctrl_top (system test)
+#   make DUT=hynix_train      the same on the H5GQ2H24AFR wrapper
 #   make DUT=wck_train        run the gddr5_wck_train (WCK2CK training) tests
 #   make DUT=power            run the gddr5_power (power-down, self-refresh) tests
 #   make DUT=hynix_mr         mode-register table of the H5GQ2H24AFR wrapper
@@ -84,6 +86,12 @@ COCOTB_TEST_MODULES = test_top_init
 else ifeq ($(DUT),hynix_mr)
 TOPLEVEL            = gddr5_h5gq2h24afr
 COCOTB_TEST_MODULES = test_hynix_mr
+else ifeq ($(DUT),top_train)
+TOPLEVEL            = gddr5_ctrl_top
+COCOTB_TEST_MODULES = test_top_train
+else ifeq ($(DUT),hynix_train)
+TOPLEVEL            = gddr5_h5gq2h24afr
+COCOTB_TEST_MODULES = test_top_train
 else ifeq ($(DUT),wck_train)
 TOPLEVEL            = gddr5_wck_train
 COCOTB_TEST_MODULES = test_wck_train
@@ -106,7 +114,7 @@ else
 $(error unknown DUT '$(DUT)')
 endif
 
-ifneq ($(filter ctrl_core ctrl_top hynix ctrl_ref_ab hynix_ref core_ext top_init hynix_init hynix_mr core_drain top_power hynix_power wck_train,$(DUT)),)
+ifneq ($(filter ctrl_core ctrl_top hynix ctrl_ref_ab hynix_ref core_ext top_init hynix_init hynix_mr core_drain top_power hynix_power top_train hynix_train wck_train,$(DUT)),)
 VERILOG_SOURCES     = $(filter-out %.vh,$(wildcard $(RTL_DIR)/*.v))
 else
 VERILOG_SOURCES     = $(RTL_DIR)/$(TOPLEVEL).v $(if $(filter timing,$(DUT)),$(RTL_DIR)/gddr5_act_window.v)
