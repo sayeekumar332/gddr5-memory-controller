@@ -3,6 +3,7 @@
 #   make DUT=bank_fsm          run the gddr5_bank_fsm tests
 #   make DUT=ctrl_core        run the end-to-end controller-core tests
 #   make DUT=refresh          run the gddr5_refresh tests
+#   make DUT=refresh_ab       run the gddr5_refresh_ab (all-bank refresh) tests
 #   make DUT=hynix            run the SK hynix H5GQ2H24AFR configuration end to end
 #   make DUT=ctrl_top         run the end-to-end top-level tests
 #   make DUT=addr_map         run the gddr5_addr_map tests
@@ -35,6 +36,9 @@ COCOTB_TEST_MODULES = test_sched
 else ifeq ($(DUT),refresh)
 TOPLEVEL            = gddr5_refresh
 COCOTB_TEST_MODULES = test_refresh
+else ifeq ($(DUT),refresh_ab)
+TOPLEVEL            = gddr5_refresh_ab
+COCOTB_TEST_MODULES = test_refresh_ab
 else ifeq ($(DUT),ctrl_top)
 TOPLEVEL            = gddr5_ctrl_top
 COCOTB_TEST_MODULES = test_ctrl_top
