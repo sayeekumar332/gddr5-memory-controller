@@ -28,7 +28,7 @@ lint:
 	  $(VERILATOR) --lint-only -Wall --language 1364-2005 -Irtl -y rtl $$f || exit 1; \
 	done
 
-TBS := tb_gddr5_cmd_enc tb_gddr5_bank_fsm tb_gddr5_act_window tb_gddr5_timing tb_gddr5_sched tb_gddr5_req_fifo tb_gddr5_addr_map tb_gddr5_refresh tb_gddr5_h5gq2h24afr
+TBS := tb_gddr5_cmd_enc tb_gddr5_bank_fsm tb_gddr5_act_window tb_gddr5_timing tb_gddr5_sched tb_gddr5_req_fifo tb_gddr5_addr_map tb_gddr5_refresh tb_gddr5_h5gq2h24afr tb_gddr5_refresh_ab
 
 sim: $(addprefix $(BUILD)/,$(addsuffix .log,$(TBS)))
 
@@ -85,6 +85,10 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d1 PARAMS="-Pgddr5_req_fifo.DEPTH=1"
 	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d16 PARAMS="-Pgddr5_req_fifo.DEPTH=16 -Pgddr5_req_fifo.WIDTH=26"
 	$(MAKE) -C tests_cocotb DUT=req_fifo TAG=_d5 PARAMS="-Pgddr5_req_fifo.DEPTH=5 -Pgddr5_req_fifo.WIDTH=7"
+	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_a PARAMS="-Pgddr5_refresh_ab.TREFI=60 -Pgddr5_refresh_ab.TRFC=11 -Pgddr5_refresh_ab.TRP=6"
+	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_b PARAMS="-Pgddr5_refresh_ab.TREFI=25 -Pgddr5_refresh_ab.TRFC=20 -Pgddr5_refresh_ab.TRP=3 -Pgddr5_refresh_ab.MAX_DEBT=4 -Pgddr5_refresh_ab.URGENT_DEBT=2"
+	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_c PARAMS="-Pgddr5_refresh_ab.TREFI=200 -Pgddr5_refresh_ab.TRFC=1 -Pgddr5_refresh_ab.TRP=1 -Pgddr5_refresh_ab.MAX_DEBT=8 -Pgddr5_refresh_ab.URGENT_DEBT=7"
+	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_d PARAMS="-Pgddr5_refresh_ab.TREFI=7 -Pgddr5_refresh_ab.TRFC=0 -Pgddr5_refresh_ab.TRP=0 -Pgddr5_refresh_ab.MAX_DEBT=2 -Pgddr5_refresh_ab.URGENT_DEBT=1"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_m0 PARAMS="-Pgddr5_ctrl_top.MAP_MODE=0"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_xap PARAMS="-Pgddr5_ctrl_top.MAP_XOR=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"
