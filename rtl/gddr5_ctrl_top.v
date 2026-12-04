@@ -80,7 +80,21 @@ module gddr5_ctrl_top #(
     parameter PM_TRDSRE   = 19,
     parameter PM_TWRSRE   = 44,
     parameter PM_TRAIN_EN = 0,
-    parameter PM_TRAIN_PD = 0
+    parameter PM_TRAIN_PD = 0,
+
+    // WCK2CK training sequencer (gddr5_wck_train)
+    parameter WCK_TRAIN_EN  = 0,
+    parameter WT_TMRD       = 6,
+    parameter WT_TLK        = 60000,
+    parameter WT_SETTLE     = 4,
+    parameter WT_CONFIRM    = 3,
+    parameter WT_MAX_STEPS  = 64,
+    parameter WT_BACKOFF    = 0,
+    parameter WT_PLL_ON     = 0,
+    parameter WT_INV_FIX    = 1,
+    parameter [47:0] WT_ENTER_OPS = 48'd0,
+    parameter [47:0] WT_EXIT_OPS  = 48'd0,
+    parameter [11:0] WT_PLLRST_OP = 12'd0
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -110,6 +124,18 @@ module gddr5_ctrl_top #(
     output wire        in_pd,
     output wire        in_sr,
     output wire        need_train,
+
+    // WCK2CK training (used when WCK_TRAIN_EN = 1; train_done is then ignored)
+    input  wire        train_req,       // rising edge: train now
+    input  wire        edc01_early,     // decoded phase detectors: 1 early, 0 late
+    input  wire        edc23_early,
+    output wire        wck_zero,
+    output wire        wck01_step,
+    output wire        wck01_inc,
+    output wire        wck23_step,
+    output wire        wck23_inc,
+    output wire        wck_ok,
+    output wire        wck_fail,
 
     // Device pins.
     output wire        cke_n,
@@ -215,6 +241,11 @@ module gddr5_ctrl_top #(
     // ---- power-down / self-refresh manager -------------------------------------
     wire        p_cke_n, p_valid, p_drain, p_hold, p_sync, p_busy;
     wire [4:0]  p_cmd;
+    wire        t_valid, t_busy, t_active, t_done, t_inv01, t_inv23;
+    wire [4:0]  t_cmd;
+    wire [3:0]  t_bank;
+    wire [13:0] t_addr;
+    wire        w_done = (WCK_TRAIN_EN != 0) ? t_done : train_done;
     wire        ref_due = (ref_debt >= PM_DUE_DEBT[4:0]);
 
     generate
@@ -226,14 +257,14 @@ module gddr5_ctrl_top #(
                 .TRAIN_EN(PM_TRAIN_EN), .TRAIN_PD(PM_TRAIN_PD)
             ) u_power (
                 .clk(clk), .rst_n(rst_n), .en(i_done),
-                .req_pd(pd_req), .req_sr(sr_req), .ref_due(ref_due),
-                .train_done(train_done),
+                .req_pd(pd_req && !t_busy), .req_sr(sr_req && !t_busy), .ref_due(ref_due),
+                .train_done(w_done),
                 .all_idle(c_all_idle), .obs_valid(cmd_valid), .obs_cmd(cmd),
                 .cke_n(p_cke_n), .pm_valid(p_valid), .pm_cmd(p_cmd),
                 .drain(p_drain), .hold(p_hold), .ref_sync(p_sync),
                 .in_pd(in_pd), .in_sr(in_sr), .need_train(need_train), .busy(p_busy));
         end else begin : g_nopower
-            wire unused_req = pd_req | sr_req | train_done | ref_due | c_all_idle;
+            wire unused_req = pd_req | sr_req | train_done | ref_due | c_all_idle | w_done;
             assign p_cke_n    = 1'b0;
             assign p_valid    = 1'b0;
             assign p_cmd      = 5'd0;
@@ -247,12 +278,58 @@ module gddr5_ctrl_top #(
         end
     endgenerate
 
+    // ---- WCK2CK training ---------------------------------------------------------
+    // Starts on need_train (power manager, after a self-refresh exit) or a rising edge of
+    // train_req, once init is done. While it waits the scheduler is drained (PREALL, refresh
+    // continue); once the banks are idle it holds scheduler and refresh for the whole run, and
+    // the power manager gets no requests.
+    generate
+        if (WCK_TRAIN_EN != 0) begin : g_train
+            gddr5_wck_train #(
+                .TMRD(WT_TMRD), .TLK(WT_TLK), .SETTLE(WT_SETTLE), .CONFIRM(WT_CONFIRM),
+                .MAX_STEPS(WT_MAX_STEPS), .BACKOFF(WT_BACKOFF), .PLL_ON(WT_PLL_ON),
+                .INV_FIX(WT_INV_FIX), .ENTER_OPS(WT_ENTER_OPS), .EXIT_OPS(WT_EXIT_OPS),
+                .PLLRST_OP(WT_PLLRST_OP)
+            ) u_train (
+                .clk(clk), .rst_n(rst_n),
+                .start((need_train || train_req) && i_done),
+                .all_idle(c_all_idle && (!p_busy || need_train)),
+                .edc01_early(edc01_early), .edc23_early(edc23_early),
+                .cmd_valid(t_valid), .cmd(t_cmd), .cmd_bank(t_bank), .cmd_addr(t_addr),
+                .wck_zero(wck_zero), .wck01_step(wck01_step), .wck01_inc(wck01_inc),
+                .wck23_step(wck23_step), .wck23_inc(wck23_inc),
+                .busy(t_busy), .active(t_active), .done(t_done), .ok(wck_ok), .fail(wck_fail),
+                .inv01(t_inv01), .inv23(t_inv23));
+        end else begin : g_notrain
+            wire unused_t = train_req | edc01_early | edc23_early | t_inv01 | t_inv23;
+            assign t_valid    = 1'b0;
+            assign t_cmd      = 5'd0;
+            assign t_bank     = 4'd0;
+            assign t_addr     = 14'd0;
+            assign t_busy     = 1'b0;
+            assign t_active   = 1'b0;
+            assign t_done     = 1'b0;
+            assign t_inv01    = 1'b0;
+            assign t_inv23    = 1'b0;
+            assign wck_zero   = 1'b0;
+            assign wck01_step = 1'b0;
+            assign wck01_inc  = 1'b0;
+            assign wck23_step = 1'b0;
+            assign wck23_inc  = 1'b0;
+            assign wck_ok     = 1'b0;
+            assign wck_fail   = 1'b0;
+        end
+    endgenerate
+
     // CKE#: the sequencer's until it is done, then the power manager's (POWER_EN) or the host's.
     wire c_cke_n = !i_done ? i_cke_n : ((POWER_EN != 0) ? p_cke_n : cke_n_in);
 
-    // External commands: the sequencer's, then the power manager's (never both at once).
-    wire        x_valid = i_valid || p_valid;
-    wire [4:0]  x_cmd   = i_valid ? i_cmd : p_cmd;
+    // External commands: the init sequencer's, the power manager's, the trainer's (never
+    // two at once: training waits for the power manager and holds back its requests).
+    wire        x_valid = i_valid || p_valid || t_valid;
+    wire [4:0]  x_cmd   = i_valid ? i_cmd : (p_valid ? p_cmd : t_cmd);
+    wire [3:0]  x_bank  = t_valid ? t_bank : i_bank;
+    wire [13:0] x_addr  = t_valid ? t_addr : i_addr;
 
     gddr5_ctrl_core #(
         .AUTO_PRECHARGE(AUTO_PRECHARGE),
@@ -270,9 +347,9 @@ module gddr5_ctrl_top #(
         .req_valid(f_valid), .req_ready(f_ready),
         .req_write(f_data[25]), .req_bank(f_data[24:21]),
         .req_row(f_data[20:7]), .req_col(f_data[6:0]),
-        .hold(hold || p_hold), .abi_enable(abi_enable), .cke_n_in(c_cke_n),
-        .ext_valid(x_valid), .ext_cmd(x_cmd), .ext_bank(i_bank), .ext_addr(i_addr),
-        .ref_sync(!i_done || p_sync), .drain(p_drain),
+        .hold(hold || p_hold || t_active), .abi_enable(abi_enable), .cke_n_in(c_cke_n),
+        .ext_valid(x_valid), .ext_cmd(x_cmd), .ext_bank(x_bank), .ext_addr(x_addr),
+        .ref_sync(!i_done || p_sync), .drain(p_drain || t_busy),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),
@@ -281,6 +358,6 @@ module gddr5_ctrl_top #(
         .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc),
         .ref_debt(ref_debt), .err_refresh(err_refresh));
 
-    assign busy = c_busy || f_valid || i_busy || p_busy;
+    assign busy = c_busy || f_valid || i_busy || p_busy || t_busy;
 
 endmodule

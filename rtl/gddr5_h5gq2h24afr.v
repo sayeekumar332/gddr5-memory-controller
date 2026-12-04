@@ -57,6 +57,15 @@ module gddr5_h5gq2h24afr #(
     parameter PM_TRAIN_EN    = 0,     // 1: wait for train_done after exit from self-refresh
     parameter PM_TRAIN_PD    = 0,     // 1: also after exit from power-down
 
+    // WCK2CK training (gddr5_wck_train)
+    parameter WCK_TRAIN_EN   = 0,     // 1: train on need_train and on a rising edge of train_req
+    parameter WT_SETTLE      = 4,     // cycles after a delay step before sampling the phase
+    parameter WT_CONFIRM     = 3,     // consecutive samples that must agree
+    parameter WT_MAX_STEPS   = 64,
+    parameter WT_BACKOFF     = 0,
+    parameter WT_INV_FIX     = 1,
+    parameter WT_TLK         = 60000, // PLL lock time in cycles: a placeholder, not from the datasheet
+
     // Mode-register settings written by the power-up sequence (see gddr5_h5gq2h24afr_mr.vh)
     parameter WR             = 0,     // write recovery in CK; 0: RU(tWR / tCK), at least 4
     parameter CRCWL          = 8,     // CRC write latency, 7 to 14 (grade dependent)
@@ -97,6 +106,17 @@ module gddr5_h5gq2h24afr #(
     output wire        in_pd,
     output wire        in_sr,
     output wire        need_train,
+
+    input  wire        train_req,
+    input  wire        edc01_early,
+    input  wire        edc23_early,
+    output wire        wck_zero,
+    output wire        wck01_step,
+    output wire        wck01_inc,
+    output wire        wck23_step,
+    output wire        wck23_inc,
+    output wire        wck_ok,
+    output wire        wck_fail,
 
     output wire        cke_n,
     output wire        cs_n,
@@ -210,6 +230,12 @@ module gddr5_h5gq2h24afr #(
     localparam C_TRDSRE = CL + 2;
     localparam C_TWRSRE = WL + 2 + 1 + ((C_TDAL > CRCWL + 2) ? C_TDAL : CRCWL + 2);
 
+    // MR3 values for WCK2CK training, indexed by {WCK23 inverted, WCK01 inverted}.
+    localparam [47:0] WT_ENTER = {mr3t(OP_MR3, 1, 1, 1), mr3t(OP_MR3, 1, 0, 1),
+                                  mr3t(OP_MR3, 1, 1, 0), mr3t(OP_MR3, 1, 0, 0)};
+    localparam [47:0] WT_EXIT  = {mr3t(OP_MR3, 0, 1, 1), mr3t(OP_MR3, 0, 0, 1),
+                                  mr3t(OP_MR3, 0, 1, 0), mr3t(OP_MR3, 0, 0, 0)};
+
     localparam ROW_W = 13;
     localparam COL_W = X16 ? 7 : 6;
 
@@ -233,7 +259,11 @@ module gddr5_h5gq2h24afr #(
         .POWER_EN(POWER_EN), .PM_DUE_DEBT(PM_DUE_DEBT),
         .PM_TCKE(C_TCKE), .PM_TCKSRE(C_TCKE), .PM_TCKSRX(C_TCKE), .PM_TPD(C_TPD),
         .PM_TXPN(C_TXPN), .PM_TXSNRW(C_TRFC), .PM_TRDSRE(C_TRDSRE), .PM_TWRSRE(C_TWRSRE),
-        .PM_TRAIN_EN(PM_TRAIN_EN), .PM_TRAIN_PD(PM_TRAIN_PD)
+        .PM_TRAIN_EN(PM_TRAIN_EN), .PM_TRAIN_PD(PM_TRAIN_PD),
+        .WCK_TRAIN_EN(WCK_TRAIN_EN), .WT_TMRD(C_TMRD), .WT_TLK(WT_TLK),
+        .WT_SETTLE(WT_SETTLE), .WT_CONFIRM(WT_CONFIRM), .WT_MAX_STEPS(WT_MAX_STEPS),
+        .WT_BACKOFF(WT_BACKOFF), .WT_PLL_ON(PLL_ON), .WT_INV_FIX(WT_INV_FIX),
+        .WT_ENTER_OPS(WT_ENTER), .WT_EXIT_OPS(WT_EXIT), .WT_PLLRST_OP(OP_MR1)
     ) u_top (
         .clk(clk), .rst_n(rst_n),
         .h_valid(h_valid), .h_ready(h_ready), .h_write(h_write), .h_addr(h_addr),
@@ -241,6 +271,9 @@ module gddr5_h5gq2h24afr #(
         .init_start(init_start), .init_done(init_done), .reset_dev_n(reset_dev_n),
         .pd_req(pd_req), .sr_req(sr_req), .train_done(train_done),
         .in_pd(in_pd), .in_sr(in_sr), .need_train(need_train),
+        .train_req(train_req), .edc01_early(edc01_early), .edc23_early(edc23_early),
+        .wck_zero(wck_zero), .wck01_step(wck01_step), .wck01_inc(wck01_inc),
+        .wck23_step(wck23_step), .wck23_inc(wck23_inc), .wck_ok(wck_ok), .wck_fail(wck_fail),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),

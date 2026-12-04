@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 // gddr5_wck_train: WCK2CK training sequencer (SK hynix H5GQ2H24AFR, section 3.3).
 //
 // On a rising edge of `start` and with all banks idle it
@@ -46,7 +47,8 @@ module gddr5_wck_train #(
     output wire        wck23_step,
     output wire        wck23_inc,
 
-    output wire        busy,
+    output wire        busy,          // a request is waiting or a run is going
+    output wire        active,        // a run is going: the parent holds the scheduler
     output wire        done,          // one cycle at the end of every run
     output reg         ok,            // last run aligned both channels
     output reg         fail,          // last run did not
@@ -55,7 +57,7 @@ module gddr5_wck_train #(
 );
     localparam [3:0] S_IDLE = 4'd0, S_ENT = 4'd1, S_CHKG = 4'd2, S_CHK = 4'd3,
                      S_INV = 4'd4, S_SWG = 4'd5, S_SW = 4'd6, S_PLL = 4'd7,
-                     S_EXIT = 4'd8, S_FIN = 4'd9, S_W = 4'd10;
+                     S_EXIT = 4'd8, S_FIN = 4'd9, S_W = 4'd10, S_CONF = 4'd11;
     localparam [17:0] G_MRD = TMRD;
     localparam [17:0] G_LK  = (TLK > TMRD) ? TLK : TMRD;   // never closer than tMRD
 
@@ -92,6 +94,7 @@ module gddr5_wck_train #(
     assign cmd_addr  = {2'b00, (st == S_PLL) ? PLLRST_OP : (st == S_EXIT) ? op_ext : op_ent};
     assign wck_zero  = (st == S_ENT);
     assign busy      = (st != S_IDLE) || pend;
+    assign active    = (st != S_IDLE);
     assign done      = (st == S_FIN);
     assign inv01     = i01;
     assign inv23     = i23;
@@ -112,8 +115,14 @@ module gddr5_wck_train #(
             if (c0_fin) f0 <= 1'b1;
             if (c1_fin) f1 <= 1'b1;
             case (st)
-                S_IDLE: if (pend && all_idle) begin
-                    pend <= 1'b0; tried <= 1'b0; ok <= 1'b0; fail <= 1'b0; st <= S_ENT;
+                S_IDLE: if (pend && all_idle) st <= S_CONF;
+                // all_idle must still hold one cycle later, with the parent holding the
+                // scheduler and refresh (active): a refresh issued in the accepting cycle
+                // would show up here as a bank that is not idle.
+                S_CONF: begin
+                    if (all_idle) begin
+                        pend <= 1'b0; tried <= 1'b0; ok <= 1'b0; fail <= 1'b0; st <= S_ENT;
+                    end else st <= S_IDLE;
                 end
                 S_ENT, S_INV: begin
                     if (G_MRD > 18'd1) begin st <= S_W; cnt <= w2(G_MRD); tgt <= S_CHKG; end

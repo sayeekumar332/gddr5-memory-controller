@@ -205,7 +205,7 @@ A simple register bus for software or a testbench to set modes and read status.
 
 **Power (rev 1.0).** `gddr5_power` (power-down, self-refresh) is connected in `gddr5_ctrl_top` and the Hynix wrapper (`POWER_EN`, off by default): [`rtl/gddr5_power_README.md`](../rtl/gddr5_power_README.md). WCK2CK training after self-refresh exit is open (`need_train`/`train_done` hooks).
 
-**WCK2CK training (rev 1.1).** `gddr5_wck_train` is a standalone module for now: [`rtl/gddr5_wck_train_README.md`](../rtl/gddr5_wck_train_README.md). It is not yet connected in `gddr5_ctrl_top`; the PHY side (delay lines, EDC capture) is not modelled.
+**WCK2CK training (rev 1.1).** `gddr5_wck_train` is connected in `gddr5_ctrl_top` and the Hynix wrapper (`WCK_TRAIN_EN`, off by default): [`rtl/gddr5_wck_train_README.md`](../rtl/gddr5_wck_train_README.md). The PHY side (delay lines, EDC capture) is not modelled; address, read and write training are open.
 
 Responsibilities:
 - Sequence the device pins through the power-up steps the controller owns: stable clock, RESET_n low with NOPs, the 200 µs waits, setting CKE_n for the ADD/CMD termination setting and releasing RESET_n so the device latches its mode, then NOPs and PRECHARGE ALL.
