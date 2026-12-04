@@ -19,7 +19,7 @@ Microarchitecture specification for `rtl/gddr5_init.v`.
 
 After power and clock are stable, a GDDR5 device must be brought up in a fixed order. `gddr5_init` runs the part of that order the controller owns: it drives RESET# and CKE#, holds NOP, issues PRECHARGE ALL, writes the mode registers from a table the caller supplies, and issues the two initial REFRESH commands. It then releases the command bus and raises `done`.
 
-It does not choose the mode-register values. They depend on the speed grade, the latencies (WL, CL, CRC), termination and PLL settings, so the caller passes them in. Training (datasheet step 20) is a separate later module.
+It does not choose the mode-register values. They depend on the device, the speed grade, the latencies (WL, CL, CRC), termination and PLL settings, so the caller passes them in. The Hynix wrapper generates them (see `docs/devices/sk-hynix-h5gq2h24afr.md`). Training (datasheet step 20) is a separate later module.
 
 ## 2. Sequence
 
@@ -126,7 +126,6 @@ A mutation check on the RTL (23 mutants) was caught by these tests except for on
 - The x16 or x32 mode is chosen by the level of EDC1 (EDC2 when MF = 1) when RESET# rises (step 8). That is a pin level owned by the PHY and is not driven here.
 - Boundary scan (step 7) is not supported.
 - The datasheet gives no time for step 17 (stable WCK), so `WCK_WAIT` is a parameter.
-- The mode-register values for the H5GQ2H24AFR are not yet generated from WL, CL and the other settings.
 
 ## 9. Integration
 

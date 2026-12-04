@@ -66,12 +66,31 @@ These numbers are the expected values in the directed testbench.
 
 The wrapper sets `REFRESH_EN = 1` by default and passes `TREFI` (1.9 µs in cycles, rounded down), `TRFC` and a posting limit of eight to `gddr5_ctrl_core`. The core issues PRECHARGE ALL and REFRESH itself: see the [core README, Section 5.1](../../rtl/gddr5_ctrl_core_README.md). Derived `TREFI` per configuration is in the table above. The bank counters are 8 bits wide, so `TRFC` must stay below 256 cycles (180 at 667 ps and 1.35 V).
 
+## Mode registers
+
+With `INIT_EN = 1` the wrapper writes eight mode registers after PRECHARGE ALL, built by `rtl/gddr5_h5gq2h24afr_mr.vh` from datasheet Figures 22 to 32. MR3 goes first (group A: WCK termination, bank groups, self-refresh interval), then, before the two REFRESH commands, MR0, MR2, MR4, MR5, MR6, MR7 and MR1 last, because it carries the PLL reset.
+
+| Register | Fields set from the wrapper | Other bits |
+|---|---|---|
+| MR0 | `WL`, `CL`, `WR` (0: round up tWR / tCK, at least 4) | test mode off |
+| MR1 | `PLL_ON` (and PLL reset), `ABI_ON`, `WDBI`, `RDBI`, `DATA_TERM` | driver strength auto-calibration, ADR/CMD termination from CKE# at reset, calibration update on |
+| MR2 | none | all offsets 0 |
+| MR3 | `BG_ENABLE`, `WCK_TERM`, `SR_INT` | DRAM info off, RDQS off, WCK2CK training off, WCK inversion off |
+| MR4 | `CRC_EN`, `CRCRL`, `CRCWL` | EDC hold pattern 1111, EDC1/EDC3 not inverted |
+| MR5 | `PLL_BW` | low-power modes off |
+| MR6 | `WCK_PIN` | external VREFD, offsets 0, merge off |
+| MR7 | `LOW_FREQ`, `AUTO_SYNC`, `DATA_PREAMBLE` | PLL standby off, temperature sensor off, VREFD 0.7 VDDQ, DCC off |
+
+The caller chooses the values that are legal for the speed grade; the module does not check them. Defaults for `CRCWL` (8) and `CRCRL` (3) are placeholders: the datasheet gives the allowed values per grade only in graphics that were not read. MR8 to MR13 are vendor specific and MR9 (pre- and de-emphasis) and MR15 (address training) are not written.
+
+`tests_cocotb/test_hynix_mr.py` builds each opcode from a bit-position table written from the figures and compares it with the elaborated table, over six parameter sets.
+
 ## Open items
 
 - The RFU pin that replaces A13 in phase 2: the encoder drives it low because the 13-bit row has no bit 13. The level the datasheet wants is not yet confirmed.
 - The allowed WL/CL pairs per grade were read from a graphic and are approximate.
 - tRTP and tPPD at 1.35 V are assumed equal to the 1.5 V values.
-- The power-up sequence (datasheet section 1.1, steps 5 to 19) is implemented in `gddr5_init` with a caller-supplied mode-register table; it is connected in the wrapper (`INIT_EN`, off by default) with timings derived from `TCK_PS`, and the mode-register values for this device are not yet generated.
+- The power-up sequence (datasheet section 1.1, steps 5 to 19) is implemented in `gddr5_init`; it is connected in the wrapper (`INIT_EN`, off by default) with timings derived from `TCK_PS` and the mode registers generated from the wrapper parameters (section Mode registers).
 - Not yet built: address training and the vendor-ID read (steps 13 to 15), power-down and self-refresh, training (including LDFF), and data paths.
 - The WRTR, RDTR and LDFF commands are allowed during refresh after tREFTR when MR5 A2 is 0; the controller does not use this.
 - The datasheet text says the refreshing state ends at tRC while the AC table gives tRFC. The wrapper uses tRFC.
