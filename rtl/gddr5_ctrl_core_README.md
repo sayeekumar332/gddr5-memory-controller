@@ -10,7 +10,7 @@ Microarchitecture specification for `rtl/gddr5_ctrl_core.v`.
 | Latency | Command pins appear one cycle after the command is issued (`cmd_valid`) |
 | Reference standard | JEDEC JESD212C.01: command truth table, Table 9 spacings, bank states |
 | Parent document | [`docs/microarchitecture.md`](../docs/microarchitecture.md), Section 6.5 |
-| Status | Implemented and verified (see Section 7); refresh, init, training and data paths are not part of it yet |
+| Status | Implemented and verified (see Section 7). All-bank refresh is optional (`REFRESH_EN`); init, training and data paths are not part of it yet |
 
 > Spec text is paraphrased, not copied. Timing values are module parameters with illustrative defaults, because the AC table of the standard is vendor-defined.
 
@@ -44,7 +44,7 @@ flowchart LR
 | Encoder controls | `abi_enable`, `cke_n_in` |
 | Device pins | `cke_n`, `cs_n`, `ras_n`, `cas_n`, `we_n`, `addr_ph1[8:0]`, `addr_ph2[8:0]`, `abi_n_ph1`, `abi_n_ph2` |
 | Observation | `cmd_valid`, `cmd[4:0]`, `cmd_bank[3:0]`, `cmd_addr[13:0]`: the command issued this cycle, before encoding |
-| Status | `busy`, `req_done`, `bank_idle[15:0]`, `err_bank`, `err_timing`, `err_enc` |
+| Status | `busy`, `req_done`, `bank_idle[15:0]`, `err_bank`, `err_timing`, `err_enc`, `ref_debt[4:0]`, `err_refresh` |
 
 A request is accepted in a cycle where `req_valid` and `req_ready` are both high. `req_ready` is high when no request is held, and in the cycle the held request issues its column command, so back-to-back requests do not lose a cycle.
 
@@ -58,6 +58,7 @@ All parameters are forwarded unchanged to the submodule that uses them. Values a
 | Per bank | `TRCDRD`, `TRCDWR`, `TRAS`, `TRC`, `TRP`, `TRTP`, `TW2PRE`, `TRFCPB` | `gddr5_bank_fsm` |
 | Cross bank | `BG_ENABLE`, `GROUP_LSB`, `TRRDS`, `TRRDL`, `TFAW`, `T32AW`, `TCCDS`, `TCCDL`, `TW2RS`, `TW2RL`, `TRTW`, `TPPD` | `gddr5_timing` |
 | Encoder | `HAS_A12A13`, `ABI_MAX_LOW` | `gddr5_cmd_enc` |
+| All-bank refresh | `REFRESH_EN`, `TREFI`, `MAX_DEBT`, `URGENT_DEBT`, `TRFC` | `gddr5_refresh_ab`; with `REFRESH_EN = 1` the banks use `TRFC` as their refresh time in place of `TRFCPB` |
 
 Each parameter is documented in the README of its module.
 
@@ -100,6 +101,26 @@ With `AUTO_PRECHARGE=0` the policy is open page: a row stays open until a reques
 
 A command issues only when both the bank's own flag and the cross-bank flag are high. Because the scheduler is in order and works on one request at a time, tFAW and t32AW bind only when the per-bank spacings are short.
 
+### 5.1 All-bank refresh (`REFRESH_EN = 1`)
+
+`gddr5_refresh_ab` decides when a REFRESH is due. The core takes the command bus from the scheduler for two commands:
+
+```
+on ref_valid & !hold:                        // debt > 0, every bank idle, tRP and tRFC gates open
+    issue REFRESH
+    strobe refpb on all 16 banks             // each bank is refreshing for TRFC cycles
+
+on pre_want & pre_legal & !hold:             // some bank open, every open bank may precharge now
+    issue PRECHARGE ALL
+    strobe pre on every open bank
+    tell gddr5_timing (tPPD)
+
+while ref_urgent:                            // debt >= URGENT_DEBT
+    hold the scheduler                       // no new row is opened
+```
+
+`pre_want` is `ref_need_pre`, or: a refresh is owed, the scheduler has no request, and a bank is open. The second term closes open-page rows when there is no traffic. `all_idle` is every bank's `can_act`, so it includes tRP and tRC. The refreshing state of the banks blocks every access command for tRFC.
+
 ## 6. Error flags
 
 | Flag | Meaning |
@@ -107,6 +128,7 @@ A command issues only when both the bank's own flag and the cross-bank flag are 
 | `err_bank` | OR of the 16 `cmd_err` outputs: a strobe arrived that the bank state did not allow |
 | `err_timing` | The timing tracker saw an illegal strobe |
 | `err_enc` | The encoder saw an undefined command code |
+| `err_refresh` | A refresh deadline was missed, or a refresh acknowledge was illegal (always low when `REFRESH_EN = 0`) |
 
 All three should stay low. They exist to catch integration mistakes; the scheduler never issues an illegal command by construction.
 
@@ -124,11 +146,13 @@ Tests: single read and write, row-hit stream, row-conflict stream, bank spread, 
 
 Parameter sets (run from `make cocotb`): default, auto-precharge, small timings, small timings with auto-precharge, tight tFAW, tight t32AW. The last two exist because the activate windows do not bind in an in-order stream at the other settings; a mutation that left tFAW or t32AW unforwarded survived until they were added. All 13 wiring mutations tried on the core are now caught.
 
+With `REFRESH_EN = 1`, `tests_cocotb/test_ctrl_refresh_ab.py` runs random traffic and hold bursts against an independent command-stream monitor (timing per bank, tPPD, REFRESH only with all banks closed, nothing within tRFC, no scheduler command while urgent, PRECHARGE ALL policy, at most eight refreshes owed, `ref_debt` equal to the number owed) and requires every request to complete. Five parameter sets: small timings, default timings, auto-precharge, a very short interval with a long tRFC, and a large tPPD with a long tRC. The same test runs on the H5GQ2H24AFR wrapper.
+
 ## 8. Open items
 
 | # | Item | Plan |
 |---|---|---|
 | O1 | No request queue or address map: the caller supplies bank, row and column | Next PRs |
-| O2 | Per-bank refresh strobes are tied low; all-bank REF, PREALL and MRS are not issued | Refresh and init modules |
+| O2 | Per-bank refresh (REFPB) is not used; MRS and self-refresh are not issued | Init and power modules |
 | O3 | In-order scheduling only | Row-hit-first reordering over a queue |
 | O4 | No data path, write data or read capture | Data-path modules |

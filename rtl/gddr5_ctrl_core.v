@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "gddr5_cmds.vh"
 // -----------------------------------------------------------------------------
 // gddr5_ctrl_core - request-to-pins command path
 //
@@ -11,9 +12,18 @@
 // machines and the timing tracker. The same command goes to gddr5_cmd_enc,
 // which produces the device pin values one cycle later.
 //
-// Not included yet (later steps): address mapping, request queue, refresh,
-// initialization and mode registers, training, data paths, PHY. The per-bank
-// refresh strobe of every bank is tied low until the refresh module exists.
+// All-bank refresh (REFRESH_EN = 1): gddr5_refresh_ab decides when a REFRESH is
+// due. The core then takes the command bus from the scheduler to issue
+//   - PRECHARGE ALL, when refresh is urgent (or the scheduler is idle) and the
+//     banks are open: every open bank must meet its precharge timing first;
+//   - REFRESH, when every bank is idle: all 16 banks enter their refreshing
+//     state for TRFC cycles, which blocks every access command that long.
+// While refresh is urgent the scheduler is held, so no new row is opened.
+// With REFRESH_EN = 0 the core behaves as before and no refresh is issued.
+//
+// Not included yet (later steps): address mapping, request queue, initialization
+// and mode registers, training, data paths, PHY. The per-bank refresh strobe is
+// not used (all-bank refresh only).
 //
 // Timing parameters are in clock cycles; see the module specifications of
 // gddr5_bank_fsm and gddr5_timing. Defaults are illustrative placeholders.
@@ -29,6 +39,12 @@ module gddr5_ctrl_core #(
     parameter TRTP   = 2,
     parameter TW2PRE = 16,
     parameter TRFCPB = 60,
+    // all-bank refresh (gddr5_refresh_ab); the bank refresh time is TRFC when enabled
+    parameter REFRESH_EN  = 0,
+    parameter TREFI       = 2848,
+    parameter MAX_DEBT    = 8,
+    parameter URGENT_DEBT = 6,
+    parameter TRFC        = 98,
     // gddr5_timing
     parameter BG_ENABLE = 1,
     parameter GROUP_LSB = 2,
@@ -87,7 +103,9 @@ module gddr5_ctrl_core #(
     output wire [15:0] bank_idle,
     output wire        err_bank,      // some bank state machine saw an illegal strobe
     output wire        err_timing,    // the timing tracker saw an illegal strobe
-    output wire        err_enc        // the encoder saw an undefined command code
+    output wire        err_enc,       // the encoder saw an undefined command code
+    output wire [4:0]  ref_debt,      // refreshes owed (0 when REFRESH_EN = 0)
+    output wire        err_refresh    // a refresh deadline was missed, or a refresh ack was illegal
 );
 
     // ---- scheduler <-> banks and timing -------------------------------------
@@ -98,27 +116,85 @@ module gddr5_ctrl_core #(
 
     wire [15:0]  s_act, s_rd, s_wr, s_pre;
     wire         s_ap;
+    wire         s_cmd_valid;
+    wire [4:0]   s_cmd;
+    wire [3:0]   s_cmd_bank;
+    wire [13:0]  s_cmd_addr;
+    wire         s_t_issue_pre;
     wire         t_issue_act, t_issue_rd, t_issue_wr, t_issue_pre;
     wire [15:0]  t_act_ok, t_rd_ok, t_wr_ok;
     wire         t_pre_ok;
+
+    // ---- all-bank refresh ------------------------------------------------------
+    wire ref_valid, ref_urgent, ref_need_pre, ref_busy_unused;
+    wire ref_issue, pre_issue;
+    wire err_overdue, err_ack;
+    wire all_idle = &b_can_act;                // every bank idle and tRC elapsed
+
+    generate
+        if (REFRESH_EN != 0) begin : g_ref
+            gddr5_refresh_ab #(
+                .TREFI(TREFI), .MAX_DEBT(MAX_DEBT), .URGENT_DEBT(URGENT_DEBT),
+                .TRFC(TRFC), .TRP(TRP)
+            ) u_ref (
+                .clk(clk), .rst_n(rst_n), .all_idle(all_idle),
+                .ref_ack(ref_issue), .pre_ack(pre_issue), .ref_sync(1'b0),
+                .ref_valid(ref_valid), .ref_urgent(ref_urgent),
+                .ref_need_pre(ref_need_pre), .ref_busy(ref_busy_unused),
+                .debt(ref_debt), .err_overdue(err_overdue), .err_ack(err_ack)
+            );
+        end else begin : g_noref
+            assign ref_valid        = 1'b0;
+            assign ref_urgent       = 1'b0;
+            assign ref_need_pre     = 1'b0;
+            assign ref_busy_unused  = 1'b0;
+            assign ref_debt         = 5'd0;
+            assign err_overdue      = 1'b0;
+            assign err_ack          = 1'b0;
+        end
+    endgenerate
+
+    assign err_refresh = err_overdue | err_ack;
+
+    // PRECHARGE ALL is legal when some bank is open and every open bank may be
+    // precharged now. It is wanted when refresh is urgent and banks are open, or
+    // when nothing is waiting and a refresh is owed (open-page rows would
+    // otherwise stay open until urgency).
+    wire pre_legal = (|b_row_valid) && ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok;
+    wire pre_want  = ref_need_pre || ((ref_debt != 5'd0) && !busy && !all_idle);
+
+    assign ref_issue = ref_valid && !hold;
+    assign pre_issue = pre_want && pre_legal && !hold && !ref_issue;
+    wire ref_cmd   = ref_issue || pre_issue;
+    wire sched_hold = hold || ref_cmd || ref_urgent;
 
     gddr5_sched #(.AUTO_PRECHARGE(AUTO_PRECHARGE)) u_sched (
         .clk(clk), .rst_n(rst_n),
         .req_valid(req_valid), .req_ready(req_ready), .req_write(req_write),
         .req_bank(req_bank), .req_row(req_row), .req_col(req_col),
-        .hold(hold),
+        .hold(sched_hold),
         .bank_row_valid(b_row_valid), .bank_open_row(b_open_row),
         .bank_can_act(b_can_act), .bank_can_rd(b_can_rd),
         .bank_can_wr(b_can_wr), .bank_can_pre(b_can_pre),
         .t_act_ok(t_act_ok), .t_rd_ok(t_rd_ok), .t_wr_ok(t_wr_ok),
         .t_pre_ok(t_pre_ok),
-        .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank), .cmd_addr(cmd_addr),
+        .cmd_valid(s_cmd_valid), .cmd(s_cmd), .cmd_bank(s_cmd_bank), .cmd_addr(s_cmd_addr),
         .bank_act(s_act), .bank_rd(s_rd), .bank_wr(s_wr), .bank_pre(s_pre),
         .bank_ap(s_ap),
         .t_issue_act(t_issue_act), .t_issue_rd(t_issue_rd),
-        .t_issue_wr(t_issue_wr), .t_issue_pre(t_issue_pre),
+        .t_issue_wr(t_issue_wr), .t_issue_pre(s_t_issue_pre),
         .busy(busy), .done(req_done)
     );
+
+    // Command bus: refresh commands take it from the scheduler (which is held).
+    assign cmd_valid = s_cmd_valid || ref_cmd;
+    assign cmd       = ref_issue ? `GDDR5_CMD_REF : pre_issue ? `GDDR5_CMD_PREALL : s_cmd;
+    assign cmd_bank  = ref_cmd ? 4'd0  : s_cmd_bank;
+    assign cmd_addr  = ref_cmd ? 14'd0 : s_cmd_addr;
+    assign t_issue_pre = s_t_issue_pre || pre_issue;
+
+    wire [15:0] bank_pre_strobe   = pre_issue ? b_row_valid : s_pre;
+    wire [15:0] bank_refpb_strobe = ref_issue ? 16'hFFFF : 16'd0;
 
     genvar i;
     generate
@@ -128,11 +204,12 @@ module gddr5_ctrl_core #(
             wire       unused_can_refpb;
             gddr5_bank_fsm #(
                 .ROW_W(14), .TRCDRD(TRCDRD), .TRCDWR(TRCDWR), .TRAS(TRAS),
-                .TRC(TRC), .TRP(TRP), .TRTP(TRTP), .TW2PRE(TW2PRE), .TRFCPB(TRFCPB)
+                .TRC(TRC), .TRP(TRP), .TRTP(TRTP), .TW2PRE(TW2PRE),
+                .TRFCPB((REFRESH_EN != 0) ? TRFC : TRFCPB)
             ) u_bank (
                 .clk(clk), .rst_n(rst_n),
                 .act(s_act[i]), .rd(s_rd[i]), .wr(s_wr[i]), .ap(s_ap),
-                .pre(s_pre[i]), .refpb(1'b0), .row(cmd_addr),
+                .pre(bank_pre_strobe[i]), .refpb(bank_refpb_strobe[i]), .row(cmd_addr),
                 .state(unused_state), .open_row(b_open_row[14*i +: 14]),
                 .row_valid(b_row_valid[i]), .row_hit(unused_row_hit),
                 .can_act(b_can_act[i]), .can_rd(b_can_rd[i]), .can_wr(b_can_wr[i]),

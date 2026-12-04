@@ -19,10 +19,11 @@
 // The allowed values depend on the speed grade and on RDBI (datasheet page 43);
 // the caller must choose a legal pair. They set tW2R, tW2PRE and tRTW.
 //
-// The device has no per-bank refresh: refresh is all-bank REFRESH only. This
-// wrapper therefore does not enable gddr5_refresh. The derived tRFC and tREFI
-// are exposed as C_TRFC and C_TREFI for the all-bank refresh logic that is added
-// separately; until then this configuration cannot hold data for long.
+// The device has no per-bank refresh: refresh is all-bank REFRESH only. With
+// REFRESH_EN = 1 (the default) the core issues PRECHARGE ALL and REFRESH itself,
+// using C_TREFI as the obligation interval and C_TRFC as the refresh time, and
+// allows eight postponed refreshes. REFRESH_EN = 0 turns refresh off, for tests
+// that check only the request traffic.
 // -----------------------------------------------------------------------------
 module gddr5_h5gq2h24afr #(
     parameter TCK_PS         = 667,   // CK period in ps
@@ -36,7 +37,8 @@ module gddr5_h5gq2h24afr #(
     parameter MAP_MODE       = 1,
     parameter MAP_XOR        = 0,
     parameter AUTO_PRECHARGE = 0,
-    parameter ABI_MAX_LOW    = 4
+    parameter ABI_MAX_LOW    = 4,
+    parameter REFRESH_EN     = 1      // all-bank refresh; the device requires it
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -71,7 +73,9 @@ module gddr5_h5gq2h24afr #(
     output wire [15:0] bank_idle,
     output wire        err_bank,
     output wire        err_timing,
-    output wire        err_enc
+    output wire        err_enc,
+    output wire [4:0]  ref_debt,
+    output wire        err_refresh
 );
 
     // ---- AC values in picoseconds -------------------------------------------------
@@ -115,11 +119,8 @@ module gddr5_h5gq2h24afr #(
     localparam C_TW2R   = WL + 2 + C_TWTR;               // WRITE to READ: WL + BL/4 + tWTR
     localparam C_TW2PRE = WL + 2 + C_TWR;                // WRITE to PRECHARGE: WL + BL/4 + tWR
     localparam C_TRTW   = CL + 4 - WL;                   // CL + BL/4 + 2 - WL
-    // The next two are read by the all-bank refresh logic (not yet connected).
-    /* verilator lint_off UNUSEDPARAM */
     localparam C_TRFC   = cyc(PS_TRFC);
     localparam C_TREFI  = PS_TREFI / TCK_PS;             // average interval, rounded down
-    /* verilator lint_on UNUSEDPARAM */
 
     localparam ROW_W = 13;
     localparam COL_W = X16 ? 7 : 6;
@@ -129,7 +130,8 @@ module gddr5_h5gq2h24afr #(
         .MAP_MODE(MAP_MODE), .MAP_XOR(MAP_XOR), .AUTO_PRECHARGE(AUTO_PRECHARGE),
         .TRCDRD(C_TRCDRD), .TRCDWR(C_TRCDWR), .TRAS(C_TRAS), .TRC(C_TRC),
         .TRP(C_TRP), .TRTP(C_TRTP), .TW2PRE(C_TW2PRE),
-        .TRFCPB(C_TRFC),                       // unused: the device has no REFPB
+        .TRFCPB(C_TRFC),                       // bank refresh time (the core uses TRFC when REFRESH_EN = 1)
+        .REFRESH_EN(REFRESH_EN), .TREFI(C_TREFI), .MAX_DEBT(8), .URGENT_DEBT(6), .TRFC(C_TRFC),
         .BG_ENABLE(BG_ENABLE), .GROUP_LSB((BANK_GROUPS == 8) ? 1 : 2),
         .TRRDS(C_TRRD), .TRRDL(C_TRRD), .TFAW(C_TFAW), .T32AW(C_T32AW),
         .TCCDS(C_TCCDS), .TCCDL(C_TCCDL), .TW2RS(C_TW2R), .TW2RL(C_TW2R),
@@ -145,6 +147,7 @@ module gddr5_h5gq2h24afr #(
         .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank), .cmd_addr(cmd_addr),
         .busy(busy), .req_done(req_done), .fifo_level(fifo_level),
         .bank_idle(bank_idle),
-        .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc));
+        .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc),
+        .ref_debt(ref_debt), .err_refresh(err_refresh));
 
 endmodule

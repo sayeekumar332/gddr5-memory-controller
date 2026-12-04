@@ -9,7 +9,7 @@ Microarchitecture specification for `rtl/gddr5_refresh_ab.v`.
 | Clock domain | `clk` (the controller clock, CK) |
 | Reference | SK hynix H5GQ2H24AFR datasheet Rev 1.2, section 5.15 and Table 44; JESD212C.01 §7.15 |
 | Parent document | [`docs/microarchitecture.md`](../docs/microarchitecture.md), Section 6.6 |
-| Status | Implemented and verified (Section 6). Not yet connected to `gddr5_ctrl_core` (Section 7) |
+| Status | Implemented and verified (Section 6). Used by `gddr5_ctrl_core` when `REFRESH_EN = 1` |
 
 > Spec text is paraphrased, not copied. Section numbers refer to this document unless a standard is named.
 
@@ -80,7 +80,7 @@ A mutation check on the RTL (22 mutants) was caught by these tests except for on
 
 ## 7. Open items
 
-- Not connected to `gddr5_ctrl_core` yet. Connecting it needs a command slot for PRECHARGE ALL and REFRESH, `all_idle` built from the bank state machines (including bursts in flight), and a hold on ACTIVE and column commands while `ref_busy` is high or `ref_urgent` is requesting the banks.
-- The command encoder has the REFRESH code, but the core has no PRECHARGE ALL strobe path yet.
+- Connected in `gddr5_ctrl_core` (see its README, Section 5.1). There `all_idle` is built from the bank state machines, and the banks' refreshing state blocks access commands for tRFC, so the core leaves `ref_busy` unconnected.
+- The core acknowledges REFRESH only when `ref_valid` is high, so `err_ack` cannot rise there; and the tRP gate after `pre_ack` repeats what the bank state machines already enforce. Both stay in the module for standalone use.
 - The datasheet allows WRTR, RDTR and LDFF during refresh after tREFTR when MR5 A2 is 0. This module does not model that.
 - Self-refresh entry, exit timing (tXSNRW) and power-down are not covered; `ref_sync` is only the hook the later module will use.
