@@ -11,6 +11,7 @@
 | [../rtl/gddr5_power_README.md](../rtl/gddr5_power_README.md) | 1.0 | Module specification for the power-down and self-refresh manager |
 | [../rtl/gddr5_refresh_ab_README.md](../rtl/gddr5_refresh_ab_README.md) | 1.0 | Module specification for the all-bank REFRESH scheduler |
 | [devices/sk-hynix-h5gq2h24afr.md](devices/sk-hynix-h5gq2h24afr.md) | 1.0 | SK hynix H5GQ2H24AFR profile: datasheet timings, derived cycle counts, differences from JEDEC defaults, open items |
+| [verification-log.md](verification-log.md) | 1.0 | Mismatches found by tests and mutation runs, their causes and corrections |
 
 Planned: `spec_trace.md` (section-by-section traceability), `training_algorithm.md`, `verification_plan.md`.
 
