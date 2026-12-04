@@ -1,0 +1,53 @@
+# Verification log: mismatches found and corrected (2026-12-04)
+
+This log records, for the power-manager integration, the WCK2CK training sequencer and its integration, every case where something did not match what was expected, how it was found, what the cause was, and what was changed. Entries come from the test and mutation-run output of the work. Nothing here is a measured performance figure.
+
+Cause key: **TEST** = the test or model was wrong; **RTL** = the design was wrong; **TOOL** = build, lint or script problem; **SPEC** = datasheet reading; **WEAKENED** = a check was removed or loosened (listed so nobody mistakes it for a fix).
+
+## 1. Power manager: top-level and wrapper integration
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 1.1 | A sized hex literal (with an apostrophe) passed through `make -P` broke the shell quoting | Build error | TOOL | Pass decimal values in `-P` parameters |
+| 1.2 | Verilator `PINCONNECTEMPTY` on `.all_idle()`; then a wire declared after its first use failed under iverilog | Lint and simulator errors | TOOL | Use a named wire; use `c_all_idle` directly and drop the duplicate |
+| 1.3 | Power-module reference model off by one cycle at the power-down/self-refresh dwell mark | Cycle-by-cycle comparison failed | TEST | The RTL loads its counter at the DRAIN decision; the model now marks the entry cycle as c+1 |
+| 1.4 | Coverage assertions failed for the configs with training enabled and for a busy bus | Assertion failures | TEST | Coverage edges now depend on `TRAIN_EN`/`TRAIN_PD`; bus probability lowered |
+| 1.5 | The first top-level run on `_a` and `_b` showed `busy` low in a low-power state (cycle 168) | Assertion | TEST | The check window stayed open after the power module returned to ACT with no traffic; limited to a window after the exit |
+| 1.6 | "Refresh debt 1 in self-refresh" (cycle 16670, entry 16405) | Assertion; traced with a per-cycle log (debt fell at the exit REFRESH and rose again at the next entry) | TEST | The check ran against a stale mode. **WEAKENED:** the self-refresh debt check and the power-down debt bound were removed from the system test, not rewritten |
+| 1.7 | Mutation run script printed `NOCHANGE:` | Output | TOOL | I had started it without a mutation argument; re-ran with the 8 mutations |
+| 1.8 | Mutant `obs_cmd` tied to NOP survived on config `_a` | Mutation run | TEST gap | Config `_b` (`TRDSRE=40`, `TWRSRE=60`) catches it; both configs are now in `make all` |
+| 1.9 | Hynix `long_self_refresh` saw only one self-refresh at 1.35 V / 800 ps | `make all` failure | TEST | **WEAKENED:** the assertion is `>= 2` for short refresh intervals and `>= 1` for the slow config |
+| 1.10 | Earlier mutants: first run left survivors (`ref_sync`, due threshold, `busy`) | Mutation run | TEST gap | Added the busy-with-no-requests test, long self-refresh test and the debt checks; all caught after the changes (the `.en(1'b1)` mutant is judged equivalent, because init NOPs keep `obs_valid` high) |
+
+## 2. WCK2CK training sequencer (unit level)
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 2.1 | First draft of the channel check logic mixed run counters and direction flags | Re-read before simulating | RTL (draft) | Rewrote with separate early and late counters |
+| 2.2 | Verilator `WIDTHTRUNC` in the wait helper and `UNSIGNED` constant compare for `BACKOFF = 0` | Lint | RTL | Typed the helper input; guarded the back-off limit |
+| 2.3 | `never_aligns` failed: "back-off after a failed sweep" | Config `_b` | TEST | Channel 1 legitimately backs off; only the failed channel is checked |
+| 2.4 | Step spacing was `SETTLE+3`, not `SETTLE+2`, in runs with a false late reading | Config `_c` | TEST | A false late reading costs sample cycles; spacing is exact without glitches and a lower bound with them |
+| 2.5 | PLL-reset-to-exit gap of 1 cycle with `TMRD = 2` | Config `_d` | RTL | The gap after the PLL reset is now `max(TLK, TMRD)` |
+| 2.6 | Mutation run: 36 mutants, 11 survived at first | Mutation run | TEST gap | Added a hand-derived cycle-exact schedule (it matched the RTL on its first run), failure-timing and MRS-count checks, stuck-late and mixed-reading tests, and the fix-MRS timing check. Remaining survivors (3) are equivalent: `ld` n>0 vs n>1, and two redundant resets of the late counter |
+| 2.7 | Datasheet text: the two channels are swept **independently** (Example 1) | Reading section 3.3 | SPEC | Two channel instances with their own step outputs; each reports its own result |
+| 2.8 | MR3 bit positions | Figure 27 | SPEC | Confirmed A4 = training, A3 = WCK23 invert, A2 = WCK01 invert; the opcode index is `{inv23, inv01}` |
+| 2.9 | The datasheet text gives no number for tLK | Searched the extracted text | SPEC | `TLK` is a parameter with a placeholder default, documented as such |
+
+## 3. Training integration (top level and Hynix wrapper)
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 3.1 | An `sed` replacement of `.drain(p_drain)` hit the power instance output port | iverilog elaboration error | TOOL | Restored the port and changed only the core connection |
+| 3.2 | First system run: refresh-overdue flag during training (cycles 380 and 1380); no MRS ever issued | Per-cycle log of train request, trainer state, `all_idle` | **RTL** | Holding the scheduler while waiting for idle also blocked the PREALL that closes banks. Now `drain` while waiting, `hold` only during the run (`active`) |
+| 3.3 | Race: a refresh issued in the accepting cycle could sit next to the first MRS | Design review after 3.2 | RTL | The trainer rechecks `all_idle` one cycle later (`S_CONF`) while `active` is high; unit test `idle_recheck` added |
+| 3.4 | "enter inside a run" | System test | TEST | The inversion fix is a second enter-form write; the checker now allows exactly one, with a changed value |
+| 3.5 | "command 1 cycle after the exit, tMRD 3" | System test | TEST | The test used the done time, not the exit MRS time |
+| 3.6 | `idle_training`: busy low at 267 to 271 | System test | TEST | The window spanned the idle gap between two runs; checked per run |
+| 3.7 | Unit test `active` check failed on the recheck cycle | Unit run | TEST | The test sampled one cycle late |
+| 3.8 | First mutation run on the integration: 7 of 25 mutants survived (power-request gating x2, `busy`, trainer `active`, wrapper tMRD, PLL enable, PLL-reset opcode) | Mutation run | TEST gap | Added: low-power requests during a run (CKE# must stay low), a no-traffic busy test, an `active` check; and independent expectations for the wrapper (tMRD from 4 ns and `TCK_PS`, PLL-reset value from the init table) because the first version read the mutated parameter back from the instance (a circular check). All 7 are now caught |
+
+## 4. Notes
+
+- `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
+- Mutation counts: the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- AI assistance in this project is disclosed in `PROVENANCE.md`.
