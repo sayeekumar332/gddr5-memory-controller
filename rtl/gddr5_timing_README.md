@@ -223,11 +223,11 @@ Synchronous. All counters and both windows clear, so every legality bit is high 
 |---|---|
 | O1 | **Table 8 reading.** The bank-to-group mapping was read from the extracted text of Table 8, which was jumbled. The 16-bank grouping (0–3, 4–7, 8–11, 12–15) should be confirmed against the standard's page. |
 | O2 | **Training commands.** RDTR and WRTR use tCCDS even with bank groups enabled (notes in the training sections). They are not issued through this module yet. |
-| O3 | **Refresh.** REFPB and all-bank REF are not counted against tRRD or the activate windows. The effect of refresh on those spacings has not been checked against the standard. |
+| O3 | **Refresh.** REFPB and all-bank REF are not counted against tRRD or the activate windows. The controller issues all-bank REFRESH only with every bank idle and the scheduler held, and the Hynix profile uses all-bank refresh only. The effect of refresh on these spacings has not been checked against the standard. |
 | O4 | **PREALL.** One PRECHARGE ALL counts as a single PRE for tPPD. Whether the standard requires different spacing after PREALL is not checked. |
 | O5 | **LP1 and low-frequency modes.** tFAW and t32AW may have a second value in LP1 mode (see the standard). The parent would have to change the parameters; the module has no run-time switch. |
 | O6 | **Parameter ordering.** The model assumes the "L" spacing is at least the "S" spacing. Values that violate this are outside the standard. |
-| O7 | Default values are placeholders. A real speed bin comes from a datasheet or an explicit project choice. |
+| O7 | Default values are placeholders. The Hynix wrapper (`gddr5_h5gq2h24afr`) overrides them with values derived from the datasheet and the speed grade; any other device needs its own values. |
 
 ## 9. Resource and timing expectations
 
