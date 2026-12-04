@@ -118,6 +118,7 @@ async def start(dut):
     if hasattr(dut, "ext_valid"):      # the core has an external command port; the top does not (yet)
         dut.ext_valid.value = 0
         dut.ref_sync.value = 0
+        dut.drain.value = 0
         dut.ext_cmd.value = 0
         dut.ext_bank.value = 0
         dut.ext_addr.value = 0

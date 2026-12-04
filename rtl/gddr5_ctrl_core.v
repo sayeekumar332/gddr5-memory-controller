@@ -85,6 +85,11 @@ module gddr5_ctrl_core #(
     input  wire [3:0]  ext_bank,
     input  wire [13:0] ext_addr,
 
+    // Drain: the scheduler starts nothing new, and PRECHARGE ALL is issued as soon as
+    // it is legal while any bank is open. Refresh keeps running. Used before power-down
+    // and self-refresh entry; all_idle says when every bank is precharged.
+    input  wire        drain,
+
     // Refresh pause: while high the refresh timer reloads and the debt stays zero (used
     // during initialization, when the device is not yet refreshed by the controller).
     input  wire        ref_sync,
@@ -114,6 +119,7 @@ module gddr5_ctrl_core #(
     output wire        busy,          // a request is being worked on
     output wire        req_done,      // its column command issues this cycle
     output wire [15:0] bank_idle,
+    output wire        all_idle,
     output wire        err_bank,      // some bank state machine saw an illegal strobe
     output wire        err_timing,    // the timing tracker saw an illegal strobe
     output wire        err_enc,       // the encoder saw an undefined command code
@@ -142,7 +148,7 @@ module gddr5_ctrl_core #(
     wire ref_valid, ref_urgent, ref_need_pre, ref_busy_unused;
     wire ref_issue, pre_issue;
     wire err_overdue, err_ack;
-    wire all_idle = &b_can_act;                // every bank idle and tRC elapsed
+    assign all_idle = &b_can_act;              // every bank idle and tRC elapsed
 
     generate
         if (REFRESH_EN != 0) begin : g_ref
@@ -175,12 +181,12 @@ module gddr5_ctrl_core #(
     // when nothing is waiting and a refresh is owed (open-page rows would
     // otherwise stay open until urgency).
     wire pre_legal = (|b_row_valid) && ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok;
-    wire pre_want  = ref_need_pre || ((ref_debt != 5'd0) && !busy && !all_idle);
+    wire pre_want  = ref_need_pre || ((ref_debt != 5'd0) && !busy && !all_idle) || (drain && !all_idle);
 
     assign ref_issue = ref_valid && !hold && !ext_valid;
     assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid;
     wire ref_cmd   = ref_issue || pre_issue;
-    wire sched_hold = hold || ext_valid || ref_cmd || ref_urgent;
+    wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent;
 
     gddr5_sched #(.AUTO_PRECHARGE(AUTO_PRECHARGE)) u_sched (
         .clk(clk), .rst_n(rst_n),

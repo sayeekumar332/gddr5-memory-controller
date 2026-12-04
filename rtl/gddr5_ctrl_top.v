@@ -147,6 +147,8 @@ module gddr5_ctrl_top #(
 
     // ---- core -----------------------------------------------------------------
     wire c_busy;
+    wire c_all_idle;
+    wire all_idle_unused = c_all_idle;     // used by the power manager, once connected
 
     // ---- power-up sequencer ----------------------------------------------------
     wire        i_valid, i_cke_n, i_busy, i_done;
@@ -209,12 +211,12 @@ module gddr5_ctrl_top #(
         .req_row(f_data[20:7]), .req_col(f_data[6:0]),
         .hold(hold), .abi_enable(abi_enable), .cke_n_in(c_cke_n),
         .ext_valid(i_valid), .ext_cmd(i_cmd), .ext_bank(i_bank), .ext_addr(i_addr),
-        .ref_sync(!i_done),
+        .ref_sync(!i_done), .drain(1'b0),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),
         .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank), .cmd_addr(cmd_addr),
-        .busy(c_busy), .req_done(req_done), .bank_idle(bank_idle),
+        .busy(c_busy), .req_done(req_done), .bank_idle(bank_idle), .all_idle(c_all_idle),
         .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc),
         .ref_debt(ref_debt), .err_refresh(err_refresh));
 

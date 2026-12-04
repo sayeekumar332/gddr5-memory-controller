@@ -357,6 +357,8 @@ Inputs: request queue entries (from `gddr5_host_if` through `gddr5_addr_map`), b
 - **Per-bank refresh** (REFPB) is used when enabled in MR8 and supported by the vendor. REF and REFPB are distinguished by address pin A8. The target bank must be idle, and the per-bank interval is tREFIPB.
 - The standard allows training commands (WRTR, RDTR, LDFF) to run in parallel with refresh after tREFTR if MR5 bit A2 is 0; the controller exposes this to `gddr5_training` as an optional mode.
 
+**Implemented (rev 0.9):** `gddr5_power` sequences precharge power-down and self-refresh entry and exit: [`rtl/gddr5_power_README.md`](../rtl/gddr5_power_README.md). It is not yet connected to `gddr5_ctrl_top`.
+
 **Self-refresh** (§7.16)
 - *Entry:* all banks precharged and tRP met, last read/write data (and CRC) complete (tRDSRE / tWRSRE). The entry command looks like a REFRESH with CKE_n driven high. After entry the controller sends NOPs for tCKSRE. Clocks may then be stopped or changed.
 - *Exit:* restart and stabilize clocks for tCKSRX, bring CKE_n low, then wait tXS before any command. WCK2CK training is required upon exit. Returning to self-refresh needs one more REFRESH after tXS.
@@ -581,3 +583,4 @@ Decisions to confirm with the project owner: default density (8 Gb x32 assumed),
 | 0.6 | 2026-12-04 | `gddr5_init` (power-up sequencer) added; `gddr5_ctrl_core` gets an external command port; Section 6.1 points to it |
 | 0.7 | 2026-12-04 | `gddr5_init` connected in `gddr5_ctrl_top` and the Hynix wrapper (`INIT_EN`); `gddr5_ctrl_core` gets a refresh-pause input (`ref_sync`) |
 | 0.8 | 2026-12-04 | Hynix wrapper generates the mode-register table for the power-up sequence (MR0 to MR7) |
+| 0.9 | 2026-12-04 | `gddr5_power` (power-down and self-refresh manager) added; `gddr5_ctrl_core` gets `drain` and `all_idle`; Section 6.6 points to it |
