@@ -34,4 +34,4 @@ This project is developed by its owner with AI assistance. See [PROVENANCE.md](P
 
 ## Licence
 
-To be decided before the first release.
+Copyright (c) 2026 Sayeekumar S. All rights reserved. The code is published for viewing only; see [LICENSE](LICENSE).
