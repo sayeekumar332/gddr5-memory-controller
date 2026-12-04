@@ -55,6 +55,16 @@ function [11:0] mr3;
     end
 endfunction
 
+// MR3 for WCK2CK training: the programmed value with A4 (training), A3 (WCK23 invert)
+// and A2 (WCK01 invert) set as given.
+function [11:0] mr3t;
+    input [11:0] base;
+    input integer train, inv01, inv23;
+    begin
+        mr3t = base | {7'd0, train[0], inv23[0], inv01[0], 2'b00};
+    end
+endfunction
+
 function [11:0] mr4;
     input integer crc_on, crcrl, crcwl;
     begin

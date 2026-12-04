@@ -30,7 +30,7 @@ module tb_gddr5_h5gq2h24afr;
     gddr5_h5gq2h24afr #(.TCK_PS(667), .VDD_135(0), .WL(5), .CL(17), .X16(0),
                         .BG_ENABLE(1), .BANK_GROUPS(4)) d0 (
         .clk(clk), .rst_n(rst_n), .h_valid(1'b0), .h_ready(hr_d0), .h_write(1'b0),
-        .h_addr(a_d0), .hold(1'b0), .abi_enable(1'b0), .cke_n_in(1'b0), .init_start(1'b0), .init_done(), .reset_dev_n(), .pd_req(1'b0), .sr_req(1'b0), .train_done(1'b0), .in_pd(), .in_sr(), .need_train(),
+        .h_addr(a_d0), .hold(1'b0), .abi_enable(1'b0), .cke_n_in(1'b0), .init_start(1'b0), .init_done(), .reset_dev_n(), .pd_req(1'b0), .sr_req(1'b0), .train_done(1'b0), .in_pd(), .in_sr(), .need_train(), .train_req(1'b0), .edc01_early(1'b1), .edc23_early(1'b1), .wck_zero(), .wck01_step(), .wck01_inc(), .wck23_step(), .wck23_inc(), .wck_ok(), .wck_fail(),
         .cke_n(cke_d0), .cs_n(cs_d0), .ras_n(ras_d0), .cas_n(cas_d0), .we_n(we_d0),
         .addr_ph1(p1_d0), .addr_ph2(p2_d0), .abi_n_ph1(ab1_d0), .abi_n_ph2(ab2_d0),
         .cmd_valid(cv_d0), .cmd(c_d0), .cmd_bank(cb_d0), .cmd_addr(ca_d0),
@@ -52,7 +52,7 @@ module tb_gddr5_h5gq2h24afr;
     gddr5_h5gq2h24afr #(.TCK_PS(800), .VDD_135(0), .WL(5), .CL(16), .X16(0),
                         .BG_ENABLE(0), .BANK_GROUPS(4)) d1 (
         .clk(clk), .rst_n(rst_n), .h_valid(1'b0), .h_ready(hr_d1), .h_write(1'b0),
-        .h_addr(a_d1), .hold(1'b0), .abi_enable(1'b0), .cke_n_in(1'b0), .init_start(1'b0), .init_done(), .reset_dev_n(), .pd_req(1'b0), .sr_req(1'b0), .train_done(1'b0), .in_pd(), .in_sr(), .need_train(),
+        .h_addr(a_d1), .hold(1'b0), .abi_enable(1'b0), .cke_n_in(1'b0), .init_start(1'b0), .init_done(), .reset_dev_n(), .pd_req(1'b0), .sr_req(1'b0), .train_done(1'b0), .in_pd(), .in_sr(), .need_train(), .train_req(1'b0), .edc01_early(1'b1), .edc23_early(1'b1), .wck_zero(), .wck01_step(), .wck01_inc(), .wck23_step(), .wck23_inc(), .wck_ok(), .wck_fail(),
         .cke_n(cke_d1), .cs_n(cs_d1), .ras_n(ras_d1), .cas_n(cas_d1), .we_n(we_d1),
         .addr_ph1(p1_d1), .addr_ph2(p2_d1), .abi_n_ph1(ab1_d1), .abi_n_ph2(ab2_d1),
         .cmd_valid(cv_d1), .cmd(c_d1), .cmd_bank(cb_d1), .cmd_addr(ca_d1),
@@ -74,7 +74,7 @@ module tb_gddr5_h5gq2h24afr;
     gddr5_h5gq2h24afr #(.TCK_PS(1000), .VDD_135(1), .WL(4), .CL(15), .X16(0),
                         .BG_ENABLE(1), .BANK_GROUPS(4)) d2 (
         .clk(clk), .rst_n(rst_n), .h_valid(1'b0), .h_ready(hr_d2), .h_write(1'b0),
-        .h_addr(a_d2), .hold(1'b0), .abi_enable(1'b0), .cke_n_in(1'b0), .init_start(1'b0), .init_done(), .reset_dev_n(), .pd_req(1'b0), .sr_req(1'b0), .train_done(1'b0), .in_pd(), .in_sr(), .need_train(),
+        .h_addr(a_d2), .hold(1'b0), .abi_enable(1'b0), .cke_n_in(1'b0), .init_start(1'b0), .init_done(), .reset_dev_n(), .pd_req(1'b0), .sr_req(1'b0), .train_done(1'b0), .in_pd(), .in_sr(), .need_train(), .train_req(1'b0), .edc01_early(1'b1), .edc23_early(1'b1), .wck_zero(), .wck01_step(), .wck01_inc(), .wck23_step(), .wck23_inc(), .wck_ok(), .wck_fail(),
         .cke_n(cke_d2), .cs_n(cs_d2), .ras_n(ras_d2), .cas_n(cas_d2), .we_n(we_d2),
         .addr_ph1(p1_d2), .addr_ph2(p2_d2), .abi_n_ph1(ab1_d2), .abi_n_ph2(ab2_d2),
         .cmd_valid(cv_d2), .cmd(c_d2), .cmd_bank(cb_d2), .cmd_addr(ca_d2),
@@ -96,7 +96,7 @@ module tb_gddr5_h5gq2h24afr;
     gddr5_h5gq2h24afr #(.TCK_PS(800), .VDD_135(1), .WL(5), .CL(16), .X16(1),
                         .BG_ENABLE(1), .BANK_GROUPS(8)) d3 (
         .clk(clk), .rst_n(rst_n), .h_valid(1'b0), .h_ready(hr_d3), .h_write(1'b0),
-        .h_addr(a_d3), .hold(1'b0), .abi_enable(1'b0), .cke_n_in(1'b0), .init_start(1'b0), .init_done(), .reset_dev_n(), .pd_req(1'b0), .sr_req(1'b0), .train_done(1'b0), .in_pd(), .in_sr(), .need_train(),
+        .h_addr(a_d3), .hold(1'b0), .abi_enable(1'b0), .cke_n_in(1'b0), .init_start(1'b0), .init_done(), .reset_dev_n(), .pd_req(1'b0), .sr_req(1'b0), .train_done(1'b0), .in_pd(), .in_sr(), .need_train(), .train_req(1'b0), .edc01_early(1'b1), .edc23_early(1'b1), .wck_zero(), .wck01_step(), .wck01_inc(), .wck23_step(), .wck23_inc(), .wck_ok(), .wck_fail(),
         .cke_n(cke_d3), .cs_n(cs_d3), .ras_n(ras_d3), .cas_n(cas_d3), .we_n(we_d3),
         .addr_ph1(p1_d3), .addr_ph2(p2_d3), .abi_n_ph1(ab1_d3), .abi_n_ph2(ab2_d3),
         .cmd_valid(cv_d3), .cmd(c_d3), .cmd_bank(cb_d3), .cmd_addr(ca_d3),
