@@ -203,6 +203,8 @@ A simple register bus for software or a testbench to set modes and read status.
 
 **Implemented (rev 0.6):** `gddr5_init` runs the controller side of the SK hynix power-up sequence with a caller-supplied mode-register table: [`rtl/gddr5_init_README.md`](../rtl/gddr5_init_README.md). It is connected in `gddr5_ctrl_top` and the Hynix wrapper (`INIT_EN`); address training, the vendor-ID read and the register-value generation are open.
 
+**Power (rev 1.0).** `gddr5_power` (power-down, self-refresh) is connected in `gddr5_ctrl_top` and the Hynix wrapper (`POWER_EN`, off by default): [`rtl/gddr5_power_README.md`](../rtl/gddr5_power_README.md). WCK2CK training after self-refresh exit is open (`need_train`/`train_done` hooks).
+
 Responsibilities:
 - Sequence the device pins through the power-up steps the controller owns: stable clock, RESET_n low with NOPs, the 200 µs waits, setting CKE_n for the ADD/CMD termination setting and releasing RESET_n so the device latches its mode, then NOPs and PRECHARGE ALL.
 - Program every mode register in the order the standard allows, honoring tMRD after each.
