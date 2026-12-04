@@ -24,11 +24,22 @@ from test_cmd_enc import expected as pins_expected
 from test_ctrl_core import BANK_PARAMS, KIND, NAME, plan
 from test_timing import PARAM_NAMES as TIMING_PARAMS, TimingModel
 
-ROW_W, COL_W = 14, 7
+def core_params(dut):
+    """The module that carries the parameters: the wrapper's inner top, or the top itself."""
+    try:
+        return dut.u_top
+    except AttributeError:
+        return dut
 
 
-def decode(mode, xor, addr):
+def geometry(dut):
+    p = core_params(dut)
+    return int(p.DEV_ROW_W.value), int(p.DEV_COL_W.value)
+
+
+def decode(mode, xor, addr, col_w):
     """Flat address -> (bank, row, col), from the map definition."""
+    COL_W = col_w
     row = addr >> (COL_W + 4)
     low = addr & ((1 << (COL_W + 4)) - 1)
     if mode == 0:
@@ -60,11 +71,14 @@ async def start(dut):
 async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_len=8,
                       max_cycles=300000):
     rng = random.Random(seed)
-    mode, xor = int(dut.MAP_MODE.value), int(dut.MAP_XOR.value)
-    depth = int(dut.FIFO_DEPTH.value)
-    ap_mode = int(dut.AUTO_PRECHARGE.value) != 0
-    bank_p = {k: int(getattr(dut, k).value) for k in BANK_PARAMS}
-    timing_p = {k: int(getattr(dut, k).value) for k in TIMING_PARAMS}
+    cp = core_params(dut)
+    _, col_w = geometry(dut)
+    mode, xor = int(cp.MAP_MODE.value), int(cp.MAP_XOR.value)
+    depth = int(cp.FIFO_DEPTH.value)
+    abi_low = int(cp.ABI_MAX_LOW.value)
+    ap_mode = int(cp.AUTO_PRECHARGE.value) != 0
+    bank_p = {k: int(getattr(cp, k).value) for k in BANK_PARAMS}
+    timing_p = {k: int(getattr(cp, k).value) for k in TIMING_PARAMS}
     bmodels = [BankModel(bank_p) for _ in range(16)]
     tmodel = TimingModel(timing_p)
 
@@ -104,7 +118,7 @@ async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_l
                 int(dut.abi_n_ph1.value), int(dut.abi_n_ph2.value))
 
         if prev is not None:
-            exp = pins_expected(*prev)
+            exp = pins_expected(*prev, abi_max_low=abi_low)
             assert pins == exp, f"cycle {now}: pins {pins} != {exp} for {prev}"
         for f in ("err_bank", "err_timing", "err_enc"):
             assert not int(getattr(dut, f).value), f"cycle {now}: {f}"
@@ -150,7 +164,7 @@ async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_l
         prev = (NAME[code] if valid else "DES", bank if valid else 0, addr if valid else 0, abi)
 
         if pending is not None and ready:
-            b, r, c = decode(mode, xor, pending[1])
+            b, r, c = decode(mode, xor, pending[1], col_w)
             expected_cmds.extend(plan((pending[0], b, r, c), open_rows, ap_mode))
             accepted += 1
             next_req += 1
@@ -167,8 +181,9 @@ async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_l
     return stats
 
 
-def addrs(rng, n, rows=4, span=1 << 25):
+def addrs(rng, n, row_w, col_w, rows=4):
     """Random addresses concentrated on a few rows so that hits and misses both occur."""
+    ROW_W, COL_W = row_w, col_w
     base_rows = [rng.randrange(1 << ROW_W) for _ in range(rows)]
     out = []
     for _ in range(n):
@@ -192,10 +207,10 @@ async def random_addresses(dut):
     """Random flat addresses over a few rows, with hold bursts."""
     await start(dut)
     rng = random.Random(2)
-    stats = await run_traffic(dut, addrs(rng, 1500), seed=2, p_send=0.8, p_hold_start=0.02)
+    stats = await run_traffic(dut, addrs(rng, 1500, *geometry(dut)), seed=2, p_send=0.8, p_hold_start=0.02)
     dut._log.info("stats: %s", stats)
     assert stats["held_with_work"] > 50
-    assert stats["full_cycles"] > 50 or int(dut.FIFO_DEPTH.value) > 16
+    assert stats["full_cycles"] > 50 or int(core_params(dut).FIFO_DEPTH.value) > 16
 
 
 @cocotb.test()
@@ -203,8 +218,8 @@ async def burst_then_idle(dut):
     """Fill the FIFO with a burst, then let it drain."""
     await start(dut)
     rng = random.Random(3)
-    stats = await run_traffic(dut, addrs(rng, 200), seed=3, p_send=1.0)
-    assert stats["max_level"] == int(dut.FIFO_DEPTH.value)
+    stats = await run_traffic(dut, addrs(rng, 200, *geometry(dut)), seed=3, p_send=1.0)
+    assert stats["max_level"] == int(core_params(dut).FIFO_DEPTH.value)
 
 
 @cocotb.test()
@@ -212,5 +227,10 @@ async def sparse(dut):
     """Few requests with long gaps."""
     await start(dut)
     rng = random.Random(4)
-    stats = await run_traffic(dut, addrs(rng, 120, rows=16), seed=4, p_send=0.01)
+    cp = core_params(dut)
+    # A row miss costs about tRAS + tRP + tRCD cycles; keep arrivals well apart from that.
+    service = sum(int(getattr(cp, k).value) for k in ("TRAS", "TRP", "TRCDRD"))
+    p_send = min(0.01, 0.1 / service)
+    stats = await run_traffic(dut, addrs(rng, 120, *geometry(dut), rows=16), seed=4,
+                              p_send=p_send, max_cycles=2000000)
     assert stats["max_level"] <= 2
