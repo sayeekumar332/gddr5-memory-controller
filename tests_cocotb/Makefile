@@ -7,6 +7,7 @@
 #   make DUT=ctrl_ref_ab      all-bank refresh inside gddr5_ctrl_core (system test)
 #   make DUT=hynix_ref        the same on the H5GQ2H24AFR wrapper
 #   make DUT=top_init         power-up sequence inside gddr5_ctrl_top
+#   make DUT=hynix_mr         mode-register table of the H5GQ2H24AFR wrapper
 #   make DUT=hynix_init       the same on the H5GQ2H24AFR wrapper
 #   make DUT=init             run the gddr5_init (power-up sequencer) tests
 #   make DUT=refresh_ab       run the gddr5_refresh_ab (all-bank refresh) tests
@@ -75,6 +76,9 @@ COCOTB_TEST_MODULES = test_top_init
 else ifeq ($(DUT),hynix_init)
 TOPLEVEL            = gddr5_h5gq2h24afr
 COCOTB_TEST_MODULES = test_top_init
+else ifeq ($(DUT),hynix_mr)
+TOPLEVEL            = gddr5_h5gq2h24afr
+COCOTB_TEST_MODULES = test_hynix_mr
 else ifeq ($(DUT),ctrl_core)
 TOPLEVEL            = gddr5_ctrl_core
 COCOTB_TEST_MODULES = test_ctrl_core
@@ -82,7 +86,7 @@ else
 $(error unknown DUT '$(DUT)')
 endif
 
-ifneq ($(filter ctrl_core ctrl_top hynix ctrl_ref_ab hynix_ref core_ext top_init hynix_init,$(DUT)),)
+ifneq ($(filter ctrl_core ctrl_top hynix ctrl_ref_ab hynix_ref core_ext top_init hynix_init hynix_mr,$(DUT)),)
 VERILOG_SOURCES     = $(filter-out %.vh,$(wildcard $(RTL_DIR)/*.v))
 else
 VERILOG_SOURCES     = $(RTL_DIR)/$(TOPLEVEL).v $(if $(filter timing,$(DUT)),$(RTL_DIR)/gddr5_act_window.v)

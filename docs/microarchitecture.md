@@ -580,3 +580,4 @@ Decisions to confirm with the project owner: default density (8 Gb x32 assumed),
 | 0.5 | 2026-12-04 | All-bank refresh connected to `gddr5_ctrl_core` (`REFRESH_EN`); PRECHARGE ALL and REFRESH issue from the core; Hynix wrapper enables it |
 | 0.6 | 2026-12-04 | `gddr5_init` (power-up sequencer) added; `gddr5_ctrl_core` gets an external command port; Section 6.1 points to it |
 | 0.7 | 2026-12-04 | `gddr5_init` connected in `gddr5_ctrl_top` and the Hynix wrapper (`INIT_EN`); `gddr5_ctrl_core` gets a refresh-pause input (`ref_sync`) |
+| 0.8 | 2026-12-04 | Hynix wrapper generates the mode-register table for the power-up sequence (MR0 to MR7) |
