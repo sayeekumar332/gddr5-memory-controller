@@ -62,6 +62,10 @@ async def start(dut):
     dut.req_row.value = 0
     dut.req_col.value = 0
     dut.hold.value = 0
+    dut.ext_valid.value = 0
+    dut.ext_cmd.value = 0
+    dut.ext_bank.value = 0
+    dut.ext_addr.value = 0
     dut.abi_enable.value = 0
     dut.cke_n_in.value = 0
     dut.rst_n.value = 0
