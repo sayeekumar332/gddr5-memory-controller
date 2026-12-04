@@ -32,6 +32,7 @@ async def start(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
     dut.hold.value = 0
     dut.ext_valid.value = 0
+    dut.ref_sync.value = 0
     dut.ext_cmd.value = 0
     dut.ext_bank.value = 0
     dut.ext_addr.value = 0
