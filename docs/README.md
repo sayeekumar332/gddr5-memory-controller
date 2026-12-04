@@ -6,6 +6,7 @@
 | [../rtl/gddr5_cmd_encoder_README.md](../rtl/gddr5_cmd_encoder_README.md) | 1.0 | Module specification for the command and address encoder |
 | [../rtl/gddr5_bank_fsm_README.md](../rtl/gddr5_bank_fsm_README.md) | 1.0 | Module specification for the per-bank state machine and timers |
 | [../rtl/gddr5_ctrl_core_README.md](../rtl/gddr5_ctrl_core_README.md) | 1.0 | Module specification for the request-to-pins command path |
+| [devices/sk-hynix-h5gq2h24afr.md](devices/sk-hynix-h5gq2h24afr.md) | 1.0 | SK hynix H5GQ2H24AFR profile: datasheet timings, derived cycle counts, differences from JEDEC defaults, open items |
 
 Planned: `spec_trace.md` (section-by-section traceability), `training_algorithm.md`, `verification_plan.md`.
 
