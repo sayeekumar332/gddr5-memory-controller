@@ -29,8 +29,9 @@
 // init_start: RESET# low for 200 us, the 10 ns CKE# setup and hold, the 200 us wait,
 // PRECHARGE ALL, the mode-register writes, and two REFRESH commands. The controller
 // is held and refresh is paused until init_done. The mode-register table is passed in
-// (INIT_N_MRS, INIT_N_MRS_A, INIT_MRS_BANKS, INIT_MRS_OPS, see gddr5_init); the values
-// are not generated here yet. INIT_CKE_AT_RESET selects the ADR/CMD termination.
+// from the mode-register parameters below: MR3 (WCK termination) first, then MR0, MR2,
+// MR4, MR5, MR6, MR7 and MR1 (which carries the PLL reset), see gddr5_h5gq2h24afr_mr.vh.
+// INIT_CKE_AT_RESET selects the ADR/CMD termination.
 // -----------------------------------------------------------------------------
 module gddr5_h5gq2h24afr #(
     parameter TCK_PS         = 667,   // CK period in ps
@@ -49,10 +50,24 @@ module gddr5_h5gq2h24afr #(
     parameter INIT_EN        = 0,     // 1: run the power-up sequence after init_start
     parameter INIT_CKE_AT_RESET = 0,  // 0: ZQ/2 termination, 1: ZQ (Table 1)
     parameter INIT_WCK_WAIT  = 64,    // wait for stable WCK (not given in the datasheet)
-    parameter INIT_N_MRS     = 0,
-    parameter INIT_N_MRS_A   = 0,
-    parameter [63:0]  INIT_MRS_BANKS = 64'd0,
-    parameter [191:0] INIT_MRS_OPS   = 192'd0
+
+    // Mode-register settings written by the power-up sequence (see gddr5_h5gq2h24afr_mr.vh)
+    parameter WR             = 0,     // write recovery in CK; 0: RU(tWR / tCK), at least 4
+    parameter CRCWL          = 8,     // CRC write latency, 7 to 14 (grade dependent)
+    parameter CRCRL          = 3,     // CRC read latency, 0 to 3 (grade and RDBI dependent)
+    parameter CRC_EN         = 0,     // 1: WRITE and READ CRC on
+    parameter PLL_ON         = 1,     // 1: PLL on (with PLL reset)
+    parameter PLL_BW         = 0,     // MR5 PLL bandwidth code
+    parameter WCK_PIN        = 0,     // MR6 A0: 0 phase detector inside the DRAM, 1 at the pins
+    parameter RDBI           = 0,     // 1: read data bus inversion on
+    parameter WDBI           = 0,     // 1: write data bus inversion on
+    parameter ABI_ON         = 1,     // 1: address bus inversion on (the encoder's abi_enable must agree)
+    parameter DATA_TERM      = 1,     // 0 off, 1 ZQ/2, 2 ZQ
+    parameter WCK_TERM       = 1,     // 0 off, 1 ZQ/2, 2 ZQ
+    parameter SR_INT         = 0,     // self-refresh interval: 0 32 ms, 1 16 ms, 2 8 ms
+    parameter LOW_FREQ       = 0,     // MR7 low-frequency mode
+    parameter AUTO_SYNC      = 0,     // MR7 WCK2CK auto synchronization
+    parameter DATA_PREAMBLE  = 0      // MR7 data preamble
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -146,6 +161,30 @@ module gddr5_h5gq2h24afr #(
     localparam C_TATS   = cyc(PS_TATS);
     localparam C_TMRD   = cyc(PS_TMRD);
 
+    // ---- mode registers written by the power-up sequence -----------------------------
+    /* verilator lint_off UNUSEDSIGNAL */
+    `include "gddr5_h5gq2h24afr_mr.vh"
+    /* verilator lint_on UNUSEDSIGNAL */
+
+    localparam MR_WR     = (WR != 0) ? WR : ((C_TWR < 4) ? 4 : C_TWR);
+    localparam MR_ADR    = 0;                            // ADR/CMD termination: CKE# value at reset
+    localparam [11:0] OP_MR0 = mr0(WL, CL, MR_WR);
+    localparam [11:0] OP_MR1 = mr1(PLL_ON, ABI_ON, WDBI, RDBI, DATA_TERM, MR_ADR);
+    localparam [11:0] OP_MR2 = mr2(0);
+    localparam [11:0] OP_MR3 = mr3(BG_ENABLE, WCK_TERM, SR_INT);
+    localparam [11:0] OP_MR4 = mr4(CRC_EN, CRCRL, CRCWL);
+    localparam [11:0] OP_MR5 = mr5(PLL_BW);
+    localparam [11:0] OP_MR6 = mr6(WCK_PIN);
+    localparam [11:0] OP_MR7 = mr7(LOW_FREQ, AUTO_SYNC, DATA_PREAMBLE);
+
+    // Group A (before the wait for stable WCK): the WCK termination, in MR3. Group B, in
+    // any order: the rest, with MR1 last because it carries the PLL reset. Entry i is
+    // bits [4i+3:4i] of the bank vector and [12i+11:12i] of the opcode vector.
+    localparam N_MRS = 8;
+    localparam [63:0]  MRS_BANKS = {32'd0, 4'd1, 4'd7, 4'd6, 4'd5, 4'd4, 4'd2, 4'd0, 4'd3};
+    localparam [191:0] MRS_OPS   = {96'd0, OP_MR1, OP_MR7, OP_MR6, OP_MR5, OP_MR4, OP_MR2,
+                                    OP_MR0, OP_MR3};
+
     localparam ROW_W = 13;
     localparam COL_W = X16 ? 7 : 6;
 
@@ -164,8 +203,8 @@ module gddr5_h5gq2h24afr #(
         .INIT_EN(INIT_EN), .INIT_T_RESET(C_TRESET), .INIT_T_ATS(C_TATS), .INIT_T_ATH(C_TATS),
         .INIT_T_PWR(C_TRESET), .INIT_CKE_AT_RESET(INIT_CKE_AT_RESET),
         .INIT_NOP_COUNT(2), .INIT_TMRD(C_TMRD), .INIT_WCK_WAIT(INIT_WCK_WAIT),
-        .INIT_N_MRS(INIT_N_MRS), .INIT_N_MRS_A(INIT_N_MRS_A),
-        .INIT_MRS_BANKS(INIT_MRS_BANKS), .INIT_MRS_OPS(INIT_MRS_OPS)
+        .INIT_N_MRS(N_MRS), .INIT_N_MRS_A(1),
+        .INIT_MRS_BANKS(MRS_BANKS), .INIT_MRS_OPS(MRS_OPS)
     ) u_top (
         .clk(clk), .rst_n(rst_n),
         .h_valid(h_valid), .h_ready(h_ready), .h_write(h_write), .h_addr(h_addr),
