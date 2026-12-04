@@ -30,6 +30,12 @@ module gddr5_ctrl_top #(
     parameter TRTP   = 2,
     parameter TW2PRE = 16,
     parameter TRFCPB = 60,
+    // all-bank refresh (see gddr5_ctrl_core)
+    parameter REFRESH_EN  = 0,
+    parameter TREFI       = 2848,
+    parameter MAX_DEBT    = 8,
+    parameter URGENT_DEBT = 6,
+    parameter TRFC        = 98,
     // gddr5_timing
     parameter BG_ENABLE = 1,
     parameter GROUP_LSB = 2,
@@ -87,7 +93,9 @@ module gddr5_ctrl_top #(
     output wire [15:0] bank_idle,
     output wire        err_bank,
     output wire        err_timing,
-    output wire        err_enc
+    output wire        err_enc,
+    output wire [4:0]  ref_debt,
+    output wire        err_refresh
 );
 
     // ---- address map ----------------------------------------------------------
@@ -124,6 +132,8 @@ module gddr5_ctrl_top #(
         .AUTO_PRECHARGE(AUTO_PRECHARGE),
         .TRCDRD(TRCDRD), .TRCDWR(TRCDWR), .TRAS(TRAS), .TRC(TRC), .TRP(TRP),
         .TRTP(TRTP), .TW2PRE(TW2PRE), .TRFCPB(TRFCPB),
+        .REFRESH_EN(REFRESH_EN), .TREFI(TREFI), .MAX_DEBT(MAX_DEBT),
+        .URGENT_DEBT(URGENT_DEBT), .TRFC(TRFC),
         .BG_ENABLE(BG_ENABLE), .GROUP_LSB(GROUP_LSB),
         .TRRDS(TRRDS), .TRRDL(TRRDL), .TFAW(TFAW), .T32AW(T32AW),
         .TCCDS(TCCDS), .TCCDL(TCCDL), .TW2RS(TW2RS), .TW2RL(TW2RL),
@@ -140,7 +150,8 @@ module gddr5_ctrl_top #(
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),
         .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank), .cmd_addr(cmd_addr),
         .busy(c_busy), .req_done(req_done), .bank_idle(bank_idle),
-        .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc));
+        .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc),
+        .ref_debt(ref_debt), .err_refresh(err_refresh));
 
     assign busy = c_busy || f_valid;
 
