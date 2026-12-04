@@ -24,6 +24,13 @@
 // using C_TREFI as the obligation interval and C_TRFC as the refresh time, and
 // allows eight postponed refreshes. REFRESH_EN = 0 turns refresh off, for tests
 // that check only the request traffic.
+//
+// With INIT_EN = 1 the power-up sequence of datasheet section 1.1 runs after
+// init_start: RESET# low for 200 us, the 10 ns CKE# setup and hold, the 200 us wait,
+// PRECHARGE ALL, the mode-register writes, and two REFRESH commands. The controller
+// is held and refresh is paused until init_done. The mode-register table is passed in
+// (INIT_N_MRS, INIT_N_MRS_A, INIT_MRS_BANKS, INIT_MRS_OPS, see gddr5_init); the values
+// are not generated here yet. INIT_CKE_AT_RESET selects the ADR/CMD termination.
 // -----------------------------------------------------------------------------
 module gddr5_h5gq2h24afr #(
     parameter TCK_PS         = 667,   // CK period in ps
@@ -38,7 +45,14 @@ module gddr5_h5gq2h24afr #(
     parameter MAP_XOR        = 0,
     parameter AUTO_PRECHARGE = 0,
     parameter ABI_MAX_LOW    = 4,
-    parameter REFRESH_EN     = 1      // all-bank refresh; the device requires it
+    parameter REFRESH_EN     = 1,     // all-bank refresh; the device requires it
+    parameter INIT_EN        = 0,     // 1: run the power-up sequence after init_start
+    parameter INIT_CKE_AT_RESET = 0,  // 0: ZQ/2 termination, 1: ZQ (Table 1)
+    parameter INIT_WCK_WAIT  = 64,    // wait for stable WCK (not given in the datasheet)
+    parameter INIT_N_MRS     = 0,
+    parameter INIT_N_MRS_A   = 0,
+    parameter [63:0]  INIT_MRS_BANKS = 64'd0,
+    parameter [191:0] INIT_MRS_OPS   = 192'd0
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -51,6 +65,10 @@ module gddr5_h5gq2h24afr #(
     input  wire        hold,
     input  wire        abi_enable,
     input  wire        cke_n_in,
+
+    input  wire        init_start,
+    output wire        init_done,
+    output wire        reset_dev_n,
 
     output wire        cke_n,
     output wire        cs_n,
@@ -92,6 +110,9 @@ module gddr5_h5gq2h24afr #(
     localparam PS_TWTR   = 5000;                         // tWTR = 1 tCK + 5 ns
     localparam PS_TPPD   = 1000;
     localparam PS_TREFI  = 1900000;                      // 16k rows: 1.9 us
+    localparam PS_TRESET = 200000000;                    // RESET# low, and the wait after CKE# setup
+    localparam PS_TATS   = 10000;                        // tATS = tATH
+    localparam PS_TMRD   = 4000;
 
     // Round a time up to whole CK cycles.
     function integer cyc;
@@ -121,6 +142,9 @@ module gddr5_h5gq2h24afr #(
     localparam C_TRTW   = CL + 4 - WL;                   // CL + BL/4 + 2 - WL
     localparam C_TRFC   = cyc(PS_TRFC);
     localparam C_TREFI  = PS_TREFI / TCK_PS;             // average interval, rounded down
+    localparam C_TRESET = cyc(PS_TRESET);
+    localparam C_TATS   = cyc(PS_TATS);
+    localparam C_TMRD   = cyc(PS_TMRD);
 
     localparam ROW_W = 13;
     localparam COL_W = X16 ? 7 : 6;
@@ -136,11 +160,17 @@ module gddr5_h5gq2h24afr #(
         .TRRDS(C_TRRD), .TRRDL(C_TRRD), .TFAW(C_TFAW), .T32AW(C_T32AW),
         .TCCDS(C_TCCDS), .TCCDL(C_TCCDL), .TW2RS(C_TW2R), .TW2RL(C_TW2R),
         .TRTW(C_TRTW), .TPPD(C_TPPD),
-        .HAS_A12A13(1), .ABI_MAX_LOW(ABI_MAX_LOW)
+        .HAS_A12A13(1), .ABI_MAX_LOW(ABI_MAX_LOW),
+        .INIT_EN(INIT_EN), .INIT_T_RESET(C_TRESET), .INIT_T_ATS(C_TATS), .INIT_T_ATH(C_TATS),
+        .INIT_T_PWR(C_TRESET), .INIT_CKE_AT_RESET(INIT_CKE_AT_RESET),
+        .INIT_NOP_COUNT(2), .INIT_TMRD(C_TMRD), .INIT_WCK_WAIT(INIT_WCK_WAIT),
+        .INIT_N_MRS(INIT_N_MRS), .INIT_N_MRS_A(INIT_N_MRS_A),
+        .INIT_MRS_BANKS(INIT_MRS_BANKS), .INIT_MRS_OPS(INIT_MRS_OPS)
     ) u_top (
         .clk(clk), .rst_n(rst_n),
         .h_valid(h_valid), .h_ready(h_ready), .h_write(h_write), .h_addr(h_addr),
         .hold(hold), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
+        .init_start(init_start), .init_done(init_done), .reset_dev_n(reset_dev_n),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),
