@@ -105,9 +105,12 @@ on req_sr | (req_pd & !ref_due):
 
 A mutation check on `gddr5_power.v` (28 mutants) was caught except for one equivalent (`n > 0` for `n > 1` in the counter load). Five mutants of the core's `drain` and `all_idle` were all caught.
 
-## 7. Integration (open)
+## 7. Integration
 
-- Not connected to `gddr5_ctrl_top`: the top level must give the core `drain`, `hold` and `ref_sync` as the OR of this module's outputs and its own, send `pm_valid`/`pm_cmd` through the external command port, take `cke_n_in` from this module, produce `ref_due` from the refresh debt, and enable the module with `init_done`.
+- Connected in `gddr5_ctrl_top` (`POWER_EN`, off by default) and the Hynix wrapper. The module is enabled by `init_done`; its `drain`, `hold` and `ref_sync` are ORed with the top level's own; `pm_valid`/`pm_cmd` use the external command port (the init sequencer has priority); `ref_due` is `ref_debt >= PM_DUE_DEBT`; it observes the command bus for READ/WRITE spacing; `busy` includes its busy output.
+- With `POWER_EN = 1` the CKE# pin comes from this module and `cke_n_in` is ignored after init. Ports `pd_req`, `sr_req`, `train_done`, `in_pd`, `in_sr`, `need_train` are new.
+- The wrapper derives `TCKE`, `TPD`, `TXPN` from the speed grade (the 1.35 V table is ambiguous; the larger reading is used), `TRDSRE` = CL+2, `TWRSRE` = WL+2+1+max(tDAL, CRCWL+2) and `TXSNRW` = tRFC.
+- Verified by `tests_cocotb/test_top_power.py` (bus and pin protocol checker; `DUT=top_power`, `DUT=hynix_power`).
 - WCK2CK training after self-refresh exit is not performed; `need_train` and `train_done` are the hooks.
 - Active power-down, the PLL-off power-down option and the LP2 bit (MR5) are not used.
 - The clock may be stopped after `TCKSRE` in self-refresh; stopping and restarting it is outside the controller.

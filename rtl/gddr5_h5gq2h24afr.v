@@ -51,6 +51,12 @@ module gddr5_h5gq2h24afr #(
     parameter INIT_CKE_AT_RESET = 0,  // 0: ZQ/2 termination, 1: ZQ (Table 1)
     parameter INIT_WCK_WAIT  = 64,    // wait for stable WCK (not given in the datasheet)
 
+    // Power-down and self-refresh (gddr5_power)
+    parameter POWER_EN       = 0,     // 1: pd_req and sr_req drive CKE# (cke_n_in is then ignored)
+    parameter PM_DUE_DEBT    = 2,     // refresh debt at which power-down ends
+    parameter PM_TRAIN_EN    = 0,     // 1: wait for train_done after exit from self-refresh
+    parameter PM_TRAIN_PD    = 0,     // 1: also after exit from power-down
+
     // Mode-register settings written by the power-up sequence (see gddr5_h5gq2h24afr_mr.vh)
     parameter WR             = 0,     // write recovery in CK; 0: RU(tWR / tCK), at least 4
     parameter CRCWL          = 8,     // CRC write latency, 7 to 14 (grade dependent)
@@ -84,6 +90,13 @@ module gddr5_h5gq2h24afr #(
     input  wire        init_start,
     output wire        init_done,
     output wire        reset_dev_n,
+
+    input  wire        pd_req,
+    input  wire        sr_req,
+    input  wire        train_done,
+    output wire        in_pd,
+    output wire        in_sr,
+    output wire        need_train,
 
     output wire        cke_n,
     output wire        cs_n,
@@ -185,6 +198,18 @@ module gddr5_h5gq2h24afr #(
     localparam [191:0] MRS_OPS   = {96'd0, OP_MR1, OP_MR7, OP_MR6, OP_MR5, OP_MR4, OP_MR2,
                                     OP_MR0, OP_MR3};
 
+    // ---- power-down and self-refresh times (AC table, in cycles at the grade's clock) ----
+    // 6.0 Gbps (tCK up to 700 ps): 16 for tCKE, tCKSRE, tCKSRX, tPD and 17 for tXPN.
+    // 5.0 Gbps (up to 900 ps): 12 (13 at 1.35 V) and tXPN 13. 4.0 Gbps: 10, tPD 11 at 1.35 V.
+    localparam GRADE6   = (TCK_PS <= 700);
+    localparam GRADE5   = (TCK_PS > 700) && (TCK_PS <= 900);
+    localparam C_TCKE   = GRADE6 ? 16 : GRADE5 ? (VDD_135 ? 13 : 12) : 10;
+    localparam C_TPD    = GRADE6 ? 16 : GRADE5 ? 12 : (VDD_135 ? 11 : 10);
+    localparam C_TXPN   = GRADE6 ? 17 : GRADE5 ? 13 : 10;
+    localparam C_TDAL   = MR_WR + C_TRP;
+    localparam C_TRDSRE = CL + 2;
+    localparam C_TWRSRE = WL + 2 + 1 + ((C_TDAL > CRCWL + 2) ? C_TDAL : CRCWL + 2);
+
     localparam ROW_W = 13;
     localparam COL_W = X16 ? 7 : 6;
 
@@ -204,12 +229,18 @@ module gddr5_h5gq2h24afr #(
         .INIT_T_PWR(C_TRESET), .INIT_CKE_AT_RESET(INIT_CKE_AT_RESET),
         .INIT_NOP_COUNT(2), .INIT_TMRD(C_TMRD), .INIT_WCK_WAIT(INIT_WCK_WAIT),
         .INIT_N_MRS(N_MRS), .INIT_N_MRS_A(1),
-        .INIT_MRS_BANKS(MRS_BANKS), .INIT_MRS_OPS(MRS_OPS)
+        .INIT_MRS_BANKS(MRS_BANKS), .INIT_MRS_OPS(MRS_OPS),
+        .POWER_EN(POWER_EN), .PM_DUE_DEBT(PM_DUE_DEBT),
+        .PM_TCKE(C_TCKE), .PM_TCKSRE(C_TCKE), .PM_TCKSRX(C_TCKE), .PM_TPD(C_TPD),
+        .PM_TXPN(C_TXPN), .PM_TXSNRW(C_TRFC), .PM_TRDSRE(C_TRDSRE), .PM_TWRSRE(C_TWRSRE),
+        .PM_TRAIN_EN(PM_TRAIN_EN), .PM_TRAIN_PD(PM_TRAIN_PD)
     ) u_top (
         .clk(clk), .rst_n(rst_n),
         .h_valid(h_valid), .h_ready(h_ready), .h_write(h_write), .h_addr(h_addr),
         .hold(hold), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
         .init_start(init_start), .init_done(init_done), .reset_dev_n(reset_dev_n),
+        .pd_req(pd_req), .sr_req(sr_req), .train_done(train_done),
+        .in_pd(in_pd), .in_sr(in_sr), .need_train(need_train),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),

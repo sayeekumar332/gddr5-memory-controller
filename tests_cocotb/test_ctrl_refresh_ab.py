@@ -126,6 +126,9 @@ async def start(dut):
     dut.cke_n_in.value = 0
     if hasattr(dut, "init_start"):
         dut.init_start.value = 0
+        dut.pd_req.value = 0
+        dut.sr_req.value = 0
+        dut.train_done.value = 0
     wrapper = hasattr(dut, "h_valid")
     if wrapper:
         dut.h_valid.value = 0
