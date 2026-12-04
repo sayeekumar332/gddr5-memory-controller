@@ -71,7 +71,7 @@ The wrapper sets `REFRESH_EN = 1` by default and passes `TREFI` (1.9 µs in cycl
 - The RFU pin that replaces A13 in phase 2: the encoder drives it low because the 13-bit row has no bit 13. The level the datasheet wants is not yet confirmed.
 - The allowed WL/CL pairs per grade were read from a graphic and are approximate.
 - tRTP and tPPD at 1.35 V are assumed equal to the 1.5 V values.
-- The power-up sequence (datasheet section 1.1, steps 5 to 19) is implemented in `gddr5_init` with a caller-supplied mode-register table; it is not yet connected to the top level, and the mode-register values for this device are not yet generated.
+- The power-up sequence (datasheet section 1.1, steps 5 to 19) is implemented in `gddr5_init` with a caller-supplied mode-register table; it is connected in the wrapper (`INIT_EN`, off by default) with timings derived from `TCK_PS`, and the mode-register values for this device are not yet generated.
 - Not yet built: address training and the vendor-ID read (steps 13 to 15), power-down and self-refresh, training (including LDFF), and data paths.
 - The WRTR, RDTR and LDFF commands are allowed during refresh after tREFTR when MR5 A2 is 0; the controller does not use this.
 - The datasheet text says the refreshing state ends at tRC while the AC table gives tRFC. The wrapper uses tRFC.

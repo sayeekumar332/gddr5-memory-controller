@@ -9,7 +9,7 @@ Microarchitecture specification for `rtl/gddr5_init.v`.
 | Clock domain | `clk` (the controller clock, CK) |
 | Reference | SK hynix H5GQ2H24AFR datasheet Rev 1.2, section 1.1 (steps 5 to 19), Table 1, Table 44 |
 | Parent document | [`docs/microarchitecture.md`](../docs/microarchitecture.md), Section 6.1 |
-| Status | Implemented and verified (Section 7). Not yet connected to `gddr5_ctrl_top` (Section 8) |
+| Status | Implemented and verified (Section 7). Connected in `gddr5_ctrl_top` and the Hynix wrapper (Section 9) |
 
 > Spec text is paraphrased, not copied. Section numbers refer to this document unless a datasheet is named.
 
@@ -122,9 +122,26 @@ A mutation check on the RTL (23 mutants) was caught by these tests except for on
 
 ## 8. Open items
 
-- Not connected to `gddr5_ctrl_top`: the top level must hold the scheduler and refresh, feed `cmd_*` to the core's external command port and `cke_n` to the encoder, pause the refresh timer until `done`, and drive the device RESET# pin.
 - Steps 13–14 (address training) and step 15 (reading the vendor ID, which needs the data path) are not performed. Step 20 (WCK2CK, read and write training) is a separate module.
 - The x16 or x32 mode is chosen by the level of EDC1 (EDC2 when MF = 1) when RESET# rises (step 8). That is a pin level owned by the PHY and is not driven here.
 - Boundary scan (step 7) is not supported.
 - The datasheet gives no time for step 17 (stable WCK), so `WCK_WAIT` is a parameter.
 - The mode-register values for the H5GQ2H24AFR are not yet generated from WL, CL and the other settings.
+
+## 9. Integration
+
+With `INIT_EN = 1`, `gddr5_ctrl_top` instantiates `gddr5_init` and connects it as follows. With `INIT_EN = 0` (the default) nothing changes: `init_done` is high, `reset_dev_n` is high and the sequencer is absent.
+
+| Connection | Effect |
+|---|---|
+| `cmd_*` to the core's external command port | The sequencer's commands, NOP included, go out on the bus until `done`; the scheduler, refresh and precharge-all are silent meanwhile |
+| `cke_n` to the encoder's `cke_n_in` | CKE# follows the sequencer until `done`, then the host input `cke_n_in` |
+| `!done` to the core's `ref_sync` | The refresh timer reloads and the debt stays zero until the sequence is done, so a 400 µs power-up cannot make refresh overdue. The device was refreshed twice at the end of the sequence |
+| `reset_dev_n`, `init_start`, `init_done` | Top-level ports: the device RESET# pin, the start pulse and the done flag |
+| `busy` | High while the sequence runs, and while requests are queued (they are accepted into the FIFO during the sequence) |
+
+The host `hold` input still works: it does not interrupt the sequence, and silences the scheduler afterwards.
+
+`gddr5_h5gq2h24afr` computes the sequence timings from `TCK_PS`: `T_RESET` and `T_PWR` from 200 µs, `T_ATS` and `T_ATH` from 10 ns, `TMRD` from 4 ns, with `TRP` and `TRFC` from the AC tables. The mode-register table (`INIT_N_MRS`, `INIT_N_MRS_A`, `INIT_MRS_BANKS`, `INIT_MRS_OPS`), `INIT_CKE_AT_RESET` and `INIT_WCK_WAIT` are parameters of the wrapper; its `INIT_EN` defaults to 0.
+
+Tests: `tests_cocotb/test_top_init.py` (`DUT=top_init` on the top level, `DUT=hynix_init` on the wrapper at a long clock period so the 200 µs waits are a few thousand cycles) compares RESET#, `init_done`, the bus and the device pins with the schedule model in every cycle, and checks that requests queued during the sequence reach the bus only after it, that refresh debt stays zero and no error flag rises during it, that `hold` is honoured, and that refresh and the requests proceed afterwards.

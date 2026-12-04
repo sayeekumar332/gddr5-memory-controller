@@ -106,6 +106,8 @@ A command issues only when both the bank's own flag and the cross-bank flag are 
 
 While `ext_valid` is high the core issues `ext_cmd`, `ext_bank` and `ext_addr` and nothing else: the scheduler, refresh and precharge-all are silenced in that cycle, so their state stays consistent with what the device saw. The command bypasses the bank state machines and the timing tracker, so the port is for times when every bank is idle (power-up). The sequencer should also keep `hold` high; the port works without it, but then the scheduler loses cycles.
 
+The `ref_sync` input pauses refresh: while it is high the interval timer reloads and the debt stays zero. The top level holds it high until the power-up sequence is done.
+
 ### 5.1 All-bank refresh (`REFRESH_EN = 1`)
 
 `gddr5_refresh_ab` decides when a REFRESH is due. The core takes the command bus from the scheduler for two commands:

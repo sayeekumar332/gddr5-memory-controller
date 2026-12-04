@@ -51,7 +51,22 @@ module gddr5_ctrl_top #(
     parameter TPPD   = 2,
     // gddr5_cmd_enc
     parameter HAS_A12A13 = 1,
-    parameter ABI_MAX_LOW = 5
+    parameter ABI_MAX_LOW = 5,
+
+    // power-up sequencer (gddr5_init); TRP and TRFC above are reused
+    parameter INIT_EN           = 0,
+    parameter INIT_T_RESET      = 300000,
+    parameter INIT_T_ATS        = 15,
+    parameter INIT_T_ATH        = 15,
+    parameter INIT_T_PWR        = 300000,
+    parameter INIT_CKE_AT_RESET = 0,
+    parameter INIT_NOP_COUNT    = 2,
+    parameter INIT_TMRD         = 6,
+    parameter INIT_WCK_WAIT     = 64,
+    parameter INIT_N_MRS        = 0,
+    parameter INIT_N_MRS_A      = 0,
+    parameter [63:0]  INIT_MRS_BANKS = 64'd0,
+    parameter [191:0] INIT_MRS_OPS   = 192'd0
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -68,6 +83,11 @@ module gddr5_ctrl_top #(
     // Encoder controls.
     input  wire        abi_enable,
     input  wire        cke_n_in,
+
+    // power-up sequence (used when INIT_EN = 1)
+    input  wire        init_start,
+    output wire        init_done,
+    output wire        reset_dev_n,
 
     // Device pins.
     output wire        cke_n,
@@ -128,6 +148,49 @@ module gddr5_ctrl_top #(
     // ---- core -----------------------------------------------------------------
     wire c_busy;
 
+    // ---- power-up sequencer ----------------------------------------------------
+    wire        i_valid, i_cke_n, i_busy, i_done;
+    wire [4:0]  i_cmd;
+    wire [3:0]  i_bank;
+    wire [13:0] i_addr;
+    wire        i_rst_n;
+
+    generate
+        if (INIT_EN != 0) begin : g_init
+            gddr5_init #(
+                .T_RESET(INIT_T_RESET), .T_ATS(INIT_T_ATS), .T_ATH(INIT_T_ATH),
+                .T_PWR(INIT_T_PWR), .CKE_AT_RESET(INIT_CKE_AT_RESET),
+                .NOP_COUNT(INIT_NOP_COUNT), .TRP(TRP), .TMRD(INIT_TMRD),
+                .WCK_WAIT(INIT_WCK_WAIT), .TRFC(TRFC),
+                .N_MRS(INIT_N_MRS), .N_MRS_A(INIT_N_MRS_A),
+                .MRS_BANKS(INIT_MRS_BANKS), .MRS_OPS(INIT_MRS_OPS)
+            ) u_init (
+                .clk(clk), .rst_n(rst_n), .start(init_start),
+                .reset_dev_n(i_rst_n), .cke_n(i_cke_n),
+                .cmd_valid(i_valid), .cmd(i_cmd), .cmd_bank(i_bank), .cmd_addr(i_addr),
+                .busy(i_busy), .done(i_done));
+        end else begin : g_noinit
+            wire start_unused = init_start;
+            assign i_valid = 1'b0;
+            assign i_cke_n = 1'b0;
+            assign i_cmd   = 5'd0;
+            assign i_bank  = 4'd0;
+            assign i_addr  = 14'd0;
+            assign i_busy  = 1'b0;
+            assign i_done  = 1'b1;
+            assign i_rst_n = 1'b1;
+        end
+    endgenerate
+
+    assign init_done   = i_done;
+    assign reset_dev_n = i_rst_n;
+
+    // Until the sequence is done refresh is paused and the sequencer's commands go out
+    // through the external command port. The sequencer drives a command (NOP while it
+    // waits) in every cycle until it is done, which already silences the scheduler, so
+    // no extra hold is needed.
+    wire c_cke_n = i_done ? cke_n_in : i_cke_n;
+
     gddr5_ctrl_core #(
         .AUTO_PRECHARGE(AUTO_PRECHARGE),
         .TRCDRD(TRCDRD), .TRCDWR(TRCDWR), .TRAS(TRAS), .TRC(TRC), .TRP(TRP),
@@ -144,8 +207,9 @@ module gddr5_ctrl_top #(
         .req_valid(f_valid), .req_ready(f_ready),
         .req_write(f_data[25]), .req_bank(f_data[24:21]),
         .req_row(f_data[20:7]), .req_col(f_data[6:0]),
-        .hold(hold), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
-        .ext_valid(1'b0), .ext_cmd(5'd0), .ext_bank(4'd0), .ext_addr(14'd0),
+        .hold(hold), .abi_enable(abi_enable), .cke_n_in(c_cke_n),
+        .ext_valid(i_valid), .ext_cmd(i_cmd), .ext_bank(i_bank), .ext_addr(i_addr),
+        .ref_sync(!i_done),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),
@@ -154,6 +218,6 @@ module gddr5_ctrl_top #(
         .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc),
         .ref_debt(ref_debt), .err_refresh(err_refresh));
 
-    assign busy = c_busy || f_valid;
+    assign busy = c_busy || f_valid || i_busy;
 
 endmodule

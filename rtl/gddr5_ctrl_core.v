@@ -85,6 +85,10 @@ module gddr5_ctrl_core #(
     input  wire [3:0]  ext_bank,
     input  wire [13:0] ext_addr,
 
+    // Refresh pause: while high the refresh timer reloads and the debt stays zero (used
+    // during initialization, when the device is not yet refreshed by the controller).
+    input  wire        ref_sync,
+
     // Encoder controls.
     input  wire        abi_enable,
     input  wire        cke_n_in,
@@ -147,7 +151,7 @@ module gddr5_ctrl_core #(
                 .TRFC(TRFC), .TRP(TRP)
             ) u_ref (
                 .clk(clk), .rst_n(rst_n), .all_idle(all_idle),
-                .ref_ack(ref_issue), .pre_ack(pre_issue), .ref_sync(1'b0),
+                .ref_ack(ref_issue), .pre_ack(pre_issue), .ref_sync(ref_sync),
                 .ref_valid(ref_valid), .ref_urgent(ref_urgent),
                 .ref_need_pre(ref_need_pre), .ref_busy(ref_busy_unused),
                 .debt(ref_debt), .err_overdue(err_overdue), .err_ack(err_ack)
@@ -160,6 +164,7 @@ module gddr5_ctrl_core #(
             assign ref_debt         = 5'd0;
             assign err_overdue      = 1'b0;
             assign err_ack          = 1'b0;
+            wire ref_sync_unused    = ref_sync;
         end
     endgenerate
 
