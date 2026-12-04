@@ -25,6 +25,8 @@ module tb_gddr5_h5gq2h24afr;
     wire [3:0]  cb_d0;
     wire [13:0] ca_d0;
     wire [15:0] fl_d0, bi_d0;
+    wire [4:0]  rdbt_d0;
+    wire        erf_d0;
     gddr5_h5gq2h24afr #(.TCK_PS(667), .VDD_135(0), .WL(5), .CL(17), .X16(0),
                         .BG_ENABLE(1), .BANK_GROUPS(4)) d0 (
         .clk(clk), .rst_n(rst_n), .h_valid(1'b0), .h_ready(hr_d0), .h_write(1'b0),
@@ -33,7 +35,8 @@ module tb_gddr5_h5gq2h24afr;
         .addr_ph1(p1_d0), .addr_ph2(p2_d0), .abi_n_ph1(ab1_d0), .abi_n_ph2(ab2_d0),
         .cmd_valid(cv_d0), .cmd(c_d0), .cmd_bank(cb_d0), .cmd_addr(ca_d0),
         .busy(bz_d0), .req_done(rd_d0), .fifo_level(fl_d0), .bank_idle(bi_d0),
-        .err_bank(e1_d0), .err_timing(e2_d0), .err_enc(e3_d0));
+        .err_bank(e1_d0), .err_timing(e2_d0), .err_enc(e3_d0),
+        .ref_debt(rdbt_d0), .err_refresh(erf_d0));
 
     // d1
     wire [22:0] a_d1 = 23'd0;
@@ -44,6 +47,8 @@ module tb_gddr5_h5gq2h24afr;
     wire [3:0]  cb_d1;
     wire [13:0] ca_d1;
     wire [15:0] fl_d1, bi_d1;
+    wire [4:0]  rdbt_d1;
+    wire        erf_d1;
     gddr5_h5gq2h24afr #(.TCK_PS(800), .VDD_135(0), .WL(5), .CL(16), .X16(0),
                         .BG_ENABLE(0), .BANK_GROUPS(4)) d1 (
         .clk(clk), .rst_n(rst_n), .h_valid(1'b0), .h_ready(hr_d1), .h_write(1'b0),
@@ -52,7 +57,8 @@ module tb_gddr5_h5gq2h24afr;
         .addr_ph1(p1_d1), .addr_ph2(p2_d1), .abi_n_ph1(ab1_d1), .abi_n_ph2(ab2_d1),
         .cmd_valid(cv_d1), .cmd(c_d1), .cmd_bank(cb_d1), .cmd_addr(ca_d1),
         .busy(bz_d1), .req_done(rd_d1), .fifo_level(fl_d1), .bank_idle(bi_d1),
-        .err_bank(e1_d1), .err_timing(e2_d1), .err_enc(e3_d1));
+        .err_bank(e1_d1), .err_timing(e2_d1), .err_enc(e3_d1),
+        .ref_debt(rdbt_d1), .err_refresh(erf_d1));
 
     // d2
     wire [22:0] a_d2 = 23'd0;
@@ -63,6 +69,8 @@ module tb_gddr5_h5gq2h24afr;
     wire [3:0]  cb_d2;
     wire [13:0] ca_d2;
     wire [15:0] fl_d2, bi_d2;
+    wire [4:0]  rdbt_d2;
+    wire        erf_d2;
     gddr5_h5gq2h24afr #(.TCK_PS(1000), .VDD_135(1), .WL(4), .CL(15), .X16(0),
                         .BG_ENABLE(1), .BANK_GROUPS(4)) d2 (
         .clk(clk), .rst_n(rst_n), .h_valid(1'b0), .h_ready(hr_d2), .h_write(1'b0),
@@ -71,7 +79,8 @@ module tb_gddr5_h5gq2h24afr;
         .addr_ph1(p1_d2), .addr_ph2(p2_d2), .abi_n_ph1(ab1_d2), .abi_n_ph2(ab2_d2),
         .cmd_valid(cv_d2), .cmd(c_d2), .cmd_bank(cb_d2), .cmd_addr(ca_d2),
         .busy(bz_d2), .req_done(rd_d2), .fifo_level(fl_d2), .bank_idle(bi_d2),
-        .err_bank(e1_d2), .err_timing(e2_d2), .err_enc(e3_d2));
+        .err_bank(e1_d2), .err_timing(e2_d2), .err_enc(e3_d2),
+        .ref_debt(rdbt_d2), .err_refresh(erf_d2));
 
     // d3
     wire [23:0] a_d3 = 24'd0;
@@ -82,6 +91,8 @@ module tb_gddr5_h5gq2h24afr;
     wire [3:0]  cb_d3;
     wire [13:0] ca_d3;
     wire [15:0] fl_d3, bi_d3;
+    wire [4:0]  rdbt_d3;
+    wire        erf_d3;
     gddr5_h5gq2h24afr #(.TCK_PS(800), .VDD_135(1), .WL(5), .CL(16), .X16(1),
                         .BG_ENABLE(1), .BANK_GROUPS(8)) d3 (
         .clk(clk), .rst_n(rst_n), .h_valid(1'b0), .h_ready(hr_d3), .h_write(1'b0),
@@ -90,7 +101,8 @@ module tb_gddr5_h5gq2h24afr;
         .addr_ph1(p1_d3), .addr_ph2(p2_d3), .abi_n_ph1(ab1_d3), .abi_n_ph2(ab2_d3),
         .cmd_valid(cv_d3), .cmd(c_d3), .cmd_bank(cb_d3), .cmd_addr(ca_d3),
         .busy(bz_d3), .req_done(rd_d3), .fifo_level(fl_d3), .bank_idle(bi_d3),
-        .err_bank(e1_d3), .err_timing(e2_d3), .err_enc(e3_d3));
+        .err_bank(e1_d3), .err_timing(e2_d3), .err_enc(e3_d3),
+        .ref_debt(rdbt_d3), .err_refresh(erf_d3));
 
     integer errors;
     integer checks;
@@ -136,7 +148,13 @@ module tb_gddr5_h5gq2h24afr;
         check("tim TW2RS", I.u_top.u_core.u_timing.TW2RS, E_TW2R); \
         check("tim TW2RL", I.u_top.u_core.u_timing.TW2RL, E_TW2R); \
         check("tim TRTW", I.u_top.u_core.u_timing.TRTW, E_TRTW); \
-        check("tim TPPD", I.u_top.u_core.u_timing.TPPD, E_TPPD);
+        check("tim TPPD", I.u_top.u_core.u_timing.TPPD, E_TPPD); \
+        check("ref TREFI", I.u_top.u_core.g_ref.u_ref.TREFI, E_TREFI); \
+        check("ref TRFC", I.u_top.u_core.g_ref.u_ref.TRFC, E_TRFC); \
+        check("ref TRP", I.u_top.u_core.g_ref.u_ref.TRP, E_TRP); \
+        check("ref MAX_DEBT", I.u_top.u_core.g_ref.u_ref.MAX_DEBT, 8); \
+        check("ref URGENT_DEBT", I.u_top.u_core.g_ref.u_ref.URGENT_DEBT, 6); \
+        check("bank TRFCPB", I.u_top.u_core.g_bank[5].u_bank.TRFCPB, E_TRFC);
 
     initial begin
         errors = 0; checks = 0; rst_n = 1'b0;
@@ -147,6 +165,10 @@ module tb_gddr5_h5gq2h24afr;
         `CHECK_ALL(d1, 50, 35, 18, 13, 15, 2, 7, 29, 230, 2, 3, 2, 15, 22, 15,  82, 2375)
         `CHECK_ALL(d2, 48, 32, 18, 14, 16, 2, 7, 30, 245, 2, 3, 1, 12, 22, 15, 120, 1900)
         `CHECK_ALL(d3, 60, 40, 23, 18, 20, 2, 9, 38, 307, 2, 3, 2, 15, 27, 15, 150, 2375)
+
+        check("d0 debt at reset", rdbt_d0, 0);
+        check("d3 debt at reset", rdbt_d3, 0);
+        check("d3 no refresh error", erf_d3, 0);
 
         // Geometry, bank groups, ABI limit.
         check("d0 row bits", d0.u_top.u_map.ROW_W, 13);
@@ -160,7 +182,7 @@ module tb_gddr5_h5gq2h24afr;
 
         // Reset state: all banks idle, no flags.
         check("d0 banks idle", bi_d0, 16'hFFFF);
-        check("d0 no errors", e1_d0 | e2_d0 | e3_d0, 0);
+        check("d0 no errors", e1_d0 | e2_d0 | e3_d0 | erf_d0, 0);
 
         $display("%0d checks, %0d errors", checks, errors);
         if (errors == 0) $display("PASS");
