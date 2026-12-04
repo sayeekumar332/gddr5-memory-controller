@@ -108,6 +108,8 @@ While `ext_valid` is high the core issues `ext_cmd`, `ext_bank` and `ext_addr` a
 
 The `ref_sync` input pauses refresh: while it is high the interval timer reloads and the debt stays zero. The top level holds it high until the power-up sequence is done.
 
+The `drain` input stops the scheduler from starting anything new and issues PRECHARGE ALL as soon as it is legal while any bank is open; refresh keeps running. The `all_idle` output says every bank is idle with tRP and tRC elapsed. Together they prepare power-down and self-refresh entry (`gddr5_power`).
+
 ### 5.1 All-bank refresh (`REFRESH_EN = 1`)
 
 `gddr5_refresh_ab` decides when a REFRESH is due. The core takes the command bus from the scheduler for two commands:
