@@ -62,6 +62,9 @@ async def start(dut):
     dut.abi_enable.value = 0
     dut.cke_n_in.value = 0
     dut.init_start.value = 0
+    dut.pd_req.value = 0
+    dut.sr_req.value = 0
+    dut.train_done.value = 0
     dut.rst_n.value = 0
     for _ in range(3):
         await RisingEdge(dut.clk)
