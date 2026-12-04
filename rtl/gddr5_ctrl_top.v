@@ -145,6 +145,7 @@ module gddr5_ctrl_top #(
         .req_write(f_data[25]), .req_bank(f_data[24:21]),
         .req_row(f_data[20:7]), .req_col(f_data[6:0]),
         .hold(hold), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
+        .ext_valid(1'b0), .ext_cmd(5'd0), .ext_bank(4'd0), .ext_addr(14'd0),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
         .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),

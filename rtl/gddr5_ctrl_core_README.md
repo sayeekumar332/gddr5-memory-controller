@@ -41,6 +41,7 @@ flowchart LR
 | Clock and reset | `clk`, `rst_n` (active-low, synchronous) |
 | Request in | `req_valid`, `req_ready`, `req_write`, `req_bank[3:0]`, `req_row[13:0]`, `req_col[6:0]` |
 | Bus ownership | `hold`: another sequencer owns the command bus; nothing issues while it is high |
+| External command | `ext_valid`, `ext_cmd[4:0]`, `ext_bank[3:0]`, `ext_addr[13:0]`: a command from the initialization sequencer, issued as is |
 | Encoder controls | `abi_enable`, `cke_n_in` |
 | Device pins | `cke_n`, `cs_n`, `ras_n`, `cas_n`, `we_n`, `addr_ph1[8:0]`, `addr_ph2[8:0]`, `abi_n_ph1`, `abi_n_ph2` |
 | Observation | `cmd_valid`, `cmd[4:0]`, `cmd_bank[3:0]`, `cmd_addr[13:0]`: the command issued this cycle, before encoding |
@@ -100,6 +101,10 @@ Address on the observation port: ACT carries the row, column commands carry `{7'
 With `AUTO_PRECHARGE=0` the policy is open page: a row stays open until a request to a different row in the same bank forces a PRE. With `AUTO_PRECHARGE=1` every column command closes the row, so every request is ACT then column.
 
 A command issues only when both the bank's own flag and the cross-bank flag are high. Because the scheduler is in order and works on one request at a time, tFAW and t32AW bind only when the per-bank spacings are short.
+
+### 5.0 External command port
+
+While `ext_valid` is high the core issues `ext_cmd`, `ext_bank` and `ext_addr` and nothing else: the scheduler, refresh and precharge-all are silenced in that cycle, so their state stays consistent with what the device saw. The command bypasses the bank state machines and the timing tracker, so the port is for times when every bank is idle (power-up). The sequencer should also keep `hold` high; the port works without it, but then the scheduler loses cycles.
 
 ### 5.1 All-bank refresh (`REFRESH_EN = 1`)
 

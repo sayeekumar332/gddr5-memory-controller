@@ -76,6 +76,15 @@ module gddr5_ctrl_core #(
     // Another sequencer owns the command bus.
     input  wire        hold,
 
+    // A command from that sequencer (initialization), issued as is while ext_valid is
+    // high. It bypasses the bank state machines and the timing tracker, so it is meant
+    // for times when every bank is idle and the sequencer keeps `hold` high. It takes
+    // priority over refresh and the scheduler.
+    input  wire        ext_valid,
+    input  wire [4:0]  ext_cmd,
+    input  wire [3:0]  ext_bank,
+    input  wire [13:0] ext_addr,
+
     // Encoder controls.
     input  wire        abi_enable,
     input  wire        cke_n_in,
@@ -163,10 +172,10 @@ module gddr5_ctrl_core #(
     wire pre_legal = (|b_row_valid) && ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok;
     wire pre_want  = ref_need_pre || ((ref_debt != 5'd0) && !busy && !all_idle);
 
-    assign ref_issue = ref_valid && !hold;
-    assign pre_issue = pre_want && pre_legal && !hold && !ref_issue;
+    assign ref_issue = ref_valid && !hold && !ext_valid;
+    assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid;
     wire ref_cmd   = ref_issue || pre_issue;
-    wire sched_hold = hold || ref_cmd || ref_urgent;
+    wire sched_hold = hold || ext_valid || ref_cmd || ref_urgent;
 
     gddr5_sched #(.AUTO_PRECHARGE(AUTO_PRECHARGE)) u_sched (
         .clk(clk), .rst_n(rst_n),
@@ -187,10 +196,11 @@ module gddr5_ctrl_core #(
     );
 
     // Command bus: refresh commands take it from the scheduler (which is held).
-    assign cmd_valid = s_cmd_valid || ref_cmd;
-    assign cmd       = ref_issue ? `GDDR5_CMD_REF : pre_issue ? `GDDR5_CMD_PREALL : s_cmd;
-    assign cmd_bank  = ref_cmd ? 4'd0  : s_cmd_bank;
-    assign cmd_addr  = ref_cmd ? 14'd0 : s_cmd_addr;
+    assign cmd_valid = ext_valid || s_cmd_valid || ref_cmd;
+    assign cmd       = ext_valid ? ext_cmd : ref_issue ? `GDDR5_CMD_REF :
+                       pre_issue ? `GDDR5_CMD_PREALL : s_cmd;
+    assign cmd_bank  = ext_valid ? ext_bank : ref_cmd ? 4'd0  : s_cmd_bank;
+    assign cmd_addr  = ext_valid ? ext_addr : ref_cmd ? 14'd0 : s_cmd_addr;
     assign t_issue_pre = s_t_issue_pre || pre_issue;
 
     wire [15:0] bank_pre_strobe   = pre_issue ? b_row_valid : s_pre;

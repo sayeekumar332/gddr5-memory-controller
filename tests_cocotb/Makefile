@@ -3,8 +3,10 @@
 #   make DUT=bank_fsm          run the gddr5_bank_fsm tests
 #   make DUT=ctrl_core        run the end-to-end controller-core tests
 #   make DUT=refresh          run the gddr5_refresh tests
+#   make DUT=core_ext         external command port of gddr5_ctrl_core
 #   make DUT=ctrl_ref_ab      all-bank refresh inside gddr5_ctrl_core (system test)
 #   make DUT=hynix_ref        the same on the H5GQ2H24AFR wrapper
+#   make DUT=init             run the gddr5_init (power-up sequencer) tests
 #   make DUT=refresh_ab       run the gddr5_refresh_ab (all-bank refresh) tests
 #   make DUT=hynix            run the SK hynix H5GQ2H24AFR configuration end to end
 #   make DUT=ctrl_top         run the end-to-end top-level tests
@@ -38,9 +40,15 @@ COCOTB_TEST_MODULES = test_sched
 else ifeq ($(DUT),refresh)
 TOPLEVEL            = gddr5_refresh
 COCOTB_TEST_MODULES = test_refresh
+else ifeq ($(DUT),init)
+TOPLEVEL            = gddr5_init
+COCOTB_TEST_MODULES = test_init
 else ifeq ($(DUT),refresh_ab)
 TOPLEVEL            = gddr5_refresh_ab
 COCOTB_TEST_MODULES = test_refresh_ab
+else ifeq ($(DUT),core_ext)
+TOPLEVEL            = gddr5_ctrl_core
+COCOTB_TEST_MODULES = test_core_ext
 else ifeq ($(DUT),ctrl_ref_ab)
 TOPLEVEL            = gddr5_ctrl_core
 COCOTB_TEST_MODULES = test_ctrl_refresh_ab
@@ -66,7 +74,7 @@ else
 $(error unknown DUT '$(DUT)')
 endif
 
-ifneq ($(filter ctrl_core ctrl_top hynix ctrl_ref_ab hynix_ref,$(DUT)),)
+ifneq ($(filter ctrl_core ctrl_top hynix ctrl_ref_ab hynix_ref core_ext,$(DUT)),)
 VERILOG_SOURCES     = $(filter-out %.vh,$(wildcard $(RTL_DIR)/*.v))
 else
 VERILOG_SOURCES     = $(RTL_DIR)/$(TOPLEVEL).v $(if $(filter timing,$(DUT)),$(RTL_DIR)/gddr5_act_window.v)

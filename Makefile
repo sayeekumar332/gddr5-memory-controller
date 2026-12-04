@@ -28,7 +28,7 @@ lint:
 	  $(VERILATOR) --lint-only -Wall --language 1364-2005 -Irtl -y rtl $$f || exit 1; \
 	done
 
-TBS := tb_gddr5_cmd_enc tb_gddr5_bank_fsm tb_gddr5_act_window tb_gddr5_timing tb_gddr5_sched tb_gddr5_req_fifo tb_gddr5_addr_map tb_gddr5_refresh tb_gddr5_h5gq2h24afr tb_gddr5_refresh_ab
+TBS := tb_gddr5_cmd_enc tb_gddr5_bank_fsm tb_gddr5_act_window tb_gddr5_timing tb_gddr5_sched tb_gddr5_req_fifo tb_gddr5_addr_map tb_gddr5_refresh tb_gddr5_h5gq2h24afr tb_gddr5_refresh_ab tb_gddr5_init
 
 sim: $(addprefix $(BUILD)/,$(addsuffix .log,$(TBS)))
 
@@ -98,6 +98,14 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_b PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=800 -Pgddr5_h5gq2h24afr.BG_ENABLE=0 -Pgddr5_h5gq2h24afr.MAP_MODE=0"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_c PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=1000 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.WL=4 -Pgddr5_h5gq2h24afr.CL=15 -Pgddr5_h5gq2h24afr.MAP_XOR=1"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_d PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=800 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.X16=1 -Pgddr5_h5gq2h24afr.BANK_GROUPS=8 -Pgddr5_h5gq2h24afr.AUTO_PRECHARGE=1 -Pgddr5_h5gq2h24afr.FIFO_DEPTH=3"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_a PARAMS="-Pgddr5_init.T_RESET=10 -Pgddr5_init.T_ATS=3 -Pgddr5_init.T_ATH=2 -Pgddr5_init.T_PWR=20 -Pgddr5_init.CKE_AT_RESET=1 -Pgddr5_init.NOP_COUNT=2 -Pgddr5_init.TRP=4 -Pgddr5_init.TMRD=3 -Pgddr5_init.WCK_WAIT=5 -Pgddr5_init.TRFC=6 -Pgddr5_init.N_MRS=3 -Pgddr5_init.N_MRS_A=1 -Pgddr5_init.MRS_BANKS=64'h0000000000000321 -Pgddr5_init.MRS_OPS=192'h000000000000000000000000000000000000000789456123"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_b PARAMS="-Pgddr5_init.T_RESET=4 -Pgddr5_init.T_ATS=2 -Pgddr5_init.T_ATH=2 -Pgddr5_init.T_PWR=3 -Pgddr5_init.NOP_COUNT=2 -Pgddr5_init.TRP=4 -Pgddr5_init.WCK_WAIT=2 -Pgddr5_init.TRFC=3 -Pgddr5_init.N_MRS=0 -Pgddr5_init.N_MRS_A=0"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_c PARAMS="-Pgddr5_init.T_RESET=1 -Pgddr5_init.T_ATS=1 -Pgddr5_init.T_ATH=1 -Pgddr5_init.T_PWR=3 -Pgddr5_init.CKE_AT_RESET=1 -Pgddr5_init.NOP_COUNT=1 -Pgddr5_init.TRP=1 -Pgddr5_init.TMRD=1 -Pgddr5_init.WCK_WAIT=0 -Pgddr5_init.TRFC=1 -Pgddr5_init.N_MRS=2 -Pgddr5_init.N_MRS_A=2 -Pgddr5_init.MRS_BANKS=64'h54 -Pgddr5_init.MRS_OPS=192'hABC0F0"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_d PARAMS="-Pgddr5_init.T_RESET=7 -Pgddr5_init.T_ATS=4 -Pgddr5_init.T_ATH=3 -Pgddr5_init.T_PWR=40 -Pgddr5_init.NOP_COUNT=3 -Pgddr5_init.TRP=5 -Pgddr5_init.TMRD=2 -Pgddr5_init.WCK_WAIT=9 -Pgddr5_init.TRFC=7 -Pgddr5_init.N_MRS=16 -Pgddr5_init.N_MRS_A=6 -Pgddr5_init.MRS_BANKS=64'hFEDCBA9876543210 -Pgddr5_init.MRS_OPS=192'h111222333444555666777888999AAABBBCCCDDDEEEFFF000"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_e PARAMS="-Pgddr5_init.T_RESET=5 -Pgddr5_init.T_ATS=2 -Pgddr5_init.T_ATH=2 -Pgddr5_init.T_PWR=12 -Pgddr5_init.NOP_COUNT=2 -Pgddr5_init.TRP=3 -Pgddr5_init.TMRD=4 -Pgddr5_init.WCK_WAIT=6 -Pgddr5_init.TRFC=5 -Pgddr5_init.N_MRS=4 -Pgddr5_init.N_MRS_A=0 -Pgddr5_init.MRS_BANKS=64'h3210 -Pgddr5_init.MRS_OPS=192'hF00E00D00C00"
+	$(MAKE) -C tests_cocotb DUT=init TAG=_f PARAMS="-Pgddr5_init.T_RESET=3 -Pgddr5_init.T_ATS=2 -Pgddr5_init.T_ATH=1 -Pgddr5_init.T_PWR=6 -Pgddr5_init.NOP_COUNT=0 -Pgddr5_init.TRP=0 -Pgddr5_init.TMRD=0 -Pgddr5_init.WCK_WAIT=0 -Pgddr5_init.TRFC=0 -Pgddr5_init.N_MRS=3 -Pgddr5_init.N_MRS_A=3 -Pgddr5_init.MRS_BANKS=64'h210 -Pgddr5_init.MRS_OPS=192'h003002001"
+	$(MAKE) -C tests_cocotb DUT=core_ext TAG=_a PARAMS="$(CORE_SMALL)"
+	$(MAKE) -C tests_cocotb DUT=core_ext TAG=_b PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=60 -Pgddr5_ctrl_core.TRFC=14"
 	$(MAKE) -C tests_cocotb DUT=ctrl_ref_ab TAG=_a PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=150 -Pgddr5_ctrl_core.TRFC=14"
 	$(MAKE) -C tests_cocotb DUT=ctrl_ref_ab TAG=_b PARAMS="-Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=500 -Pgddr5_ctrl_core.TRFC=98"
 	$(MAKE) -C tests_cocotb DUT=ctrl_ref_ab TAG=_c PARAMS="$(CORE_SMALL) -Pgddr5_ctrl_core.REFRESH_EN=1 -Pgddr5_ctrl_core.TREFI=100 -Pgddr5_ctrl_core.TRFC=30 -Pgddr5_ctrl_core.AUTO_PRECHARGE=1"

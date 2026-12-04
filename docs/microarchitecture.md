@@ -201,6 +201,8 @@ A simple register bus for software or a testbench to set modes and read status.
 ### 6.1 `gddr5_init_mrs` — power-up and mode-register programming
 **Spec basis:** §3.1 (power-up), §3.2 (initialization with stable power), §3.3 (Vendor ID), §6.
 
+**Implemented (rev 0.6):** `gddr5_init` runs the controller side of the SK hynix power-up sequence with a caller-supplied mode-register table: [`rtl/gddr5_init_README.md`](../rtl/gddr5_init_README.md). It is not yet connected to `gddr5_ctrl_top`; address training, the vendor-ID read and the register-value generation are open.
+
 Responsibilities:
 - Sequence the device pins through the power-up steps the controller owns: stable clock, RESET_n low with NOPs, the 200 µs waits, setting CKE_n for the ADD/CMD termination setting and releasing RESET_n so the device latches its mode, then NOPs and PRECHARGE ALL.
 - Program every mode register in the order the standard allows, honoring tMRD after each.
@@ -576,3 +578,4 @@ Decisions to confirm with the project owner: default density (8 Gb x32 assumed),
 | 0.3 | 2026-12-04 | Device profile for the SK hynix H5GQ2H24AFR (geometry parameters on `gddr5_ctrl_top`, `gddr5_h5gq2h24afr` wrapper); O6 points to it |
 | 0.4 | 2026-12-04 | `gddr5_refresh_ab` (all-bank refresh scheduler) added; Section 6.6 points to it |
 | 0.5 | 2026-12-04 | All-bank refresh connected to `gddr5_ctrl_core` (`REFRESH_EN`); PRECHARGE ALL and REFRESH issue from the core; Hynix wrapper enables it |
+| 0.6 | 2026-12-04 | `gddr5_init` (power-up sequencer) added; `gddr5_ctrl_core` gets an external command port; Section 6.1 points to it |
