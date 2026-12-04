@@ -2,7 +2,7 @@
 
 Source: SK hynix *H5GQ2H24AFR* 2Gb (64M x 32) GDDR5 SGRAM datasheet, Rev 1.2.
 Wrapper: [`rtl/gddr5_h5gq2h24afr.v`](../../rtl/gddr5_h5gq2h24afr.v).
-Tests: `tb/tb_gddr5_h5gq2h24afr.v` (expected cycle counts) and `tests_cocotb` with `DUT=hynix` (end-to-end traffic).
+Tests: `tb/tb_gddr5_h5gq2h24afr.v` (expected cycle counts and wiring), `tests_cocotb` with `DUT=hynix` (end-to-end traffic, refresh off) and `DUT=hynix_ref` (traffic with refresh and a command-stream monitor).
 
 The JEDEC defaults in the repository stay as they are. The wrapper turns the datasheet's nanosecond
 values into cycle counts for a chosen clock period and supply, and passes them to `gddr5_ctrl_top`.
@@ -60,12 +60,17 @@ These numbers are the expected values in the directed testbench.
 
 ## What does not apply
 
-- `REFPB` and the per-bank refresh path (`feature/refresh-integration`) do not apply to this device. The wrapper leaves `REFRESH_EN` off.
+- `REFPB` and per-bank refresh do not apply to this device. The wrapper uses the all-bank path.
+
+## Refresh
+
+The wrapper sets `REFRESH_EN = 1` by default and passes `TREFI` (1.9 µs in cycles, rounded down), `TRFC` and a posting limit of eight to `gddr5_ctrl_core`. The core issues PRECHARGE ALL and REFRESH itself: see the [core README, Section 5.1](../../rtl/gddr5_ctrl_core_README.md). Derived `TREFI` per configuration is in the table above. The bank counters are 8 bits wide, so `TRFC` must stay below 256 cycles (180 at 667 ps and 1.35 V).
 
 ## Open items
 
 - The RFU pin that replaces A13 in phase 2: the encoder drives it low because the 13-bit row has no bit 13. The level the datasheet wants is not yet confirmed.
 - The allowed WL/CL pairs per grade were read from a graphic and are approximate.
 - tRTP and tPPD at 1.35 V are assumed equal to the 1.5 V values.
-- Not yet built: all-bank REFRESH controller (PRECHARGE ALL, tRFC, postponing), the initialisation and mode-register sequence (datasheet section 1.1), power-down and self-refresh, training (including LDFF), and data paths.
+- Not yet built: the initialisation and mode-register sequence (datasheet section 1.1), power-down and self-refresh, training (including LDFF), and data paths.
+- The WRTR, RDTR and LDFF commands are allowed during refresh after tREFTR when MR5 A2 is 0; the controller does not use this.
 - The datasheet text says the refreshing state ends at tRC while the AC table gives tRFC. The wrapper uses tRFC.

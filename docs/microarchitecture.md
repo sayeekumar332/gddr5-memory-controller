@@ -351,7 +351,7 @@ Inputs: request queue entries (from `gddr5_host_if` through `gddr5_addr_map`), b
 **Refresh**
 - Maintains a **refresh debt counter** incremented every tREFI. The device allows up to eight postponed refreshes (F8), so the controller may defer when busy but must issue before debt reaches the limit. The maximum spacing between two REFRESH commands is 9 × tREFI.
 - Before an all-bank REFRESH, it asks the scheduler to precharge all banks. After REFRESH, no command is issued until tRFC has elapsed. The standard also advises NOPs only during the tKO calibration window after a refresh.
-- **All-bank scheduler (rev 0.4).** `gddr5_refresh_ab` implements the all-bank case as a standalone module: [`rtl/gddr5_refresh_ab_README.md`](../rtl/gddr5_refresh_ab_README.md). It is not yet connected to the core.
+- **All-bank scheduler (rev 0.4).** `gddr5_refresh_ab` implements the all-bank case: [`rtl/gddr5_refresh_ab_README.md`](../rtl/gddr5_refresh_ab_README.md). `gddr5_ctrl_core` uses it when `REFRESH_EN = 1` and issues PRECHARGE ALL and REFRESH itself ([core README, Section 5.1](../rtl/gddr5_ctrl_core_README.md)).
 - **Per-bank refresh** (REFPB) is used when enabled in MR8 and supported by the vendor. REF and REFPB are distinguished by address pin A8. The target bank must be idle, and the per-bank interval is tREFIPB.
 - The standard allows training commands (WRTR, RDTR, LDFF) to run in parallel with refresh after tREFTR if MR5 bit A2 is 0; the controller exposes this to `gddr5_training` as an optional mode.
 
@@ -575,3 +575,4 @@ Decisions to confirm with the project owner: default density (8 Gb x32 assumed),
 | 0.2 | 2026-11-19 | Section 6.7 rewritten from Table 17 (full command encodings including write-mask variants, training commands, auto-precharge polarity); open items O1, O2 narrowed |
 | 0.3 | 2026-12-04 | Device profile for the SK hynix H5GQ2H24AFR (geometry parameters on `gddr5_ctrl_top`, `gddr5_h5gq2h24afr` wrapper); O6 points to it |
 | 0.4 | 2026-12-04 | `gddr5_refresh_ab` (all-bank refresh scheduler) added; Section 6.6 points to it |
+| 0.5 | 2026-12-04 | All-bank refresh connected to `gddr5_ctrl_core` (`REFRESH_EN`); PRECHARGE ALL and REFRESH issue from the core; Hynix wrapper enables it |
