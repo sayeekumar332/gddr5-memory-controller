@@ -14,6 +14,10 @@
 // -----------------------------------------------------------------------------
 module gddr5_ctrl_top #(
     parameter FIFO_DEPTH = 8,
+    // Device geometry. The core's request port is 14 row and 7 column bits wide;
+    // a device with fewer bits has its row and column zero-extended.
+    parameter DEV_ROW_W  = 14,
+    parameter DEV_COL_W  = 7,
     parameter MAP_MODE   = 1,
     parameter MAP_XOR    = 0,
     parameter AUTO_PRECHARGE = 0,
@@ -50,7 +54,7 @@ module gddr5_ctrl_top #(
     input  wire        h_valid,
     output wire        h_ready,
     input  wire        h_write,
-    input  wire [24:0] h_addr,
+    input  wire [DEV_ROW_W+DEV_COL_W+3:0] h_addr,
 
     // Another sequencer owns the command bus.
     input  wire        hold,
@@ -87,12 +91,16 @@ module gddr5_ctrl_top #(
 );
 
     // ---- address map ----------------------------------------------------------
-    wire [3:0]  m_bank;
-    wire [13:0] m_row;
-    wire [6:0]  m_col;
+    wire [3:0]           m_bank;
+    wire [DEV_ROW_W-1:0] m_row;
+    wire [DEV_COL_W-1:0] m_col;
 
-    gddr5_addr_map #(.MODE(MAP_MODE), .XOR_BANK(MAP_XOR), .ROW_W(14), .COL_W(7)) u_map (
+    gddr5_addr_map #(.MODE(MAP_MODE), .XOR_BANK(MAP_XOR),
+                     .ROW_W(DEV_ROW_W), .COL_W(DEV_COL_W)) u_map (
         .addr(h_addr), .bank(m_bank), .row(m_row), .col(m_col));
+
+    wire [13:0] m_row14 = {{(14-DEV_ROW_W){1'b0}}, m_row};
+    wire [6:0]  m_col7  = {{(7-DEV_COL_W){1'b0}}, m_col};
 
     // ---- request FIFO: {write, bank, row, col} --------------------------------
     wire        f_valid;
@@ -103,7 +111,7 @@ module gddr5_ctrl_top #(
     gddr5_req_fifo #(.WIDTH(26), .DEPTH(FIFO_DEPTH)) u_fifo (
         .clk(clk), .rst_n(rst_n),
         .in_valid(h_valid), .in_ready(f_in_ready),
-        .in_data({h_write, m_bank, m_row, m_col}),
+        .in_data({h_write, m_bank, m_row14, m_col7}),
         .out_valid(f_valid), .out_ready(f_ready), .out_data(f_data),
         .level(fifo_level));
 

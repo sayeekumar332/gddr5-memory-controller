@@ -557,7 +557,7 @@ These are deliberate gaps in revision 0.1, not hidden assumptions.
 | O3 | READ timing and DQ preamble details (§7.9, §7.10) | Read and add data-window timing diagrams |
 | O4 | Address training and WCK2CK protocol details (§5.2, §5.3) | Read in full; write `docs/training_algorithm.md` |
 | O5 | Exact MR field definitions (§6.1–6.11) | Generate a field table from the standard when writing `gddr5_csr` |
-| O6 | Timing values per speed bin | Not copied from the standard; supplied as parameters from a vendor datasheet |
+| O6 | Timing values per speed bin | Not copied from the standard; supplied as parameters from a vendor datasheet. First device: [SK hynix H5GQ2H24AFR](devices/sk-hynix-h5gq2h24afr.md), wrapper `gddr5_h5gq2h24afr` |
 | O7 | Power-down, frequency change, DVS and DCC details (§7.18, §7.22–7.25) | Read when those phases start |
 | O8 | Scheduler tuning (batch size, idle timeout) | Decide empirically in phase 2 |
 | O9 | Default speed grade | Pick the slowest rated grade first to make timing easy to close |
@@ -572,3 +572,4 @@ Decisions to confirm with the project owner: default density (8 Gb x32 assumed),
 |---|---|---|
 | 0.1 | 2026-11-18 | Initial draft from JESD212C.01 sections 2–8 (see Section 14 for what remains) |
 | 0.2 | 2026-11-19 | Section 6.7 rewritten from Table 17 (full command encodings including write-mask variants, training commands, auto-precharge polarity); open items O1, O2 narrowed |
+| 0.3 | 2026-12-04 | Device profile for the SK hynix H5GQ2H24AFR (geometry parameters on `gddr5_ctrl_top`, `gddr5_h5gq2h24afr` wrapper); O6 points to it |

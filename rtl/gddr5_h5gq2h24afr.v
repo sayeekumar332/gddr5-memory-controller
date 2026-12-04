@@ -1,0 +1,150 @@
+`timescale 1ns/1ps
+// -----------------------------------------------------------------------------
+// gddr5_h5gq2h24afr - controller configured for the SK hynix H5GQ2H24AFR
+//                     (2 Gb, 64M x 32 GDDR5 SGRAM), datasheet Rev. 1.2, Nov. 2011
+//
+// A thin wrapper over gddr5_ctrl_top. It supplies:
+//   * the device geometry: 16 banks, 13 row bits (A0-A12), 6 column bits in x32
+//     mode or 7 in x16 mode (Table 6);
+//   * every timing of the AC tables as a number of CK cycles, computed from the
+//     clock period TCK_PS (in picoseconds) and the supply (1.5 V or 1.35 V);
+//   * Address Bus Inversion limited to four address pins low (section 2.2).
+//
+// Timings in nanoseconds in the datasheet are rounded UP to whole cycles. The
+// row-access values are the same for the 6.0, 5.0 and 4.0 Gbps grades (Tables 44),
+// so the speed grade enters only through TCK_PS: 667 ps for 6.0 Gbps (CK 1.5 GHz),
+// 800 ps for 5.0 Gbps, 1000 ps for 4.0 Gbps.
+//
+// WL and CL are the write and CAS latencies programmed in MR0 (WLmrs, CLmrs).
+// The allowed values depend on the speed grade and on RDBI (datasheet page 43);
+// the caller must choose a legal pair. They set tW2R, tW2PRE and tRTW.
+//
+// The device has no per-bank refresh: refresh is all-bank REFRESH only. This
+// wrapper therefore does not enable gddr5_refresh. The derived tRFC and tREFI
+// are exposed as C_TRFC and C_TREFI for the all-bank refresh logic that is added
+// separately; until then this configuration cannot hold data for long.
+// -----------------------------------------------------------------------------
+module gddr5_h5gq2h24afr #(
+    parameter TCK_PS         = 667,   // CK period in ps
+    parameter VDD_135        = 0,     // 0: 1.5 V timings, 1: 1.35 V timings
+    parameter X16            = 0,     // 0: x32 mode (6 column bits), 1: x16 mode (7)
+    parameter WL             = 5,     // WLmrs
+    parameter CL             = 17,    // CLmrs
+    parameter BANK_GROUPS    = 4,     // 4 or 8 (MR3 A10/A11); ignored if BG_ENABLE = 0
+    parameter BG_ENABLE      = 1,
+    parameter FIFO_DEPTH     = 8,
+    parameter MAP_MODE       = 1,
+    parameter MAP_XOR        = 0,
+    parameter AUTO_PRECHARGE = 0,
+    parameter ABI_MAX_LOW    = 4
+) (
+    input  wire        clk,
+    input  wire        rst_n,
+
+    input  wire        h_valid,
+    output wire        h_ready,
+    input  wire        h_write,
+    input  wire [(X16 ? 24 : 23)-1:0] h_addr,
+
+    input  wire        hold,
+    input  wire        abi_enable,
+    input  wire        cke_n_in,
+
+    output wire        cke_n,
+    output wire        cs_n,
+    output wire        ras_n,
+    output wire        cas_n,
+    output wire        we_n,
+    output wire [8:0]  addr_ph1,
+    output wire [8:0]  addr_ph2,
+    output wire        abi_n_ph1,
+    output wire        abi_n_ph2,
+
+    output wire        cmd_valid,
+    output wire [4:0]  cmd,
+    output wire [3:0]  cmd_bank,
+    output wire [13:0] cmd_addr,
+
+    output wire        busy,
+    output wire        req_done,
+    output wire [15:0] fifo_level,
+    output wire [15:0] bank_idle,
+    output wire        err_bank,
+    output wire        err_timing,
+    output wire        err_enc
+);
+
+    // ---- AC values in picoseconds -------------------------------------------------
+    localparam PS_TRC    = VDD_135 ? 48000  : 40000;
+    localparam PS_TRAS   = VDD_135 ? 32000  : 28000;
+    localparam PS_TRCDRD = VDD_135 ? 18000  : 14000;
+    localparam PS_TRCDWR = VDD_135 ? 14000  : 10000;
+    localparam PS_TRRD   = VDD_135 ? 7000   : 5500;    // tRRDS and tRRDL are equal
+    localparam PS_TFAW   = VDD_135 ? 30000  : 23000;
+    localparam PS_T32AW  = VDD_135 ? 245000 : 184000;
+    localparam PS_TRP    = VDD_135 ? 16000  : 12000;
+    localparam PS_TWR    = VDD_135 ? 16000  : 12000;
+    localparam PS_TRFC   = VDD_135 ? 120000 : 65000;
+    localparam PS_TWTR   = 5000;                         // tWTR = 1 tCK + 5 ns
+    localparam PS_TPPD   = 1000;
+    localparam PS_TREFI  = 1900000;                      // 16k rows: 1.9 us
+
+    // Round a time up to whole CK cycles.
+    function integer cyc;
+        input integer ps;
+        begin
+            cyc = (ps + TCK_PS - 1) / TCK_PS;
+        end
+    endfunction
+
+    // ---- cycles ------------------------------------------------------------------------
+    localparam C_TRC    = cyc(PS_TRC);
+    localparam C_TRAS   = cyc(PS_TRAS);
+    localparam C_TRCDRD = cyc(PS_TRCDRD);
+    localparam C_TRCDWR = cyc(PS_TRCDWR);
+    localparam C_TRP    = cyc(PS_TRP);
+    localparam C_TRTP   = 2;                             // tRTPL = tRTPS = 2 tCK
+    localparam C_TWR    = cyc(PS_TWR);
+    localparam C_TRRD   = cyc(PS_TRRD);
+    localparam C_TFAW   = cyc(PS_TFAW);
+    localparam C_T32AW  = cyc(PS_T32AW);
+    localparam C_TCCDS  = 2;
+    localparam C_TCCDL  = 3;                             // as programmed in MR3
+    localparam C_TPPD   = (cyc(PS_TPPD) < 1) ? 1 : cyc(PS_TPPD);
+    localparam C_TWTR   = 1 + cyc(PS_TWTR);              // tWTRS = tWTRL
+    localparam C_TW2R   = WL + 2 + C_TWTR;               // WRITE to READ: WL + BL/4 + tWTR
+    localparam C_TW2PRE = WL + 2 + C_TWR;                // WRITE to PRECHARGE: WL + BL/4 + tWR
+    localparam C_TRTW   = CL + 4 - WL;                   // CL + BL/4 + 2 - WL
+    // The next two are read by the all-bank refresh logic (not yet connected).
+    /* verilator lint_off UNUSEDPARAM */
+    localparam C_TRFC   = cyc(PS_TRFC);
+    localparam C_TREFI  = PS_TREFI / TCK_PS;             // average interval, rounded down
+    /* verilator lint_on UNUSEDPARAM */
+
+    localparam ROW_W = 13;
+    localparam COL_W = X16 ? 7 : 6;
+
+    gddr5_ctrl_top #(
+        .FIFO_DEPTH(FIFO_DEPTH), .DEV_ROW_W(ROW_W), .DEV_COL_W(COL_W),
+        .MAP_MODE(MAP_MODE), .MAP_XOR(MAP_XOR), .AUTO_PRECHARGE(AUTO_PRECHARGE),
+        .TRCDRD(C_TRCDRD), .TRCDWR(C_TRCDWR), .TRAS(C_TRAS), .TRC(C_TRC),
+        .TRP(C_TRP), .TRTP(C_TRTP), .TW2PRE(C_TW2PRE),
+        .TRFCPB(C_TRFC),                       // unused: the device has no REFPB
+        .BG_ENABLE(BG_ENABLE), .GROUP_LSB((BANK_GROUPS == 8) ? 1 : 2),
+        .TRRDS(C_TRRD), .TRRDL(C_TRRD), .TFAW(C_TFAW), .T32AW(C_T32AW),
+        .TCCDS(C_TCCDS), .TCCDL(C_TCCDL), .TW2RS(C_TW2R), .TW2RL(C_TW2R),
+        .TRTW(C_TRTW), .TPPD(C_TPPD),
+        .HAS_A12A13(1), .ABI_MAX_LOW(ABI_MAX_LOW)
+    ) u_top (
+        .clk(clk), .rst_n(rst_n),
+        .h_valid(h_valid), .h_ready(h_ready), .h_write(h_write), .h_addr(h_addr),
+        .hold(hold), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
+        .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
+        .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
+        .abi_n_ph1(abi_n_ph1), .abi_n_ph2(abi_n_ph2),
+        .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank), .cmd_addr(cmd_addr),
+        .busy(busy), .req_done(req_done), .fifo_level(fifo_level),
+        .bank_idle(bank_idle),
+        .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc));
+
+endmodule
