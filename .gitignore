@@ -31,3 +31,5 @@ formal/**/bank_fsm_*/
 formal/**/*_cover_*/
 formal/**/act_window_*/
 formal/**/timing_*/
+formal/**/req_fifo_*/
+formal/**/cmd_enc_*/

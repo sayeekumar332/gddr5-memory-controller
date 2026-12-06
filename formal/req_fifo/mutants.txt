@@ -1,0 +1,17 @@
+# name @@ old text @@ new text @@ occurrence (1-based)
+ready_one_early @@ assign in_ready  = ({16'd0, count} != DEPTH); @@ assign in_ready  = ({16'd0, count} < DEPTH - 1); @@ 1
+ready_ignores_full @@ assign in_ready  = ({16'd0, count} != DEPTH); @@ assign in_ready  = 1'b1; @@ 1
+valid_needs_two @@ assign out_valid = (count != 16'd0); @@ assign out_valid = (count > 16'd1); @@ 1
+out_data_from_wr_ptr @@ assign out_data  = mem[rd_ptr]; @@ assign out_data  = mem[wr_ptr]; @@ 1
+wr_wrap_early @@ wire [AW-1:0] wr_next = ({{(32-AW){1'b0}}, wr_ptr} == LAST) @@ wire [AW-1:0] wr_next = ({{(32-AW){1'b0}}, wr_ptr} == LAST - 1) @@ 1
+rd_wrap_early @@ wire [AW-1:0] rd_next = ({{(32-AW){1'b0}}, rd_ptr} == LAST) @@ wire [AW-1:0] rd_next = ({{(32-AW){1'b0}}, rd_ptr} == LAST - 1) @@ 1
+write_when_full @@ if (push) begin @@ if (in_valid) begin @@ 1
+pop_when_empty @@ if (pop) rd_ptr <= rd_next; @@ if (out_ready) rd_ptr <= rd_next; @@ 1
+count_up_on_swap @@ if (push && !pop)      count <= count + 16'd1; @@ if (push)      count <= count + 16'd1; @@ 1
+count_down_on_swap @@ else if (!push && pop) count <= count - 16'd1; @@ else if (pop) count <= count - 16'd1; @@ 1
+data_inverted @@ mem[wr_ptr] <= in_data; @@ mem[wr_ptr] <= ~in_data; @@ 1
+wr_ptr_stuck @@ wr_ptr      <= wr_next; @@ wr_ptr      <= wr_ptr; @@ 1
+level_low_bit_lost @@ assign level     = count; @@ assign level     = {count[15:1], 1'b0}; @@ 1
+reset_keeps_rd_ptr @@ rd_ptr <= {AW{1'b0}}; @@ rd_ptr <= rd_ptr; @@ 1
+reset_keeps_wr_ptr @@ wr_ptr <= {AW{1'b0}}; @@ wr_ptr <= wr_ptr; @@ 1
+reset_keeps_count @@ count  <= 16'd0; @@ count  <= count; @@ 1
