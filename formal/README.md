@@ -8,6 +8,7 @@ ports against a small specification model.
 |--------|---------|------------|
 | `gddr5_refresh_ab` | `refresh_ab/gddr5_refresh_ab_formal.v` | `refresh_ab/refresh_ab.sby` |
 | `gddr5_bank_fsm` | `bank_fsm/gddr5_bank_fsm_formal.v` | `bank_fsm/bank_fsm.sby` |
+| `gddr5_act_window` | `act_window/gddr5_act_window_formal.v` | `act_window/act_window.sby` |
 
 ## Run
 
@@ -86,11 +87,35 @@ finds an `act` and a `refpb` strobed in the same idle cycle, both accepted, and
 the bank ends in the refresh state with a row marked open. The parent (the
 scheduler and core) issues one command per cycle.
 
+## What is proved: `gddr5_act_window`
+
+This is the rolling limiter behind tFAW (4 activates) and t32AW (32 activates).
+`push` is free, so pushes while `full` is high, which the module must ignore, are
+included. The only assumption is a reset in the first cycle. The model is a shift
+register of the activates the module let through (a push while `full` is low).
+
+- The rule: among any WIN consecutive cycles there are at most SLOTS accepted
+  activates.
+- No needless blocking: `full` is high exactly when SLOTS accepted activates fall
+  in the previous WIN-1 cycles, so the (SLOTS+1)th activate is allowed exactly WIN
+  cycles after the first.
+
+| Task | Engine | SLOTS / WIN | Result |
+|------|--------|-------------|--------|
+| `bmc_a`..`bmc_d` | smtbmc + z3, 14 steps (8 for `bmc_b`) | a: 2/5, b: 4/6, c: 1/3, d: 3/2 | pass |
+| `prove_a`..`prove_d` | abc pdr (unbounded) | same | pass |
+| `cover_a` | smtbmc + z3, 20 steps | a | all 5 covers reached |
+
+Not proved: the real tFAW and t32AW sizes (for example 4 slots over 23 cycles, or
+32 slots). The bounded run for the 4-slot configuration is slow with z3, so its
+depth is 8.
+
 ## Limits
 
 - The unbounded proofs hold for the small parameter sets listed for each module. A run at the
   SK hynix defaults (tREFI 2848, tRFC 98, tRP 18) did not finish within ten
   minutes and is not claimed.
+- The activate-window wrapper needs WIN of at least 2 and below 2**CW.
 - The wrapper's counters are 8 bits wide and saturate at 255, so `TRFC` and
   `TRP` must stay below 255 there.
 - Only the ports are checked. Counters inside the module are not observed.
