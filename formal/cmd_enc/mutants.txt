@@ -1,0 +1,33 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+nop_ras_low @@ `GDDR5_CMD_NOP: begin\n                    c_cs_n = 1'b0; @@ `GDDR5_CMD_NOP: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b0; @@ 1
+mrs_we_high @@ c_cs_n = 1'b0; c_ras_n = 1'b0; c_cas_n = 1'b0; c_we_n = 1'b0;\n                    ba_l = bank;\n                    a_l  = {2'b00, addr[11:0]}; @@ c_cs_n = 1'b0; c_ras_n = 1'b0; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = {2'b00, addr[11:0]}; @@ 1
+mrs_opcode_bit_lost @@ a_l  = {2'b00, addr[11:0]}; @@ a_l  = {2'b00, addr[11:1], 1'b0}; @@ 1
+act_row_bit13_lost @@ a_l  = addr;                      // row address A13..A0 @@ a_l  = {1'b0, addr[12:0]};            // row address A13..A0 @@ 1
+act_cas_low @@ c_cs_n = 1'b0; c_ras_n = 1'b0; c_cas_n = 1'b1; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = addr; @@ c_cs_n = 1'b0; c_ras_n = 1'b0; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = addr; @@ 1
+rd_a8_high @@ `GDDR5_CMD_RD: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = {2'b11, 1'b0, 1'b0, 1'b1, 1'b0, addr[7:0]}; @@ `GDDR5_CMD_RD: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = {2'b11, 1'b0, 1'b0, 1'b1, 1'b1, addr[7:0]}; @@ 1
+rda_a8_low @@ `GDDR5_CMD_RDA: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = {2'b11, 1'b0, 1'b0, 1'b1, 1'b1, addr[7:0]}; @@ `GDDR5_CMD_RDA: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = {2'b11, 1'b0, 1'b0, 1'b1, 1'b0, addr[7:0]}; @@ 1
+rd_a10_high @@ `GDDR5_CMD_RD: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = {2'b11, 1'b0, 1'b0, @@ `GDDR5_CMD_RD: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;\n                    a_l  = {2'b11, 1'b0, 1'b1, @@ 1
+wom_we_high @@ `GDDR5_CMD_WOM: begin     // A11=L A10=L\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b0; @@ `GDDR5_CMD_WOM: begin     // A11=L A10=L\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1; @@ 1
+wsm_a10_low @@ a_l  = {2'b11, 1'b0, 1'b1, 1'b1, 1'b0, addr[7:0]}; @@ a_l  = {2'b11, 1'b0, 1'b0, 1'b1, 1'b0, addr[7:0]}; @@ 1
+wdm_a11_low @@ a_l  = {2'b11, 1'b1, 1'b0, 1'b1, 1'b0, addr[7:0]}; @@ a_l  = {2'b11, 1'b0, 1'b0, 1'b1, 1'b0, addr[7:0]}; @@ 1
+wdma_a8_low @@ a_l  = {2'b11, 1'b1, 1'b0, 1'b1, 1'b1, addr[7:0]}; @@ a_l  = {2'b11, 1'b1, 1'b0, 1'b1, 1'b0, addr[7:0]}; @@ 1
+rdtr_a10_low @@ `GDDR5_CMD_RDTR: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    a_l  = 14'h3EFF; @@ `GDDR5_CMD_RDTR: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    a_l  = 14'h3AFF; @@ 1
+wrtr_a8_high @@ `GDDR5_CMD_WRTR: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b0;\n                    a_l  = 14'h3EFF; @@ `GDDR5_CMD_WRTR: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b0;\n                    a_l  = 14'h3FFF; @@ 1
+pre_a8_high @@ ba_l = bank;\n                    a_l  = 14'h3EFF;                  // A8 low\n                end\n                `GDDR5_CMD_PREALL @@ ba_l = bank;\n                    a_l  = 14'h3FFF;                  // A8 low\n                end\n                `GDDR5_CMD_PREALL @@ 1
+preall_a8_low @@ a_l  = 14'h3FFF;                  // A8 high, bank don't care @@ a_l  = 14'h3EFF;                  // A8 high, bank don't care @@ 1
+refpb_a8_high @@ ba_l = bank;\n                    a_l  = 14'h3EFF;                  // A8 low\n                end\n                `GDDR5_CMD_REF: @@ ba_l = bank;\n                    a_l  = 14'h3FFF;                  // A8 low\n                end\n                `GDDR5_CMD_REF: @@ 1
+ref_we_low @@ `GDDR5_CMD_REF: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b0; c_cas_n = 1'b0; c_we_n = 1'b1; @@ `GDDR5_CMD_REF: begin\n                    c_cs_n = 1'b0; c_ras_n = 1'b0; c_cas_n = 1'b0; c_we_n = 1'b0; @@ 1
+sre_cas_high @@ c_cs_n = 1'b0; c_ras_n = 1'b0; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    a_l  = 14'h3FFF;\n                end\n                default @@ c_cs_n = 1'b0; c_ras_n = 1'b0; c_cas_n = 1'b1; c_we_n = 1'b1;\n                    a_l  = 14'h3FFF;\n                end\n                default @@ 1
+undefined_no_error @@ err_c = 1'b1;                     // includes reserved LDFF @@ err_c = 1'b0;                     // includes reserved LDFF @@ 1
+invalid_ignores_valid @@ if (cmd_valid) begin\n            case (cmd) @@ if (1'b1) begin\n            case (cmd) @@ 1
+ph1_ba_swapped @@ wire [8:0] ph1_raw = {ba_l[3], ba_l[2], ba_l[1], ba_l[0], @@ wire [8:0] ph1_raw = {ba_l[2], ba_l[3], ba_l[1], ba_l[0], @@ 1
+ph2_a0_a1_swapped @@ a_l[13], a_l[6], a_l[0], a_l[1], a_l[7]}; @@ a_l[13], a_l[6], a_l[1], a_l[0], a_l[7]}; @@ 1
+ph2_a3_a4_swapped @@ wire [8:0] ph2_raw = {a_l[3], a_l[4], a_l[5], a_l[2], @@ wire [8:0] ph2_raw = {a_l[4], a_l[3], a_l[5], a_l[2], @@ 1
+abi_threshold_off @@ wire inv1 = abi_enable && (count_low(ph1_raw, PIN_MASK) > ABI_MAX_LOW); @@ wire inv1 = abi_enable && (count_low(ph1_raw, PIN_MASK) >= ABI_MAX_LOW); @@ 1
+abi2_threshold_off @@ wire inv2 = abi_enable && (count_low(ph2_raw, PIN_MASK) > ABI_MAX_LOW); @@ wire inv2 = abi_enable && (count_low(ph2_raw, PIN_MASK) > ABI_MAX_LOW + 1); @@ 1
+abi_ignores_enable @@ wire inv1 = abi_enable && ( @@ wire inv1 = ( @@ 1
+abi_flag_not_inverted @@ abi_n_ph1 <= ~inv1; @@ abi_n_ph1 <= 1'b1; @@ 1
+mask_counts_shared_pin @@ localparam [8:0] PIN_MASK = (HAS_A12A13 != 0) ? 9'b1_1111_1111\n                                                  : 9'b1_1110_1111; @@ localparam [8:0] PIN_MASK = 9'b1_1111_1111; @@ 1
+cke_inverted @@ cke_n     <= cke_n_in; @@ cke_n     <= ~cke_n_in; @@ 1
+reset_cs_low @@ cs_n      <= 1'b1;\n            ras_n     <= 1'b1; @@ cs_n      <= 1'b0;\n            ras_n     <= 1'b1; @@ 1
+reset_abi_low @@ abi_n_ph1 <= 1'b1;\n            abi_n_ph2 <= 1'b1;\n            cmd_err   <= 1'b0; @@ abi_n_ph1 <= 1'b0;\n            abi_n_ph2 <= 1'b1;\n            cmd_err   <= 1'b0; @@ 1
