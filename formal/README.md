@@ -10,6 +10,7 @@ ports against a small specification model.
 | `gddr5_bank_fsm` | `bank_fsm/gddr5_bank_fsm_formal.v` | `bank_fsm/bank_fsm.sby` |
 | `gddr5_act_window` | `act_window/gddr5_act_window_formal.v` | `act_window/act_window.sby` |
 | `gddr5_timing` | `timing/gddr5_timing_formal.v` | `timing/timing.sby` |
+| `gddr5_req_fifo` | `req_fifo/gddr5_req_fifo_formal.v` | `req_fifo/req_fifo.sby` |
 
 ## Run
 
@@ -149,6 +150,35 @@ Not proved: the 32-activate window at its real size (t32AW 34 is checked to 40
 steps by `bmc_f`; an unbounded run of that configuration did not finish in
 280 s), and the SK hynix values (tRRDS, tFAW 23, t32AW 184). The 32-activate
 window itself is proved separately at small sizes in `gddr5_act_window`.
+
+## What is proved: `gddr5_req_fifo`
+
+`in_valid`, `in_data`, `out_ready` and, after the first cycle, `rst_n` are free.
+No handshake rule is assumed: the inputs may change at any time, so a push while
+full and a pop while empty are both offered. The only assumption is a reset in
+the first cycle.
+
+Every output is compared, every cycle, with a shift-queue model (the oldest entry
+is always in slot 0; a pop shifts every entry down), which is a different
+structure from the RTL's ring buffer:
+
+- `in_ready`, `out_valid` and `level` follow the model's entry count.
+- `out_data` is the oldest accepted word whenever `out_valid` is high, so words
+  leave in the order they went in and none is changed or lost.
+- A push while full and a pop while empty have no effect, and a push and a pop in
+  the same cycle are both taken.
+- A reset empties the FIFO, also in the middle of a run.
+
+| Task | Engine | WIDTH / DEPTH | Result |
+|------|--------|---------------|--------|
+| `prove_a`..`prove_e` | abc pdr (unbounded) | a: 2/1, b: 2/2, c: 3/3, d: 3/5, e: 4/8 | pass |
+| `cover_a` | smtbmc + z3, 24 steps | d | all 7 covers reached |
+
+Depths 3 and 5 are not powers of two. Depth 8 is the controller's default. The
+word is narrower than the real request word (3 or 4 bits, not 26); the checks do
+not depend on the width. There are no bounded runs for this module: z3 needed
+about 200 s for a two-entry FIFO at 24 steps and abc bmc3 did not finish for five
+entries, while the unbounded proofs finish in 0 to 21 s.
 
 ## Limits
 
