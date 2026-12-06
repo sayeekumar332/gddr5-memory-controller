@@ -74,8 +74,18 @@ Cause key: **TEST** = the test or model was wrong; **RTL** = the design was wron
 | 6.1 | Bounded runs of three configs did not finish in ten minutes at 30 steps (z3, nine runs in parallel) | Timed run | TOOL / LIMIT | The unbounded PDR proofs finish in about a second, so the bounded depth was cut to 14 (8 for the 4-slot config, which still took over five minutes at 14). Real tFAW and t32AW sizes are not proved |
 | 6.2 | A mutant that scans the slots in the opposite direction survived | Mutation run (checked on its own) | EQUIVALENT | It loads a different free slot but `full` behaves the same; listed in `mutants.txt` as not counted. The other 10 mutants are all killed |
 
-## 7. Notes
+## 7. Formal proofs of the cross-bank timing tracker (2026-12-06)
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 7.1 | The z3 cover run and bounded runs did not finish in 280 s, even at 12 to 14 steps | Timed runs | TOOL / LIMIT | Bounded runs use the abc bmc3 engine (5 to 20 s at 25 steps). Reachability is shown by tasks that assert a condition never happens and are expected to fail (`reach_1`..`reach_11`) |
+| 7.2 | `reach_6` (tFAW window full) passed, meaning unreachable, in the first configuration | Reachability task | TEST gap | tFAW 7 with tRRDS 2 never binds: four ACTIVEs take 8 cycles. tFAW raised to 11 in configs a to c; the window now fills |
+| 7.3 | A failing abc run ended as ERROR, not FAIL | Reachability and earlier PDR runs | TOOL | SymbiYosys replays the counterexample with yices, which is not installed. Added `aigsmt z3` to the other proof files; the timing file uses `aigsmt none` because the replay takes minutes there |
+| 7.4 | First timing mutation run: 21 of 21 mutants "survived" in four minutes | Run time too short to be real | TEST (tool) | `formal/mutate.py` copied only the mutated RTL file, and the proof also needs `gddr5_act_window.v`, so the proofs never started. The tool now copies every RTL file the proof lists and reports a run that neither passes nor fails as ERROR. The earlier bank FSM, refresh and activate-window runs used single-file proofs and were not affected |
+| 7.5 | The mutant that removes the t32AW check survived all five unbounded proofs | Mutation run | TEST gap | None of the unbounded configurations fills the 32-activate window. Added config f (t32AW 34) with a 40-step bounded run, which kills it. An unbounded run of config f did not finish in 280 s and is not claimed |
+
+## 8. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
-- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
 - AI assistance in this project is disclosed in `PROVENANCE.md`.
