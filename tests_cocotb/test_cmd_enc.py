@@ -138,7 +138,10 @@ async def apply_and_read(dut, code, bank, addr, abi, valid=1):
             int(dut.cmd_err.value))
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def random_vectors(dut):
     """Random bank/address for every supported command, ABI on and off."""
     cocotb.start_soon(Clock(dut.clk, 2, unit="ns").start())
@@ -159,7 +162,7 @@ async def random_vectors(dut):
     dut._log.info("%d vectors checked", n)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def invalid_cycle_is_deselect(dut):
     """cmd_valid low drives DESELECT regardless of cmd."""
     cocotb.start_soon(Clock(dut.clk, 2, unit="ns").start())
@@ -168,7 +171,7 @@ async def invalid_cycle_is_deselect(dut):
     assert got[:4] == (1, 1, 1, 1) and got[8] == 0, got
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def undefined_codes_flag_error(dut):
     """Reserved (LDFF) and undefined codes drive DESELECT and set cmd_err."""
     cocotb.start_soon(Clock(dut.clk, 2, unit="ns").start())
@@ -179,7 +182,7 @@ async def undefined_codes_flag_error(dut):
         assert got[8] == 1, (code, got)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def abi_never_exceeds_limit(dut):
     """With ABI on, no phase ever has more than 5 low pins (9-pin devices)."""
     cocotb.start_soon(Clock(dut.clk, 2, unit="ns").start())

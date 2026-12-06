@@ -138,7 +138,10 @@ async def run(dut, cycles, seed, p_can=0.8, p_ok=0.9, p_ack=0.8, p_sync=0.0,
     return stats
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
 async def diligent(dut):
     """The parent acknowledges almost every offer: sets complete, no deadline is missed."""
     await start(dut)
@@ -147,7 +150,7 @@ async def diligent(dut):
     assert st["takes"] > 50 and st["sets"] >= 2
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=600_000, timeout_unit="ns")
 async def lazy(dut):
     """Banks rarely ready and acks rare: debt saturates and the deadline flag rises."""
     await start(dut)
@@ -156,7 +159,7 @@ async def lazy(dut):
     assert st["urgent"] > 100 and st["need_pre"] > 20
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=600_000, timeout_unit="ns")
 async def with_sync(dut):
     """REF or self-refresh entry restarts the set at random times."""
     await start(dut)
@@ -164,7 +167,7 @@ async def with_sync(dut):
     assert st["takes"] > 30
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=500_000, timeout_unit="ns")
 async def bad_acks_and_resets(dut):
     """Acknowledgements with no offer set err_ack; a reset clears it."""
     await start(dut)

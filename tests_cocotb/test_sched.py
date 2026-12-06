@@ -147,7 +147,10 @@ async def run(dut, cycles, seed, p_flag, what):
     return cov
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=2_100_000, timeout_unit="ns")
 async def random_flags_mostly_ready(dut):
     """Legality flags are usually high, so requests make progress."""
     await start(dut)
@@ -157,7 +160,7 @@ async def random_flags_mostly_ready(dut):
         assert cov[k] > 100, f"coverage: {k} only {cov[k]}"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=2_100_000, timeout_unit="ns")
 async def random_flags_mostly_blocked(dut):
     """Flags are usually low: the scheduler must wait without issuing."""
     await start(dut)
@@ -166,7 +169,7 @@ async def random_flags_mostly_blocked(dut):
     assert cov["ACT"] > 50 and cov["col"] > 50 and cov["PRE"] > 50
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def reset_mid_request(dut):
     """Reset drops the held request."""
     await start(dut)

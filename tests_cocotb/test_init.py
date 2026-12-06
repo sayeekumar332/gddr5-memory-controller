@@ -106,21 +106,24 @@ async def run(dut, start_cycle, extra=20, restart_at=None, hold_start=1):
     return sch
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def start_immediately(dut):
     """Start in cycle 2, as in the directed testbench."""
     await start_dut(dut)
     await run(dut, 2)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def start_late(dut):
     """The sequencer sits in idle (NOP, RESET# low) until start."""
     await start_dut(dut)
     await run(dut, 37)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def start_held_and_repeated(dut):
     """A long start pulse and a second start during the sequence change nothing."""
     await start_dut(dut)

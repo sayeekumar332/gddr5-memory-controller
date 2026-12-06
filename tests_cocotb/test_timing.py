@@ -196,7 +196,10 @@ MIX = {"p_cmd": 0.7, "mix": [3, 3, 3, 1]}
 ACT_STORM = {"p_cmd": 1.0, "mix": [1, 0, 0, 0]}
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=600_000, timeout_unit="ns")
 async def mixed_traffic(dut):
     """Legal traffic of all four command kinds."""
     await start(dut)
@@ -206,7 +209,7 @@ async def mixed_traffic(dut):
         assert cov[k] > 50, f"coverage: {k} only {cov[k]}"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=500_000, timeout_unit="ns")
 async def activate_storm(dut):
     """Back-to-back activates drive tFAW and t32AW to their limits."""
     await start(dut)
@@ -217,7 +220,7 @@ async def activate_storm(dut):
         assert cov["aw32_block"] > 5, "t32AW never limited an ACT"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=1_000_000, timeout_unit="ns")
 async def illegal_strobes(dut):
     """Illegal strobes are ignored (no counter or window update) and flagged."""
     await start(dut)
@@ -227,7 +230,7 @@ async def illegal_strobes(dut):
     assert cov["illegal"] > 50, "too few illegal ACT strobes"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=600_000, timeout_unit="ns")
 async def random_resets(dut):
     """Reset at random points clears all history."""
     await start(dut)

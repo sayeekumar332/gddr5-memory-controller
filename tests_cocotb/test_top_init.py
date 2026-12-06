@@ -124,7 +124,10 @@ async def sequence(dut, start_cycle, n_req, after=400):
     return sch
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=900_000, timeout_unit="ns")
 async def requests_during_init(dut):
     """Requests queue while the sequence runs; none reaches the bus before init_done."""
     await reset(dut)
@@ -132,14 +135,14 @@ async def requests_during_init(dut):
     dut._log.info("init done in cycle %d", sch["done"])
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=900_000, timeout_unit="ns")
 async def no_requests(dut):
     """With nothing queued, busy is high exactly while the sequence runs."""
     await reset(dut)
     await sequence(dut, 5, n_req=0)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=900_000, timeout_unit="ns")
 async def late_start(dut):
     """Start well after reset: the idle bus is NOP, refresh stays paused."""
     await reset(dut)
