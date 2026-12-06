@@ -230,7 +230,10 @@ async def run(dut, cycles, seed, p_send=0.7, p_hold_start=0.0, hold_len=10, drai
                 refs_with_work=mon.refs_with_work, p=p)
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=9_200_000, timeout_unit="ns")
 async def saturated(dut):
     """Requests arrive every cycle: refresh must still get the bus (urgent hold)."""
     await start(dut)
@@ -240,7 +243,7 @@ async def saturated(dut):
     assert st["preall"] > 0 or not uses_preall(dut)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=9_200_000, timeout_unit="ns")
 async def sparse(dut):
     """Few requests: PRECHARGE ALL and REFRESH are issued opportunistically."""
     await start(dut)
@@ -250,7 +253,7 @@ async def sparse(dut):
     assert st["preall"] > 0 or not uses_preall(dut)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=9_200_000, timeout_unit="ns")
 async def with_holds(dut):
     """External hold bursts: nothing issues while held, deadlines are still met."""
     await start(dut)
@@ -259,7 +262,7 @@ async def with_holds(dut):
     assert st["refs"] >= 5
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=8_600_000, timeout_unit="ns")
 async def idle_only(dut):
     """No traffic at all: refresh continues on its own (nothing open, so no PRECHARGE ALL)."""
     await start(dut)

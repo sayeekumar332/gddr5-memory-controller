@@ -18,9 +18,13 @@ CORE_W32   := -Pgddr5_ctrl_core.TRCDRD=2 -Pgddr5_ctrl_core.TRCDWR=2 -Pgddr5_ctrl
 
 TOP_SMALL := -Pgddr5_ctrl_top.TRCDRD=4 -Pgddr5_ctrl_top.TRCDWR=3 -Pgddr5_ctrl_top.TRAS=8 -Pgddr5_ctrl_top.TRC=14 -Pgddr5_ctrl_top.TRP=4 -Pgddr5_ctrl_top.TRTP=2 -Pgddr5_ctrl_top.TW2PRE=6 -Pgddr5_ctrl_top.TRFCPB=10 -Pgddr5_ctrl_top.TRRDS=2 -Pgddr5_ctrl_top.TRRDL=3 -Pgddr5_ctrl_top.TFAW=10 -Pgddr5_ctrl_top.T32AW=100 -Pgddr5_ctrl_top.TCCDS=2 -Pgddr5_ctrl_top.TCCDL=4 -Pgddr5_ctrl_top.TW2RS=6 -Pgddr5_ctrl_top.TW2RL=8 -Pgddr5_ctrl_top.TRTW=5 -Pgddr5_ctrl_top.TPPD=2
 
-.PHONY: all lint sim cocotb clean
+.PHONY: all lint sim cocotb clean check-timeouts
 
-all: lint sim cocotb
+all: check-timeouts lint sim cocotb
+
+# Every cocotb test must carry a simulation-time timeout.
+check-timeouts:
+	python3 scripts/check_cocotb_timeouts.py
 
 lint:
 	@for f in $(RTL_FILES); do \

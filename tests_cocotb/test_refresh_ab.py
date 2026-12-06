@@ -125,7 +125,10 @@ async def run(dut, cycles, seed, p_idle=0.8, p_ack=0.8, p_pre=0.05, p_sync=0.0,
     return stats
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
 async def diligent(dut):
     """Banks usually idle and offers taken: refreshes keep up and the gates are exercised."""
     await start(dut)
@@ -136,7 +139,7 @@ async def diligent(dut):
         assert st["busy"] > 0
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=600_000, timeout_unit="ns")
 async def lazy(dut):
     """Banks rarely idle and acks rare: debt saturates, urgency and need_pre rise."""
     await start(dut)
@@ -145,7 +148,7 @@ async def lazy(dut):
     assert st["urgent"] > 20 and st["need_pre"] > 20 and st["overdue"] == 1
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=600_000, timeout_unit="ns")
 async def with_sync(dut):
     """Self-refresh exit clears the debt and restarts the interval at random times."""
     await start(dut)
@@ -153,7 +156,7 @@ async def with_sync(dut):
     assert st["takes"] > 5
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=500_000, timeout_unit="ns")
 async def bad_acks_and_resets(dut):
     """Acknowledgements with no offer set err_ack; a reset clears the flags."""
     await start(dut)

@@ -34,7 +34,10 @@ async def decode(dut, addr):
     return int(dut.bank.value), int(dut.row.value), int(dut.col.value)
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def round_trip(dut):
     """Random (bank, row, col): encode, let the RTL decode, get the same triple."""
     mode, xor, row_w, col_w = params(dut)
@@ -45,7 +48,7 @@ async def round_trip(dut):
         assert got == (bank, row, col), f"{(bank, row, col)} -> {got}"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def corners(dut):
     """All-zero, all-one and single-bit addresses."""
     mode, xor, row_w, col_w = params(dut)
@@ -55,7 +58,7 @@ async def corners(dut):
         assert encode(mode, xor, row_w, col_w, bank, row, col) == addr, f"addr {addr:#x}"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def one_to_one(dut):
     """Distinct addresses give distinct (bank, row, col): sample a dense region."""
     mode, xor, row_w, col_w = params(dut)
@@ -67,7 +70,7 @@ async def one_to_one(dut):
     assert len(seen) == 4096
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def stream_locality(dut):
     """The point of each mode, seen on a linear stream of 64 addresses."""
     mode, xor, row_w, col_w = params(dut)

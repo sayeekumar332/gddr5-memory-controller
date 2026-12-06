@@ -54,7 +54,10 @@ def expected_table(g):
     return [(3, mr3), (0, mr0), (2, mr2), (4, mr4), (5, mr5), (6, mr6), (7, mr7), (1, mr1)]
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def mode_register_table(dut):
     t = dut.u_top
     g = lambda n: int(getattr(dut, n).value)

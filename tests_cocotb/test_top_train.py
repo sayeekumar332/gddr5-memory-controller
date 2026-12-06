@@ -204,7 +204,10 @@ def results(runs):
     return [(r["ok"], r["fail"]) for r in runs]
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=10_600_000, timeout_unit="ns")
 async def random_train_requests(dut):
     """Training on request, in the middle of traffic: runs are clean and aligned."""
     await reset(dut)
@@ -220,7 +223,7 @@ async def random_train_requests(dut):
     assert acc > 50
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=600_000, timeout_unit="ns")
 async def never_aligns(dut):
     """A failed run exits training mode, reports fail, and traffic continues."""
     await reset(dut)
@@ -232,7 +235,7 @@ async def never_aligns(dut):
     assert [m for m in runs[0]["mrs"] if m[1] == 1] == [], "PLL reset after a failed run"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=1_100_000, timeout_unit="ns")
 async def power_interplay(dut):
     """train_req during power-down and self-refresh waits; requests during a run are ignored."""
     await reset(dut)
@@ -247,7 +250,7 @@ async def power_interplay(dut):
     check_runs(dut, runs, [4, 6], [0, 1])
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=1_100_000, timeout_unit="ns")
 async def retrain_after_self_refresh(dut):
     """With PM_TRAIN_EN, every self-refresh exit is followed by a training run."""
     await reset(dut)
@@ -267,7 +270,7 @@ async def retrain_after_self_refresh(dut):
         assert not bad, f"data command at {bad[0]} before training after the exit at {e} ended"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=500_000, timeout_unit="ns")
 async def idle_training(dut):
     """No traffic: busy still covers the run, and low-power requests inside it are ignored."""
     await reset(dut)

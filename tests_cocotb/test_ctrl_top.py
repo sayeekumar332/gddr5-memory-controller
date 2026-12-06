@@ -197,7 +197,10 @@ def addrs(rng, n, row_w, col_w, rows=4):
     return out
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=3_200_000, timeout_unit="ns")
 async def linear_stream(dut):
     """Sequential addresses, reads then writes."""
     await start(dut)
@@ -206,7 +209,7 @@ async def linear_stream(dut):
     dut._log.info("stats: %s", stats)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=4_800_000, timeout_unit="ns")
 async def random_addresses(dut):
     """Random flat addresses over a few rows, with hold bursts."""
     await start(dut)
@@ -217,7 +220,7 @@ async def random_addresses(dut):
     assert stats["full_cycles"] > 50 or int(core_params(dut).FIFO_DEPTH.value) > 16
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
 async def burst_then_idle(dut):
     """Fill the FIFO with a burst, then let it drain."""
     await start(dut)
@@ -226,7 +229,7 @@ async def burst_then_idle(dut):
     assert stats["max_level"] == int(core_params(dut).FIFO_DEPTH.value)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=10_500_000, timeout_unit="ns")
 async def sparse(dut):
     """Few requests with long gaps."""
     await start(dut)

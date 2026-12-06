@@ -115,7 +115,10 @@ async def run(dut, cycles, seed, p_ext, p_hold_with_ext, p_send=0.6):
     return dict(accepted=accepted, ext=ext_count, ext_unheld=ext_unheld)
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=500_000, timeout_unit="ns")
 async def ext_with_hold(dut):
     """The sequencer holds the bus while it injects commands."""
     await start(dut)
@@ -124,7 +127,7 @@ async def ext_with_hold(dut):
     assert st["ext"] > 100
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=500_000, timeout_unit="ns")
 async def ext_without_hold(dut):
     """External commands take priority even when hold is low: the scheduler is silenced."""
     await start(dut)
@@ -133,7 +136,7 @@ async def ext_without_hold(dut):
     assert st["ext_unheld"] > 100
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=400_000, timeout_unit="ns")
 async def ext_dense(dut):
     """Back-to-back external commands for long stretches."""
     await start(dut)

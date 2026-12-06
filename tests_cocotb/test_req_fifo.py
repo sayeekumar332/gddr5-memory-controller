@@ -71,7 +71,10 @@ async def run(dut, cycles, p_push, p_pop, seed, stats=None, reset_at=()):
         stats.update(push=n_push, pop=n_pop, full=n_full, empty=n_empty, both=n_both)
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=500_000, timeout_unit="ns")
 async def balanced(dut):
     await start(dut)
     st = {}
@@ -83,7 +86,7 @@ async def balanced(dut):
     assert st["empty"] > 20 and st["full"] > 20 or int(dut.DEPTH.value) > 16
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=400_000, timeout_unit="ns")
 async def fill_heavy(dut):
     """Producer faster than consumer: the FIFO sits full."""
     await start(dut)
@@ -92,7 +95,7 @@ async def fill_heavy(dut):
     assert st["full"] > 500
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=400_000, timeout_unit="ns")
 async def drain_heavy(dut):
     """Consumer faster than producer: the FIFO sits empty."""
     await start(dut)
@@ -101,7 +104,7 @@ async def drain_heavy(dut):
     assert st["empty"] > 500
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=200_000, timeout_unit="ns")
 async def line_rate(dut):
     """Both sides always ready: one entry per cycle once primed."""
     await start(dut)
@@ -113,7 +116,7 @@ async def line_rate(dut):
         assert st["pop"] > 450       # DEPTH 1: fill, drain, fill, ...
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=300_000, timeout_unit="ns")
 async def resets(dut):
     """Resets in the middle of traffic empty the FIFO."""
     await start(dut)

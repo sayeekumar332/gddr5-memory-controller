@@ -96,7 +96,10 @@ async def run(dut, cycles, seed, p_send, burst, gap):
                 preall_in_drain=preall_in_drain)
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
 async def drain_bursts(dut):
     """Drain for 20 to 150 cycles at a time, with traffic in between."""
     await start(dut)
@@ -105,7 +108,7 @@ async def drain_bursts(dut):
     assert st["drains"] > 20 and st["preall_in_drain"] > 5
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=400_000, timeout_unit="ns")
 async def drain_long(dut):
     """A drain that never ends until the traffic stops: the bus goes quiet."""
     await start(dut)
@@ -113,7 +116,7 @@ async def drain_long(dut):
     dut._log.info("stats: %s", st)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
 async def drain_short(dut):
     """One- to five-cycle drains: the scheduler is interrupted mid-request."""
     await start(dut)

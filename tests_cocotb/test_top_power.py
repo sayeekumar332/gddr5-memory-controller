@@ -182,7 +182,10 @@ async def run(dut, cycles, seed, p_req, p_send=0.4, bias_sr=0.4):
     return stats
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=12_400_000, timeout_unit="ns")
 async def random_requests(dut):
     """Random pd_req / sr_req levels against random traffic."""
     await reset(dut)
@@ -193,7 +196,7 @@ async def random_requests(dut):
     assert st["pd"] >= 3 and st["sr"] >= 3 and st["sr_ref"] >= 3 and st["requests"] > 100
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=10_400_000, timeout_unit="ns")
 async def mostly_power_down(dut):
     """Power-down requests dominate: it must end when a refresh is due, and re-enter."""
     await reset(dut)
@@ -204,7 +207,7 @@ async def mostly_power_down(dut):
     assert st["pd"] >= 3 and st["pd_ended_by_refresh"] >= 1
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def wrapper_times(dut):
     """On the Hynix wrapper the power times equal the datasheet numbers (written out here)."""
     if not hasattr(dut, "TCK_PS"):
@@ -228,7 +231,7 @@ async def wrapper_times(dut):
     assert got == exp, f"{got} != {exp}"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=15_400_000, timeout_unit="ns")
 async def long_self_refresh(dut):
     """Self-refresh for many refresh intervals: the debt must not build up."""
     await reset(dut)
@@ -240,7 +243,7 @@ async def long_self_refresh(dut):
     assert st["sr"] >= (2 if trefi <= 100 else 1)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=6_400_000, timeout_unit="ns")
 async def no_traffic(dut):
     """Without requests the module is the only thing that is busy."""
     await reset(dut)

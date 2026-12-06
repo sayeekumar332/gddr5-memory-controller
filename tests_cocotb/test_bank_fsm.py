@@ -190,7 +190,10 @@ async def drive_random(dut, cycles, seed, p_cmd, p_illegal, p_reset, what, p_ap=
     return counts
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def reset_state(dut):
     """After reset the bank is idle with no open row."""
     await start(dut)
@@ -201,7 +204,7 @@ async def reset_state(dut):
     assert int(dut.can_rd.value) == 0
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
 async def random_legal_traffic(dut):
     """Mostly legal commands; flags must match the model every cycle."""
     await start(dut)
@@ -212,7 +215,7 @@ async def random_legal_traffic(dut):
         assert counts[k] > 20, f"coverage: {k} only {counts[k]} times"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=2_100_000, timeout_unit="ns")
 async def sparse_legal_traffic(dut):
     """Sparse traffic leaves gaps, so explicit PRE and auto-precharge both occur."""
     await start(dut)
@@ -224,7 +227,7 @@ async def sparse_legal_traffic(dut):
     assert counts["ap_fire"] > 5, f"coverage: ap_fire only {counts['ap_fire']} times"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
 async def random_with_illegal_commands(dut):
     """Illegal strobes must be ignored and flagged on cmd_err."""
     await start(dut)
@@ -234,7 +237,7 @@ async def random_with_illegal_commands(dut):
     assert counts["illegal"] > 200, "coverage: too few illegal strobes"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
 async def random_with_resets(dut):
     """Reset can arrive at any point and must clear all state."""
     await start(dut)

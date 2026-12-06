@@ -216,7 +216,10 @@ def random_requests(rng, n, banks=range(16), rows=(0x0000, 0x0001, 0x2000, 0x3FF
              rng.randrange(128)) for _ in range(n)]
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def single_read_and_write(dut):
     """A read to an empty bank, then a write to the same row."""
     await start(dut)
@@ -226,7 +229,7 @@ async def single_read_and_write(dut):
     assert stats["PRE"] == 0
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=300_000, timeout_unit="ns")
 async def row_hit_stream(dut):
     """Same bank and row: one ACT, no PRE (open page)."""
     await start(dut)
@@ -239,7 +242,7 @@ async def row_hit_stream(dut):
         assert stats["ACT"] == 1 and stats["PRE"] == 0 and stats["hit"] == 59
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=200_000, timeout_unit="ns")
 async def row_conflict_stream(dut):
     """Alternating rows in one bank: PRE and ACT for every request after the first."""
     await start(dut)
@@ -249,7 +252,7 @@ async def row_conflict_stream(dut):
         assert stats["PRE"] == 39 and stats["ACT"] == 40 and stats["miss"] == 39
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=300_000, timeout_unit="ns")
 async def bank_spread(dut):
     """Every bank in turn, several rounds: drives tRRD, tFAW and t32AW."""
     await start(dut)
@@ -259,7 +262,7 @@ async def bank_spread(dut):
     assert stats["ACT"] >= 96
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=3_100_000, timeout_unit="ns")
 async def random_mixed(dut):
     """Random reads and writes over all banks and a few rows, with hold bursts."""
     await start(dut)
@@ -272,7 +275,7 @@ async def random_mixed(dut):
         assert stats["hit"] > 20 and stats["miss"] > 100 and stats["empty"] > 10
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=1_300_000, timeout_unit="ns")
 async def random_sparse(dut):
     """Few requests with long gaps: banks go idle between them."""
     await start(dut)
@@ -280,7 +283,7 @@ async def random_sparse(dut):
     await run_traffic(dut, random_requests(rng, 400, banks=range(4)), seed=6, p_send=0.04)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def reset_clears_state(dut):
     """After a reset in the middle of traffic the controller is idle again."""
     await start(dut)

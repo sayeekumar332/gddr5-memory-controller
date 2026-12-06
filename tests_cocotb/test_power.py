@@ -164,7 +164,10 @@ def need(visits, *edges):
     assert not missing, f"never exercised: {missing}"
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=6_100_000, timeout_unit="ns")
 async def random_traffic(dut):
     """Random requests, refresh-due, bus activity and idle status."""
     await start(dut)
@@ -179,14 +182,14 @@ async def random_traffic(dut):
         need(v, ("TRAIN", "ACT"))
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=4_100_000, timeout_unit="ns")
 async def mostly_sr(dut):
     """Mostly self-refresh requests, quiet bus (long dwell and exit paths)."""
     await start(dut)
     await run(dut, 40000, seed=2, p_req=0.005, p_bus=0.02, p_idle=0.3, bias_sr=0.8)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=4_100_000, timeout_unit="ns")
 async def busy_bus(dut):
     """Bus traffic keeps the read/write timers running; entry must wait for them."""
     await start(dut)

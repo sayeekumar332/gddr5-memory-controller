@@ -159,7 +159,10 @@ def params(dut):
     return {k: int(getattr(dut, k).value) for k in NAMES}
 
 
-@cocotb.test()
+# Every test has a simulation-time timeout (timeout_time, in ns): ten times the longest simulated
+# time it took in any make-all configuration, rounded up to 100 us, never below 100 us. A test
+# that waits for something that never happens fails with a timeout instead of hanging.
+@cocotb.test(timeout_time=200_000, timeout_unit="ns")
 async def aligned_runs(dut):
     """Random alignment points, divider phases and glitches: both channels end at F - BACKOFF."""
     await start_dut(dut)
@@ -216,7 +219,7 @@ async def aligned_runs(dut):
             assert mrs[1][2][1] == enter_op(phase[0] | phase[1] << 1)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def never_aligns(dut):
     """No change within MAX_STEPS: exactly MAX_STEPS steps, no PLL reset, exit, fail."""
     await start_dut(dut)
@@ -236,7 +239,7 @@ async def never_aligns(dut):
     assert [e for e in log if e[1] == "done"][0][2] == (1, 0)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def late_start(dut):
     """A channel reading late at the start is fixed by inversion once, or fails without INV_FIX."""
     await start_dut(dut)
@@ -252,7 +255,7 @@ async def late_start(dut):
         assert len([e for e in log if e[1] == "mrs"]) == 2
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def unresolved_reading(dut):
     """A reading that never settles fails the check without any step."""
     await start_dut(dut)
@@ -283,7 +286,7 @@ async def unresolved_reading(dut):
     assert seen_done[2] == mrs_t[1] + tmrd
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def start_handling(dut):
     """start waits for all_idle, runs once per rising edge, and a held start does not repeat."""
     await start_dut(dut)
@@ -294,7 +297,7 @@ async def start_handling(dut):
     assert [e for e in log if e[1] == "done"][0][2] == (1, 0)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def stuck_late(dut):
     """A channel that reads late whatever the inversion gets one fix, never a second."""
     await start_dut(dut)
@@ -307,7 +310,7 @@ async def stuck_late(dut):
     assert not [1 for st in steps for _ in st]
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def mixed_unresolved(dut):
     """One channel unresolved and the other late: no inversion fix, the run fails."""
     await start_dut(dut)
@@ -319,7 +322,7 @@ async def mixed_unresolved(dut):
     assert len([e for e in log if e[1] == "mrs" and e[2][0] == 3]) == 2
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
 async def idle_recheck(dut):
     """all_idle must hold in two consecutive cycles: a one-cycle pulse starts nothing."""
     await start_dut(dut)
