@@ -1,0 +1,22 @@
+# name @@ old text @@ new text @@ occurrence (1-based)
+faw_not_checked @@ && act_l_ok && !faw_full && !aw32_full; @@ && act_l_ok && !aw32_full; @@ 1
+aw32_not_checked @@ && act_l_ok && !faw_full && !aw32_full; @@ && act_l_ok && !faw_full; @@ 1
+act_group_ignored @@ (c_act_s == {CW{1'b0}}) && act_l_ok @@ (c_act_s == {CW{1'b0}}) @@ 1
+rd_group_ignored @@ (c_rd_s  == {CW{1'b0}}) && rd_l_ok @@ (c_rd_s  == {CW{1'b0}}) @@ 1
+wr_group_ignored @@ (c_wr_s  == {CW{1'b0}}) && wr_l_ok @@ (c_wr_s  == {CW{1'b0}}) @@ 1
+act_loads_rrdl_short @@ c_act_s      <= load_val(TRRDS); @@ c_act_s      <= load_val(TRRDL); @@ 1
+act_group_loads_rrds @@ c_act_l[grp] <= load_val(TRRDL); @@ c_act_l[grp] <= load_val(TRRDS); @@ 1
+rd_to_wr_no_max @@ c_wr_s      <= keep_max(c_wr_s,      load_val(TRTW)); @@ c_wr_s      <= load_val(TRTW); @@ 1
+wr_to_rd_no_max @@ c_rd_s      <= keep_max(c_rd_s,      load_val(TW2RS)); @@ c_rd_s      <= load_val(TW2RS); @@ 1
+wr_to_rd_group_no_max @@ c_rd_l[grp] <= keep_max(c_rd_l[grp], load_val(TW2RL)); @@ c_rd_l[grp] <= load_val(TW2RL); @@ 1
+wr_to_rd_group_short @@ load_val(TW2RL) @@ load_val(TW2RS) @@ 1
+rd_to_wr_uses_ccds @@ load_val(TRTW) @@ load_val(TCCDS) @@ 1
+wr_group_uses_ccds @@ c_wr_l[grp] <= keep_max(c_wr_l[grp], load_val(TCCDL)); @@ c_wr_l[grp] <= keep_max(c_wr_l[grp], load_val(TCCDS)); @@ 1
+rd_group_uses_ccds @@ c_rd_l[grp] <= keep_max(c_rd_l[grp], load_val(TCCDL)); @@ c_rd_l[grp] <= keep_max(c_rd_l[grp], load_val(TCCDS)); @@ 1
+ppd_not_loaded @@ c_ppd <= load_val(TPPD); @@ c_ppd <= 0; @@ 1
+group_always_32 @@ wire [1:0] grp = (GROUP_LSB == 2) ? bank[3:2] : bank[2:1]; @@ wire [1:0] grp = bank[3:2]; @@ 1
+bank_group_map_fixed @@ localparam integer G = (i >> GROUP_LSB) % 4; @@ localparam integer G = (i >> 2) % 4; @@ 1
+bg_off_ignored @@ (BG_ENABLE == 0) || (c_act_l[G] == {CW{1'b0}}) @@ (c_act_l[G] == {CW{1'b0}}) @@ 1
+cmd_err_no_pre @@ || (issue_pre && !pre_ok); @@ ; @@ 1
+faw_push_unqualified @@ .push(issue_act && act_issue_ok), .full(faw_full) @@ .push(issue_act), .full(faw_full) @@ 1
+act_uses_bank0 @@ wire act_issue_ok = act_ok[bank]; @@ wire act_issue_ok = act_ok[0]; @@ 1
