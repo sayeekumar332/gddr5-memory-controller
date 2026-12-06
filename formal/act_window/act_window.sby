@@ -1,0 +1,41 @@
+[tasks]
+bmc_a     bmc   cfga
+prove_a   prove cfga
+bmc_b     bmc   cfgb
+prove_b   prove cfgb
+bmc_c     bmc   cfgc
+prove_c   prove cfgc
+bmc_d     bmc   cfgd
+prove_d   prove cfgd
+cover_a   cover cfga covermode
+
+[options]
+bmc:   mode bmc
+bmc:   depth 14
+bmc_b: depth 8
+prove: mode prove
+cover: mode cover
+cover: depth 20
+
+[engines]
+bmc:   smtbmc z3
+prove: abc pdr
+cover: smtbmc z3
+
+[script]
+covermode: verilog_defines -DCOVER_ALL
+read_verilog -formal gddr5_act_window.v
+read_verilog -formal gddr5_act_window_formal.v
+# cfga: two slots in a window of five
+# cfgb: four slots in a window of six (tFAW shape, shortened)
+# cfgc: a single slot
+# cfgd: window of two, three slots
+cfga: chparam -set SLOTS 2 -set WIN 5 -set CW 4 gddr5_act_window_formal
+cfgb: chparam -set SLOTS 4 -set WIN 6 -set CW 4 gddr5_act_window_formal
+cfgc: chparam -set SLOTS 1 -set WIN 3 -set CW 3 gddr5_act_window_formal
+cfgd: chparam -set SLOTS 3 -set WIN 2 -set CW 2 gddr5_act_window_formal
+prep -top gddr5_act_window_formal
+
+[files]
+../../rtl/gddr5_act_window.v
+gddr5_act_window_formal.v

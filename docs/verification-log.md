@@ -67,8 +67,15 @@ Cause key: **TEST** = the test or model was wrong; **RTL** = the design was wron
 | 5.3 | The mutation tool stopped with a `ValueError` | First run of `formal/mutate.py` | TOOL | The `\|` separator in the mutant file clashed with `\|\|` in the RTL text; the separator is now ` @@ ` |
 | 5.4 | With the one-command-per-cycle assumption removed, bounded checking fails at step 3 on `state` | Experiment in a scratch copy | CONTRACT | `act` and `refpb` strobed together are both accepted (both legal in an idle bank) and the bank ends in the refresh state with a row marked open. The assumption is part of the module's contract and is kept, stated in `formal/README.md`; the RTL is unchanged |
 
-## 6. Notes
+## 6. Formal proofs of the activate window (2026-12-06)
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 6.1 | Bounded runs of three configs did not finish in ten minutes at 30 steps (z3, nine runs in parallel) | Timed run | TOOL / LIMIT | The unbounded PDR proofs finish in about a second, so the bounded depth was cut to 14 (8 for the 4-slot config, which still took over five minutes at 14). Real tFAW and t32AW sizes are not proved |
+| 6.2 | A mutant that scans the slots in the opposite direction survived | Mutation run (checked on its own) | EQUIVALENT | It loads a different free slot but `full` behaves the same; listed in `mutants.txt` as not counted. The other 10 mutants are all killed |
+
+## 7. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
-- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
 - AI assistance in this project is disclosed in `PROVENANCE.md`.

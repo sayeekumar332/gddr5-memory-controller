@@ -30,13 +30,16 @@ check-timeouts:
 # yosys-smtbmc, yosys-abc and z3 on the PATH. See formal/README.md.
 FORMAL_REFRESH_TASKS  := bmc_a prove_a bmc_b prove_b coop cover_a
 FORMAL_BANK_FSM_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d cover_a
+FORMAL_ACT_WINDOW_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d cover_a
 formal:
 	cd formal/refresh_ab && for t in $(FORMAL_REFRESH_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
 	cd formal/bank_fsm && for t in $(FORMAL_BANK_FSM_TASKS); do sby -f bank_fsm.sby $$t || exit 1; done
+	cd formal/act_window && for t in $(FORMAL_ACT_WINDOW_TASKS); do sby -f act_window.sby $$t || exit 1; done
 
 formal-mutate:
 	formal/refresh_ab/mutate.sh
 	python3 formal/mutate.py formal/bank_fsm rtl/gddr5_bank_fsm.v formal/bank_fsm/bank_fsm.sby formal/bank_fsm/gddr5_bank_fsm_formal.v prove_a,prove_b,prove_c,prove_d formal/bank_fsm/mutants.txt
+	python3 formal/mutate.py formal/act_window rtl/gddr5_act_window.v formal/act_window/act_window.sby formal/act_window/gddr5_act_window_formal.v prove_a,prove_b,prove_c,prove_d formal/act_window/mutants.txt
 
 lint:
 	@for f in $(RTL_FILES); do \
