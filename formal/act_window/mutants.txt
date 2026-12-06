@@ -1,0 +1,12 @@
+# name @@ old text @@ new text @@ occurrence (1-based)
+free_when_le1 @@ slot[k] == {CW{1'b0}} @@ slot[k] < 2 @@ 1
+load_win_not_minus1 @@ WIN[CW-1:0] - 1'b1 @@ WIN[CW-1:0] @@ 1
+load_win_minus2 @@ WIN[CW-1:0] - 1'b1 @@ WIN[CW-1:0] - 2'd2 @@ 1
+push_ignores_full @@ if (push && any_free) @@ if (push) @@ 1
+full_never @@ full = !any_free; @@ full = 1'b0; @@ 1
+full_drops_on_push @@ full = !any_free; @@ full = !any_free && !push; @@ 1
+no_decrement @@ slot[j] <= slot[j] - 1'b1; @@ slot[j] <= slot[j]; @@ 1
+freeze_on_push @@ if (slot[j] != {CW{1'b0}}) slot[j] @@ if (slot[j] != {CW{1'b0}} && !push) slot[j] @@ 1
+reset_busy @@ for (j = 0; j < SLOTS; j = j + 1) slot[j] <= {CW{1'b0}}; @@ for (j = 0; j < SLOTS; j = j + 1) slot[j] <= {CW{1'b1}}; @@ 1
+always_slot0 @@ slot[free_idx] <= WIN @@ slot[0] <= WIN @@ 1
+# equivalent, not listed: scanning the slots from index 0 upward (so the highest free slot is loaded) changes which slot is used but not when `full` is high.
