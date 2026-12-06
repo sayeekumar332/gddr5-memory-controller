@@ -9,11 +9,12 @@ ports against a small specification model.
 | `gddr5_refresh_ab` | `refresh_ab/gddr5_refresh_ab_formal.v` | `refresh_ab/refresh_ab.sby` |
 | `gddr5_bank_fsm` | `bank_fsm/gddr5_bank_fsm_formal.v` | `bank_fsm/bank_fsm.sby` |
 | `gddr5_act_window` | `act_window/gddr5_act_window_formal.v` | `act_window/act_window.sby` |
+| `gddr5_timing` | `timing/gddr5_timing_formal.v` | `timing/timing.sby` |
 
 ## Run
 
 ```
-make formal          # all proof tasks, about two and a half minutes
+make formal          # all proof tasks, about ten minutes
 make formal-mutate   # the mutation check of the proofs
 ```
 
@@ -110,11 +111,51 @@ Not proved: the real tFAW and t32AW sizes (for example 4 slots over 23 cycles, o
 32 slots). The bounded run for the 4-slot configuration is slow with z3, so its
 depth is 8.
 
+## What is proved: `gddr5_timing`
+
+The cross-bank tracker, with `gddr5_act_window` inside it. The strobes and the
+bank number are free; the assumptions are a reset in the first cycle and at most
+one command strobe per cycle. Illegal strobes are allowed and must be ignored.
+
+`act_ok` (all 16 banks), `rd_ok`, `wr_ok`, `pre_ok` and `cmd_err` are compared,
+every cycle, with a model of "cycles since the last accepted command", kept for
+all banks and per bank group, written separately from the RTL:
+
+- ACT: tRRDS since any ACT, tRRDL since an ACT in the same group, fewer than four
+  ACTs in the previous tFAW-1 cycles, fewer than 32 in the previous t32AW-1 cycles.
+- RD: tCCDS since any RD, tCCDL since an RD in the same group, tW2RS since any WR,
+  tW2RL since a WR in the same group.
+- WR: tCCDS since any WR, tCCDL since a WR in the same group, tRTW since any RD.
+- PRE: tPPD since any PRE.
+- With bank groups off only the "S" spacings apply; the group number comes from
+  `bank[3:2]` or `bank[2:1]` according to `GROUP_LSB`.
+- Separately from the model, the RTL's own accepted ACTIVEs never exceed four in
+  any tFAW cycles.
+
+| Task | Engine | Parameters | Result |
+|------|--------|------------|--------|
+| `bmc_a`..`bmc_e` | abc bmc3, 25 steps | a: groups on, tRRDS 2, tFAW 11; b: groups off; c: group from `bank[2:1]`; d: spacings 1 or 0; e: tCCDS 4 with tRTW 2 and tW2RS 1, tFAW 6 | pass |
+| `prove_a`..`prove_e` | abc pdr (unbounded) | same | pass |
+| `bmc_f` | abc bmc3, 40 steps | groups off, tRRDS 1, t32AW 34 | pass |
+| `reach_1`..`reach_11` | abc bmc3, expected to fail | a (11: f) | all 11 conditions reachable |
+
+Each `reach_K` task asserts that condition K never happens and is expected to
+fail; the failure shows the condition can occur. The conditions are: an accepted
+ACT, RD, WR and PRE; `cmd_err`; the tFAW window full; an ACT blocked only by the
+group spacing; a read after earlier reads and writes; a write blocked by
+read-to-write; a read blocked by write-to-read; and the t32AW window full.
+
+Not proved: the 32-activate window at its real size (t32AW 34 is checked to 40
+steps by `bmc_f`; an unbounded run of that configuration did not finish in
+280 s), and the SK hynix values (tRRDS, tFAW 23, t32AW 184). The 32-activate
+window itself is proved separately at small sizes in `gddr5_act_window`.
+
 ## Limits
 
 - The unbounded proofs hold for the small parameter sets listed for each module. A run at the
   SK hynix defaults (tREFI 2848, tRFC 98, tRP 18) did not finish within ten
   minutes and is not claimed.
+- The proof files use `aigsmt z3` so that a failing abc run is replayed and reported as FAIL (the default solver, yices, is often not installed, and the run then ends as ERROR). The timing proofs use `aigsmt none` because the replay takes minutes there; failures still show as FAIL, without a trace.
 - The activate-window wrapper needs WIN of at least 2 and below 2**CW.
 - The wrapper's counters are 8 bits wide and saturate at 255, so `TRFC` and
   `TRP` must stay below 255 there.

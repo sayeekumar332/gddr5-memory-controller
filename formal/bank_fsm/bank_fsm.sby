@@ -10,6 +10,8 @@ prove_d   prove cfgd
 cover_a   cover cfga covermode
 
 [options]
+# replay counterexamples from the abc engines with z3 (yices is not always installed)
+prove: aigsmt z3
 bmc:   mode bmc
 bmc:   depth 30
 prove: mode prove

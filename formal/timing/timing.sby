@@ -1,0 +1,76 @@
+[tasks]
+bmc_a     bmc   cfga
+prove_a   prove cfga
+bmc_b     bmc   cfgb
+prove_b   prove cfgb
+bmc_c     bmc   cfgc
+prove_c   prove cfgc
+bmc_d     bmc   cfgd
+prove_d   prove cfgd
+bmc_e     bmc   cfge
+prove_e   prove cfge
+bmc_f     bmc   cfgf
+reach_1 reach cfga covermode reachk1
+reach_2 reach cfga covermode reachk2
+reach_3 reach cfga covermode reachk3
+reach_4 reach cfga covermode reachk4
+reach_5 reach cfga covermode reachk5
+reach_6 reach cfga covermode reachk6
+reach_7 reach cfga covermode reachk7
+reach_8 reach cfga covermode reachk8
+reach_9 reach cfga covermode reachk9
+reach_10 reach cfga covermode reachk10
+reach_11 reach cfgf covermode reachk11
+
+[options]
+# No counterexample replay here: replaying with z3 takes minutes on this design.
+# Set `aigsmt z3` to get a trace when a proof fails.
+aigsmt none
+bmc:   mode bmc
+bmc:   depth 25
+prove: mode prove
+reach: mode bmc
+reach: depth 24
+reach: expect fail
+reach_11: depth 40
+bmc_f: depth 40
+
+[engines]
+bmc:   abc bmc3
+prove: abc pdr
+reach: abc bmc3
+
+[script]
+covermode: verilog_defines -DCOVER_ALL
+read_verilog -formal gddr5_act_window.v
+read_verilog -formal gddr5_timing.v
+read_verilog -formal gddr5_timing_formal.v
+# cfga: bank groups on (group = bank[3:2]), ordinary spacings, tFAW (11) longer than four tRRDS (8) so it binds
+# cfgb: bank groups off, only the S spacings apply
+# cfgc: eight-bank grouping (group = bank[2:1])
+# cfgd: every spacing 1 or 0, tFAW 2
+# cfge: tCCDS longer than tRTW, tW2RS of 1, fast activates against tFAW
+cfga: chparam -set BG_ENABLE 1 -set GROUP_LSB 2 -set TRRDS 2 -set TRRDL 3 -set TFAW 11 -set T32AW 1 -set TCCDS 2 -set TCCDL 3 -set TW2RS 4 -set TW2RL 5 -set TRTW 3 -set TPPD 2 gddr5_timing_formal
+cfgb: chparam -set BG_ENABLE 0 -set GROUP_LSB 2 -set TRRDS 2 -set TRRDL 3 -set TFAW 11 -set T32AW 1 -set TCCDS 2 -set TCCDL 3 -set TW2RS 4 -set TW2RL 5 -set TRTW 3 -set TPPD 2 gddr5_timing_formal
+cfgc: chparam -set BG_ENABLE 1 -set GROUP_LSB 1 -set TRRDS 2 -set TRRDL 3 -set TFAW 11 -set T32AW 1 -set TCCDS 2 -set TCCDL 3 -set TW2RS 4 -set TW2RL 5 -set TRTW 3 -set TPPD 2 gddr5_timing_formal
+cfgd: chparam -set BG_ENABLE 1 -set GROUP_LSB 2 -set TRRDS 1 -set TRRDL 0 -set TFAW 2 -set T32AW 1 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 0 -set TRTW 1 -set TPPD 1 gddr5_timing_formal
+cfge: chparam -set BG_ENABLE 1 -set GROUP_LSB 2 -set TRRDS 1 -set TRRDL 2 -set TFAW 6 -set T32AW 1 -set TCCDS 4 -set TCCDL 5 -set TW2RS 1 -set TW2RL 2 -set TRTW 2 -set TPPD 1 gddr5_timing_formal
+reachk1: chparam -set REACH 1 gddr5_timing_formal
+reachk2: chparam -set REACH 2 gddr5_timing_formal
+reachk3: chparam -set REACH 3 gddr5_timing_formal
+reachk4: chparam -set REACH 4 gddr5_timing_formal
+reachk5: chparam -set REACH 5 gddr5_timing_formal
+reachk6: chparam -set REACH 6 gddr5_timing_formal
+reachk7: chparam -set REACH 7 gddr5_timing_formal
+reachk8: chparam -set REACH 8 gddr5_timing_formal
+reachk9: chparam -set REACH 9 gddr5_timing_formal
+reachk10: chparam -set REACH 10 gddr5_timing_formal
+reachk11: chparam -set REACH 11 gddr5_timing_formal
+# cfgf: the 32-activate window in play (t32AW 34): one ACTIVE per cycle fills it
+cfgf: chparam -set BG_ENABLE 0 -set GROUP_LSB 2 -set TRRDS 1 -set TRRDL 1 -set TFAW 2 -set T32AW 34 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 1 gddr5_timing_formal
+prep -top gddr5_timing_formal
+
+[files]
+../../rtl/gddr5_act_window.v
+../../rtl/gddr5_timing.v
+gddr5_timing_formal.v
