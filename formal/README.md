@@ -11,6 +11,7 @@ ports against a small specification model.
 | `gddr5_act_window` | `act_window/gddr5_act_window_formal.v` | `act_window/act_window.sby` |
 | `gddr5_timing` | `timing/gddr5_timing_formal.v` | `timing/timing.sby` |
 | `gddr5_req_fifo` | `req_fifo/gddr5_req_fifo_formal.v` | `req_fifo/req_fifo.sby` |
+| `gddr5_cmd_enc` | `cmd_enc/gddr5_cmd_enc_formal.v` | `cmd_enc/cmd_enc.sby` |
 
 ## Run
 
@@ -179,6 +180,46 @@ word is narrower than the real request word (3 or 4 bits, not 26); the checks do
 not depend on the width. There are no bounded runs for this module: z3 needed
 about 200 s for a two-entry FIFO at 24 steps and abc bmc3 did not finish for five
 entries, while the unbounded proofs finish in 0 to 21 s.
+
+## What is proved: `gddr5_cmd_enc`
+
+`cmd_valid`, `cmd` (all 32 values), `bank`, `addr`, `abi_enable`, `cke_n_in` and,
+after the first cycle, `rst_n` are free. The only assumption is a reset in the
+first cycle.
+
+The outputs are registered, so each cycle's outputs are checked against the
+previous cycle's inputs. The wrapper reads the pins back instead of encoding the
+inputs again: it undoes the inversion of each address phase using `abi_n_ph1` and
+`abi_n_ph2`, unpacks the pins into logical `BA` and `A` bits using the pin order
+in the encoder header, and compares them with the command truth table of the
+SK hynix datasheet (Table 16):
+
+- the `CS#`, `RAS#`, `CAS#`, `WE#` pins of DES, NOP, MRS, ACT, RD, RDA, WOM, WOMA,
+  WSM, WSMA, WDM, WDMA, RDTR, WRTR, PRE, PREALL, REF, REFPB and SRE;
+- the `A11`, `A10` and `A8` values that tell the column commands apart, the bank,
+  column, row and mode-register fields where the command uses them, and the
+  upper row bits `A12`/`A13` when the part has that pin;
+- `cmd_err` is high with DESELECT pins for every undefined code, including the
+  reserved LDFF code, and low for every defined code; `cmd_valid` low gives
+  DESELECT;
+- `cke_n` follows `cke_n_in` one cycle later;
+- address bus inversion: with `abi_enable` low neither phase is inverted; with it
+  high no phase has more than `ABI_MAX_LOW` pins low, and a phase is inverted
+  exactly when the un-inverted phase would have more than `ABI_MAX_LOW` low pins;
+- after a reset cycle every pin is high, `abi_n` is high and `cmd_err` is low.
+
+Pins the table marks "don't care" are not checked. REFPB is not in the SK hynix
+table; it is checked as the REFRESH pins with `A8` low and a bank address, which is
+what the encoder header states for JESD212C.01. The pin-to-phase order is taken
+from that header and is not re-derived from the datasheet.
+
+| Task | Engine | HAS_A12A13 / ABI_MAX_LOW | Result |
+|------|--------|--------------------------|--------|
+| `prove_a`..`prove_d` | abc pdr (unbounded) | a: 1/5, b: 0/4, c: 1/4, d: 0/5 | pass |
+| `cover_a` | smtbmc + z3, 6 steps | a | all 23 covers reached |
+
+Each proof finishes in about two seconds. There are no bounded tasks, since the
+module has no memory beyond one cycle of registered outputs.
 
 ## Limits
 
