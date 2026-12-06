@@ -29,6 +29,12 @@
 #   make clean                 remove build output
 
 SIM                 ?= icarus
+
+# Wall-clock guard for every simulator run (seconds). The tests carry simulation-time timeouts
+# (see the comment above the first test in each test_*.py); this stops anything that never
+# returns to the simulator, such as a Python loop that does not await.
+WALL_TIMEOUT_S      ?= 1200
+SIM_CMD_PREFIX      ?= timeout $(WALL_TIMEOUT_S)
 TOPLEVEL_LANG       = verilog
 DUT                 ?= cmd_enc
 TAG                 ?=
