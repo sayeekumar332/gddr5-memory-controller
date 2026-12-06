@@ -28,13 +28,15 @@ check-timeouts:
 
 # Formal proofs (SymbiYosys). Not part of `make all`: it needs sby, yosys,
 # yosys-smtbmc, yosys-abc and z3 on the PATH. See formal/README.md.
-FORMAL_TASKS := bmc_a prove_a bmc_b prove_b coop cover_a
+FORMAL_REFRESH_TASKS  := bmc_a prove_a bmc_b prove_b coop cover_a
+FORMAL_BANK_FSM_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d cover_a
 formal:
-	cd formal/refresh_ab && for t in $(FORMAL_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
+	cd formal/refresh_ab && for t in $(FORMAL_REFRESH_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
+	cd formal/bank_fsm && for t in $(FORMAL_BANK_FSM_TASKS); do sby -f bank_fsm.sby $$t || exit 1; done
 
-# Mutation check of the proofs: every mutant must make a proof fail.
 formal-mutate:
 	formal/refresh_ab/mutate.sh
+	python3 formal/mutate.py formal/bank_fsm rtl/gddr5_bank_fsm.v formal/bank_fsm/bank_fsm.sby formal/bank_fsm/gddr5_bank_fsm_formal.v prove_a,prove_b,prove_c,prove_d formal/bank_fsm/mutants.txt
 
 lint:
 	@for f in $(RTL_FILES); do \

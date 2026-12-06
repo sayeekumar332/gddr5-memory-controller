@@ -1,0 +1,40 @@
+[tasks]
+bmc_a     bmc   cfga
+prove_a   prove cfga
+bmc_b     bmc   cfgb
+prove_b   prove cfgb
+bmc_c     bmc   cfgc
+prove_c   prove cfgc
+bmc_d     bmc   cfgd
+prove_d   prove cfgd
+cover_a   cover cfga covermode
+
+[options]
+bmc:   mode bmc
+bmc:   depth 30
+prove: mode prove
+cover: mode cover
+cover: depth 40
+
+[engines]
+bmc:   smtbmc z3
+prove: abc pdr
+cover: smtbmc z3
+
+[script]
+covermode: verilog_defines -DCOVER_ALL
+read_verilog -formal gddr5_bank_fsm.v
+read_verilog -formal gddr5_bank_fsm_formal.v
+# cfga: ordinary spacings
+# cfgb: every spacing 1 (a spacing of 0 or 1 means "next cycle")
+# cfgc: tRAS shorter than tRCD, and tRTP longer than the write-to-precharge spacing
+cfga: chparam -set TRCDRD 3 -set TRCDWR 2 -set TRAS 5 -set TRC 8 -set TRP 3 -set TRTP 2 -set TW2PRE 4 -set TRFCPB 4 gddr5_bank_fsm_formal
+cfgb: chparam -set TRCDRD 1 -set TRCDWR 1 -set TRAS 1 -set TRC 1 -set TRP 1 -set TRTP 1 -set TW2PRE 1 -set TRFCPB 1 gddr5_bank_fsm_formal
+cfgc: chparam -set TRCDRD 4 -set TRCDWR 3 -set TRAS 2 -set TRC 3 -set TRP 2 -set TRTP 5 -set TW2PRE 3 -set TRFCPB 3 gddr5_bank_fsm_formal
+# cfgd: tRC longer than tRAS + tRP, so the tRC gate is the one that binds
+cfgd: chparam -set TRCDRD 2 -set TRCDWR 2 -set TRAS 3 -set TRC 10 -set TRP 2 -set TRTP 2 -set TW2PRE 3 -set TRFCPB 3 gddr5_bank_fsm_formal
+prep -top gddr5_bank_fsm_formal
+
+[files]
+../../rtl/gddr5_bank_fsm.v
+gddr5_bank_fsm_formal.v

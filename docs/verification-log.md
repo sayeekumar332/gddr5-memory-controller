@@ -58,8 +58,17 @@ Cause key: **TEST** = the test or model was wrong; **RTL** = the design was wron
 | 4.6 | One mutation pattern did not match the RTL; two mutants were the same edit | Script output (`NOCHANGE`) and review | TEST | Fixed the pattern, removed the duplicate |
 | 4.7 | A PDR run at the SK hynix defaults (tREFI 2848, tRFC 98, tRP 18) did not finish in ten minutes | Timed run | LIMIT | Not claimed; the unbounded proofs are for the small parameter sets in `formal/README.md` |
 
-## 5. Notes
+## 5. Formal proofs of the per-bank state machine (2026-12-06)
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 5.1 | First mutation run: 4 of 25 bank FSM mutants survived | Mutation run | TEST gap | Three were tRC mutants (`act_ignores_trc`, `trc_not_loaded`, `refpb_ignores_trc`): in the first three configs tRC is never larger than tRAS plus tRP, so the tRC gate never binds. Added config d (tRC 10, tRAS 3, tRP 2); all three are now killed |
+| 5.2 | The fourth survivor (`act_keeps_cpre`) | Analysis of the mutant | EQUIVALENT | `c_pre` is already 0 whenever a row closes (PRECHARGE and auto-precharge both need it 0), so clearing it at ACT changes nothing; removed from the list and noted in `mutants.txt` |
+| 5.3 | The mutation tool stopped with a `ValueError` | First run of `formal/mutate.py` | TOOL | The `\|` separator in the mutant file clashed with `\|\|` in the RTL text; the separator is now ` @@ ` |
+| 5.4 | With the one-command-per-cycle assumption removed, bounded checking fails at step 3 on `state` | Experiment in a scratch copy | CONTRACT | `act` and `refpb` strobed together are both accepted (both legal in an idle bank) and the bank ends in the refresh state with a row marked open. The assumption is part of the module's contract and is kept, stated in `formal/README.md`; the RTL is unchanged |
+
+## 6. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
-- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
 - AI assistance in this project is disclosed in `PROVENANCE.md`.

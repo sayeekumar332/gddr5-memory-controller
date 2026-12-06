@@ -27,3 +27,5 @@ runs/
 formal/**/refresh_ab_*/
 formal/**/*_bmc_*/
 formal/**/*_prove_*/
+formal/**/bank_fsm_*/
+formal/**/*_cover_*/

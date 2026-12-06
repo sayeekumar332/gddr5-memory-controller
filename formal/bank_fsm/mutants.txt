@@ -1,0 +1,26 @@
+# name @@ old text @@ new text @@ occurrence (1-based)
+pre_ignores_tras @@ (c_ras == 0) && (c_pre == 0) @@ (c_pre == 0) @@ 1
+pre_ignores_cpre @@ (c_ras == 0) && (c_pre == 0) @@ (c_ras == 0) @@ 1
+rtp_compare_flipped @@ if (c_pre_dec < load_val(TRTP)) @@ if (c_pre_dec > load_val(TRTP)) @@ 1
+w2p_loads_rtp @@ c_pre <= load_val(TW2PRE) @@ c_pre <= load_val(TRTP) @@ 1
+rd_ignores_ap_pend @@ (c_rcdrd == 0) && !ap_pending @@ (c_rcdrd == 0) @@ 1
+wr_ignores_ap_pend @@ (c_rcdwr == 0) && !ap_pending @@ (c_rcdwr == 0) @@ 1
+wr_uses_rcdrd @@ is_open && (c_rcdwr == 0) @@ is_open && (c_rcdrd == 0) @@ 1
+act_ignores_trc @@ idle && (c_rc == 0) @@ idle @@ 1
+refpb_ignores_trc @@ assign can_refpb = can_act @@ assign can_refpb = idle @@ 1
+trp_off_by_one_ap @@ c_rp       <= load_val(TRP); @@ c_rp       <= load_val(TRP + 1); @@ 1
+trp_off_by_one_pre @@ c_rp       <= load_val(TRP); @@ c_rp       <= load_val(TRP + 1); @@ 2
+trfc_load_minus1 @@ c_rfc   <= load_val(TRFCPB) @@ c_rfc   <= load_val(TRFCPB - 1) @@ 1
+trc_not_loaded @@ c_rc       <= load_val(TRC); @@ c_rc       <= 0; @@ 1
+tras_not_loaded @@ c_ras      <= load_val(TRAS); @@ c_ras      <= 0; @@ 1
+rcdwr_not_loaded @@ c_rcdwr    <= load_val(TRCDWR); @@ c_rcdwr    <= 0; @@ 1
+ap_not_set_by_rd @@ if (ap) ap_pending <= 1'b1; @@ if (0) ap_pending <= 1'b1; @@ 1
+ap_not_set_by_wr @@ if (ap) ap_pending <= 1'b1; @@ if (0) ap_pending <= 1'b1; @@ 2
+cmd_err_partial @@ cmd_err <= bad_cmd; @@ cmd_err <= (act && !can_act) || (rd && !can_rd); @@ 1
+cmd_err_no_refpb @@ || (refpb && !can_refpb); @@ ; @@ 1
+open_row_not_loaded @@ open_row   <= row; @@ open_row   <= open_row; @@ 1
+state_idle_early @@ (state_q == S_PRECHARGE  && c_rp == 0) @@ (state_q == S_PRECHARGE  && c_rp <= 1) @@ 1
+state_active_early @@ wire act_done = (c_rcdrd == 0) && (c_rcdwr == 0); @@ wire act_done = (c_rcdrd == 0) || (c_rcdwr == 0); @@ 1
+row_valid_kept_ap @@ row_valid  <= 1'b0;\n                ap_pending <= 1'b0;\n                c_rp @@ row_valid  <= row_valid;\n                ap_pending <= 1'b0;\n                c_rp @@ 1
+row_valid_kept_pre @@ row_valid  <= 1'b0;\n                ap_pending <= 1'b0;\n                c_rp @@ row_valid  <= row_valid;\n                ap_pending <= 1'b0;\n                c_rp @@ 2
+# equivalent, not listed: c_pre is already 0 in every cycle in which a row closes (PRE and auto-precharge both need c_pre == 0), so clearing it at ACT changes nothing.
