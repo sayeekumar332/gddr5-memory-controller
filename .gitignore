@@ -30,3 +30,4 @@ formal/**/*_prove_*/
 formal/**/bank_fsm_*/
 formal/**/*_cover_*/
 formal/**/act_window_*/
+formal/**/timing_*/
