@@ -24,3 +24,6 @@ runs/
 
 # Vendor material that must not be committed
 *.pdf
+formal/**/refresh_ab_*/
+formal/**/*_bmc_*/
+formal/**/*_prove_*/

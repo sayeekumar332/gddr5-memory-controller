@@ -1,0 +1,36 @@
+[tasks]
+bmc_a     bmc   cfga
+prove_a   prove cfga
+bmc_b     bmc   cfgb
+prove_b   prove cfgb
+coop      prove cfgc coopmode
+cover_a   cover cfga covermode
+
+[options]
+bmc:   mode bmc
+bmc:   depth 40
+prove: mode prove
+cover: mode cover
+cover: depth 60
+
+[engines]
+bmc:   smtbmc z3
+prove: abc pdr
+cover: smtbmc z3
+
+[script]
+covermode: verilog_defines -DCOVER_ALL
+coopmode:  verilog_defines -DCOOP
+read_verilog -formal gddr5_refresh_ab.v
+read_verilog -formal gddr5_refresh_ab_formal.v
+# cfga: debt window of 3, tRFC 3, tRP 2
+# cfgb: single-cycle spacing (tRFC 1, tRP 0) and URGENT_DEBT at the limit
+# cfgc: cooperative parent, tRFC well inside tREFI
+cfga: chparam -set TREFI 7  -set MAX_DEBT 3 -set URGENT_DEBT 2 -set TRFC 3 -set TRP 2 gddr5_refresh_ab_formal
+cfgb: chparam -set TREFI 3  -set MAX_DEBT 2 -set URGENT_DEBT 2 -set TRFC 1 -set TRP 0 gddr5_refresh_ab_formal
+cfgc: chparam -set TREFI 12 -set MAX_DEBT 4 -set URGENT_DEBT 3 -set TRFC 4 -set TRP 2 gddr5_refresh_ab_formal
+prep -top gddr5_refresh_ab_formal
+
+[files]
+../../rtl/gddr5_refresh_ab.v
+gddr5_refresh_ab_formal.v
