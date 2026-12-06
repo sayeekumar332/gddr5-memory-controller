@@ -46,8 +46,20 @@ Cause key: **TEST** = the test or model was wrong; **RTL** = the design was wron
 | 3.7 | Unit test `active` check failed on the recheck cycle | Unit run | TEST | The test sampled one cycle late |
 | 3.8 | First mutation run on the integration: 7 of 25 mutants survived (power-request gating x2, `busy`, trainer `active`, wrapper tMRD, PLL enable, PLL-reset opcode) | Mutation run | TEST gap | Added: low-power requests during a run (CKE# must stay low), a no-traffic busy test, an `active` check; and independent expectations for the wrapper (tMRD from 4 ns and `TCK_PS`, PLL-reset value from the init table) because the first version read the mutated parameter back from the instance (a circular check). All 7 are now caught |
 
-## 4. Notes
+## 4. Formal proofs of the all-bank refresh scheduler (2026-12-06)
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 4.1 | The yosys-slang front end (Yosys 0.71) stopped with "thread constructor failed" | First run | TOOL | Pass `-j 1` to `read_slang` |
+| 4.2 | The same front end rejects `\|->`, `\|=>`, `##`, `[*N]`, `disable iff` and sequence covers ("unsupported SVA feature"); immediate assertions and boolean `assert property` are accepted | One-construct-at-a-time test | TOOL | Properties are written as boolean immediate assertions; the classic Verilog front end is enough, so slang is not needed |
+| 4.3 | `sby` task lines with several tags (`a b: line`) were read as Yosys commands | First BMC run | TEST | Declared the tags in `[tasks]` and used one tag per line |
+| 4.4 | Current SymbiYosys with Yosys 0.33 failed with `KeyError: 'asserts'` after the PDR engine returned | First PDR run | TOOL | Use the `yosys-0.33` tag of SymbiYosys |
+| 4.5 | First mutation run: all 17 mutants "survived" | Spot check of one mutant by hand | TEST | A failing PDR proof ends as "returned FAIL" with an ERROR status; the script only looked for `DONE (FAIL`. It now looks for both. Rerun: 17 of 17 killed |
+| 4.6 | One mutation pattern did not match the RTL; two mutants were the same edit | Script output (`NOCHANGE`) and review | TEST | Fixed the pattern, removed the duplicate |
+| 4.7 | A PDR run at the SK hynix defaults (tREFI 2848, tRFC 98, tRP 18) did not finish in ten minutes | Timed run | LIMIT | Not claimed; the unbounded proofs are for the small parameter sets in `formal/README.md` |
+
+## 5. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
-- Mutation counts: the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
 - AI assistance in this project is disclosed in `PROVENANCE.md`.
