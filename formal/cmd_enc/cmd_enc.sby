@@ -1,0 +1,35 @@
+[tasks]
+prove_a   prove cfga
+prove_b   prove cfgb
+prove_c   prove cfgc
+prove_d   prove cfgd
+cover_a   cover cfga covermode
+
+[options]
+prove: mode prove
+prove: aigsmt z3
+cover: mode cover
+cover: depth 6
+
+[engines]
+prove: abc pdr
+cover: smtbmc z3
+
+[script]
+covermode: verilog_defines -DCOVER_ALL
+read_verilog -formal gddr5_cmd_enc.v
+read_verilog -formal gddr5_cmd_enc_formal.v
+# cfga: 2 Gb and larger (shared A12/A13 pin), at most 5 low pins
+# cfgb: 512 Mb / 1 Gb (no A12/A13 pin), at most 4 low pins
+# cfgc: shared pin present, limit 4
+# cfgd: no shared pin, limit 5
+cfga: chparam -set HAS_A12A13 1 -set ABI_MAX_LOW 5 gddr5_cmd_enc_formal
+cfgb: chparam -set HAS_A12A13 0 -set ABI_MAX_LOW 4 gddr5_cmd_enc_formal
+cfgc: chparam -set HAS_A12A13 1 -set ABI_MAX_LOW 4 gddr5_cmd_enc_formal
+cfgd: chparam -set HAS_A12A13 0 -set ABI_MAX_LOW 5 gddr5_cmd_enc_formal
+prep -top gddr5_cmd_enc_formal
+
+[files]
+../../rtl/gddr5_cmd_enc.v
+../../rtl/gddr5_cmds.vh
+gddr5_cmd_enc_formal.v
