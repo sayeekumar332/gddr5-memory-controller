@@ -1,0 +1,37 @@
+[tasks]
+prove_a   prove cfga
+prove_b   prove cfgb
+prove_c   prove cfgc
+prove_d   prove cfgd
+prove_e   prove cfge
+cover_a   cover cfgb covermode
+
+[options]
+prove: mode prove
+prove: aigsmt z3
+cover: mode cover
+cover: depth 40
+
+[engines]
+prove: abc pdr
+cover: smtbmc z3
+
+[script]
+covermode: verilog_defines -DCOVER_ALL
+read_verilog -formal gddr5_wck_ch.v
+read_verilog -formal gddr5_wck_ch_formal.v
+# cfga: SETTLE 0, CONFIRM 1, MAX_STEPS 1, no backoff (smallest)
+# cfgb: SETTLE 1, CONFIRM 2, MAX_STEPS 2, BACKOFF 1
+# cfgc: SETTLE 2, CONFIRM 3, MAX_STEPS 3, BACKOFF 2
+# cfgd: SETTLE 3, CONFIRM 2, MAX_STEPS 4, BACKOFF 0
+# cfge: SETTLE 4, CONFIRM 3, MAX_STEPS 6, BACKOFF 3
+cfga: chparam -set SETTLE 0 -set CONFIRM 1 -set MAX_STEPS 1 -set BACKOFF 0 gddr5_wck_ch_formal
+cfgb: chparam -set SETTLE 1 -set CONFIRM 2 -set MAX_STEPS 2 -set BACKOFF 1 gddr5_wck_ch_formal
+cfgc: chparam -set SETTLE 2 -set CONFIRM 3 -set MAX_STEPS 3 -set BACKOFF 2 gddr5_wck_ch_formal
+cfgd: chparam -set SETTLE 3 -set CONFIRM 2 -set MAX_STEPS 4 -set BACKOFF 0 gddr5_wck_ch_formal
+cfge: chparam -set SETTLE 4 -set CONFIRM 3 -set MAX_STEPS 6 -set BACKOFF 3 gddr5_wck_ch_formal
+prep -top gddr5_wck_ch_formal
+
+[files]
+../../rtl/gddr5_wck_ch.v
+gddr5_wck_ch_formal.v
