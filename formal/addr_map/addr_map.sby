@@ -1,0 +1,35 @@
+[tasks]
+prove_a   prove cfga
+prove_b   prove cfgb
+prove_c   prove cfgc
+prove_d   prove cfgd
+prove_e   prove cfge
+prove_f   prove cfgf
+
+[options]
+mode prove
+aigsmt z3
+
+[engines]
+abc pdr
+
+[script]
+read_verilog -formal gddr5_addr_map.v
+read_verilog -formal gddr5_addr_map_formal.v
+# cfga: row-major, no XOR, the controller's sizes
+# cfgb: bank-interleaved, no XOR, the controller's sizes
+# cfgc: bank-interleaved with the bank XOR, the controller's sizes
+# cfgd: row-major with the bank XOR, the controller's sizes
+# cfge: bank-interleaved with XOR at the smallest sizes (ROW_W 2, COL_W 3)
+# cfgf: row-major, ROW_W 3, COL_W 3
+cfga: chparam -set MODE 0 -set XOR_BANK 0 -set ROW_W 14 -set COL_W 7 gddr5_addr_map_formal
+cfgb: chparam -set MODE 1 -set XOR_BANK 0 -set ROW_W 14 -set COL_W 7 gddr5_addr_map_formal
+cfgc: chparam -set MODE 1 -set XOR_BANK 1 -set ROW_W 14 -set COL_W 7 gddr5_addr_map_formal
+cfgd: chparam -set MODE 0 -set XOR_BANK 1 -set ROW_W 14 -set COL_W 7 gddr5_addr_map_formal
+cfge: chparam -set MODE 1 -set XOR_BANK 1 -set ROW_W 2 -set COL_W 3 gddr5_addr_map_formal
+cfgf: chparam -set MODE 0 -set XOR_BANK 0 -set ROW_W 3 -set COL_W 3 gddr5_addr_map_formal
+prep -top gddr5_addr_map_formal
+
+[files]
+../../rtl/gddr5_addr_map.v
+gddr5_addr_map_formal.v
