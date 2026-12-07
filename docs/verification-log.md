@@ -116,8 +116,19 @@ All 15 mutants were killed.
 
 No mismatch with the RTL was found. All 33 mutants were killed. One more was equivalent and is not counted: `any_pend` in `ref_need_pre` is redundant, because `r_pending` is refilled the moment it would become empty and is never zero.
 
-## 13. Notes
+## 13. Formal proofs of the WCK2CK training sequencer (2026-12-07)
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 13.1 | The first run of the proof failed at step 4 on the `busy` rule: the wrapper saw no request after a reset while the module did | Replay of the counterexample | TEST | The wrapper kept the old value of `start` through the reset, so a `start` already high at reset gave no rising edge there; the module clears its copy in reset and sees an edge. The wrapper's copy now clears in reset too |
+| 13.2 | The unbounded proofs (abc pdr) of configs a, e and f did not finish in 280 s | Timed runs | TOOL / LIMIT | Replaced by bounded proofs (abc bmc3, 60 or 80 steps); the reach tasks use abc pdr, which finds each condition in 0.5 to 6 minutes |
+| 13.3 | Seven of the 39 mutants survived the first mutation run (tasks c, e, a) | Mutation run | TEST gap | None of those three configurations has TMRD of 3 or more, TLK below TMRD, or free detectors with CONFIRM 2. Configs b, d and f were added to the mutation run; six mutants were then killed. One more (the reset value of the inversion bit) showed that the wrapper did not check reset values; a reset check was added and kills it |
+| 13.4 | One mutant still survives: channel 1's finish flag is not cleared when a check starts | Mutation run | TEST gap | Not closed; see formal/README.md. It is not counted among the killed mutants |
+
+No mismatch with the RTL was found. 38 of 39 mutants are killed.
+
+## 14. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
-- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the WCK channel proofs with 35 mutants, all killed (two more were equivalent); the address map proofs with 15 mutants, all killed; the per-bank refresh proofs with 33 mutants, all killed (one more was equivalent); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the WCK channel proofs with 35 mutants, all killed (two more were equivalent); the address map proofs with 15 mutants, all killed; the per-bank refresh proofs with 33 mutants, all killed (one more was equivalent); the WCK training sequencer proofs with 39 mutants, 38 killed and one surviving (see section 13); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
 - AI assistance in this project is disclosed in `PROVENANCE.md`.

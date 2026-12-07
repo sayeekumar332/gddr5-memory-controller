@@ -15,6 +15,7 @@ ports against a small specification model.
 | `gddr5_wck_ch` | `wck_ch/gddr5_wck_ch_formal.v` | `wck_ch/wck_ch.sby` |
 | `gddr5_addr_map` | `addr_map/gddr5_addr_map_formal.v` | `addr_map/addr_map.sby` |
 | `gddr5_refresh` | `refresh_pb/gddr5_refresh_formal.v` | `refresh_pb/refresh_pb.sby` |
+| `gddr5_wck_train` | `wck_train/gddr5_wck_train_formal.v` | `wck_train/wck_train.sby` |
 
 ## Run
 
@@ -310,6 +311,73 @@ the failure shows the condition can be reached, so the proofs are not vacuous th
 A z3 cover run for the full set did not finish in 280 s; the PDR engine finds it in
 3 s. The proofs run in 2 to 4 s each. The default parameters (TREFIPB 244, TRFCPB 60)
 were not proved.
+
+## What is proved: `gddr5_wck_train`
+
+`start`, `all_idle` and, after the first cycle, `rst_n` are free. The two real channel
+modules (`gddr5_wck_ch`) are inside the DUT. The mode-register tables are distinct
+constants so that a wrong table index shows. The only assumption is a reset in the
+first cycle.
+
+Two modes:
+
+- **Free detectors** (`PLANT = 0`, configs e and f): `edc01_early` and `edc23_early`
+  are free inputs. Only rules on the interface are checked.
+- **Detector model** (`PLANT = 1`, configs a to d): the phase detectors come from a
+  small model of the two WCK delay lines, driven by the step pulses. Each channel has a
+  constant threshold for each inversion state (free, in 0 to MAX_STEPS+2); the reading
+  is early while the delay position is below the threshold, and `wck_zero` sets the
+  position to zero. With that the outcome of a run is known in advance. This model is a
+  test bench for the sequencer, not a model of the device.
+
+Interface rules, both modes:
+
+- the command is MRS with bank 3 (bank 1 for the PLL reset), and the address field
+  comes from the enter or exit table at the index {inv23, inv01}, or from the PLL value;
+- the enter command is the only one with `wck_zero`; it comes two cycles after a pending
+  request met `all_idle`, which still held one cycle later (otherwise the module goes
+  back to idle), and `ok`, `fail` are low then;
+- a command follows the previous one by at least max(TMRD,1) cycles; the exit command
+  follows the PLL reset after exactly max(TLK,TMRD,1) cycles; `done` comes exactly
+  max(TMRD,1) cycles after the exit command, lasts one cycle, and `active` falls after it;
+- the inversion command comes only straight after the enter command, at most once per
+  run, only with INV_FIX; the inversion bits change only with it;
+- the PLL reset only with PLL_ON, once, after `ok`; the exit command after `ok` or
+  `fail` (never both), and after the PLL reset when PLL_ON and `ok`;
+- `ok` and `fail` change only at those commands; at `done` exactly one is set;
+- delay steps only between the enter command and the PLL or exit command, not in a
+  command cycle; `busy` is a pending request or an active run, and requests while one is
+  pending count as one; after a reset every output is idle and the inversion bits are low.
+
+Outcome rules, detector model, checked at `done`: the number of inversion commands, which
+channels were inverted, `ok` and `fail`, whether the PLL reset was sent, the step and
+back-off pulse count of each channel, and the final delay position of each channel.
+
+| Task | Engine | PLANT / TMRD / TLK / SETTLE / CONFIRM / MAX_STEPS / BACKOFF / PLL_ON / INV_FIX | Depth | Result |
+|------|--------|---------------------------------------------------------------------------------|-------|--------|
+| `bmc_a` | abc bmc3 | 1 / 2 / 3 / 1 / 1 / 2 / 0 / 0 / 1 | 80 | pass |
+| `bmc_b` | abc bmc3 | 1 / 3 / 5 / 1 / 2 / 2 / 1 / 1 / 1 | 60 | pass |
+| `bmc_c` | abc bmc3 | 1 / 1 / 1 / 0 / 1 / 1 / 0 / 1 / 0 | 80 | pass |
+| `bmc_d` | abc bmc3 | 1 / 2 / 1 / 2 / 2 / 3 / 2 / 1 / 1 (TLK below TMRD) | 60 | pass |
+| `bmc_e` | abc bmc3 | 0 / 2 / 3 / 1 / 1 / 2 / 0 / 0 / 1 | 80 | pass |
+| `bmc_f` | abc bmc3 | 0 / 3 / 5 / 1 / 2 / 2 / 1 / 1 / 1 | 80 | pass |
+| `reach_1`..`reach_7` | abc pdr, expected to fail | b (7: a) | - | reached: aligned run, failed run, inversion command, aligned run after inversion, PLL reset, back-off steps, second run |
+
+The `reach` tasks assert that the condition never happens and are expected to fail; the
+failure shows the condition can be reached, so the bounded proofs are not vacuous there.
+The shortest traces are 15 to 44 steps, so 60 or 80 steps cover a whole run, and for the
+configurations at depth 80 the start of a second run.
+
+These are bounded proofs: they hold for every input sequence of up to 60 or 80 cycles
+after the first reset, not for all time. Unbounded proofs (`abc pdr`) of configs a and e
+did not finish within 280 s and are not claimed. The tasks take about 2 to 9 minutes each;
+`make formal` takes noticeably longer with this module.
+
+Known gap: the mutant that does not clear channel 1's finish flag when a check starts
+survives. With the detector model the channels read alike and finish together, so a stale
+flag is harmless; with free detectors the wrapper has no expected result, so a decision
+taken before the slower channel finishes is not seen. Closing it needs a model of each
+channel's sample times, or detector readings that make the channels finish apart.
 
 ## Limits
 
