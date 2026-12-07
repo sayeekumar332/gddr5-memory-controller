@@ -14,6 +14,7 @@ ports against a small specification model.
 | `gddr5_cmd_enc` | `cmd_enc/gddr5_cmd_enc_formal.v` | `cmd_enc/cmd_enc.sby` |
 | `gddr5_wck_ch` | `wck_ch/gddr5_wck_ch_formal.v` | `wck_ch/wck_ch.sby` |
 | `gddr5_addr_map` | `addr_map/gddr5_addr_map_formal.v` | `addr_map/addr_map.sby` |
+| `gddr5_refresh` | `refresh_pb/gddr5_refresh_formal.v` | `refresh_pb/refresh_pb.sby` |
 
 ## Run
 
@@ -279,6 +280,36 @@ The proofs hold at the controller's real sizes (14 row bits, 7 column bits), eac
 about one second. Interleaved mode needs COL_W of at least 3: the RTL header says 2,
 but with 2 the select `addr[COL_W+3:6]` is reversed and the column is wrong (see
 `docs/verification-log.md`, section 11). The RTL is not changed here.
+
+## What is proved: `gddr5_refresh` (per-bank refresh)
+
+`bank_can_refpb` (16 bits), `cmd_ok`, `ref_ack`, `ref_sync` and, after the first
+cycle, `rst_n` are free. A `ref_ack` with no valid request is offered. The
+assumptions are a reset in the first cycle and that `ref_ack` and `ref_sync` are not
+high in the same cycle (two different commands, and one command strobe per cycle is
+the contract). What the module does when both come together is not specified and not
+proved.
+
+Every output (`ref_valid`, `ref_bank`, `ref_urgent`, `ref_need_pre`, `debt`,
+`pending`, `err_overdue`, `err_ack`) is compared, every cycle, with a model written
+from the module header that counts differently from the RTL: the interval is an up
+counter, the set is kept as the banks already refreshed, the two spacing gates are
+"cycles since" counters, and the bank is picked by isolating the lowest set bit. The
+checks also state, without the model, that a REFPB is offered only for a bank that
+is still to do in the set and is precharged, and that the debt never exceeds
+MAX_DEBT.
+
+| Task | Engine | TREFIPB / MAX_DEBT / URGENT_DEBT / TRFCPB / TRREFD | Result |
+|------|--------|-----------------------------------------------------|--------|
+| `prove_a`..`prove_e` | abc pdr (unbounded) | a: 3/2/1/2/1, b: 4/3/2/3/2, c: 5/2/2/4/3, d: 6/4/3/2/1, e: 7/3/3/5/2 | pass |
+| `cover_a` | smtbmc + z3, 30 steps | a | all 7 covers reached |
+| `reach_1`..`reach_3` | abc pdr, expected to fail | a | reached: a full 16-bank set, the first REFPB of the next set in the cycle the tRFCPB gate opens, a REFPB in the cycle the interval ends |
+
+The `reach` tasks assert that the condition never happens and are expected to fail;
+the failure shows the condition can be reached, so the proofs are not vacuous there.
+A z3 cover run for the full set did not finish in 280 s; the PDR engine finds it in
+3 s. The proofs run in 2 to 4 s each. The default parameters (TREFIPB 244, TRFCPB 60)
+were not proved.
 
 ## Limits
 

@@ -108,8 +108,16 @@ No mismatch with the RTL was found. All 35 mutants were killed. Two more were no
 
 All 15 mutants were killed.
 
-## 12. Notes
+## 12. Formal proofs of the per-bank refresh scheduler (2026-12-07)
+
+| # | What did not match | How it was found | Cause | Correction |
+|---|---|---|---|---|
+| 12.1 | The z3 cover run did not finish in 280 s once a full 16-bank set had to complete | Timed run | TOOL / LIMIT | The two deep covers became `reach` tasks run by abc pdr, which finds them in 2 to 3 s; the shallow covers stay in `cover_a` |
+
+No mismatch with the RTL was found. All 33 mutants were killed. One more was equivalent and is not counted: `any_pend` in `ref_need_pre` is redundant, because `r_pending` is refilled the moment it would become empty and is never zero.
+
+## 13. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
-- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the WCK channel proofs with 35 mutants, all killed (two more were equivalent); the address map proofs with 15 mutants, all killed; the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the WCK channel proofs with 35 mutants, all killed (two more were equivalent); the address map proofs with 15 mutants, all killed; the per-bank refresh proofs with 33 mutants, all killed (one more was equivalent); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
 - AI assistance in this project is disclosed in `PROVENANCE.md`.
