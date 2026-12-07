@@ -18,6 +18,7 @@ ports against a small specification model.
 | `gddr5_wck_train` | `wck_train/gddr5_wck_train_formal.v` | `wck_train/wck_train.sby` |
 | `gddr5_power` | `power/gddr5_power_formal.v` | `power/power.sby` |
 | `gddr5_init` | `init/gddr5_init_formal.v` | `init/init.sby` |
+| `gddr5_sched` | `sched/gddr5_sched_formal.v` | `sched/sched.sby` |
 
 ## Run
 
@@ -450,6 +451,33 @@ The `reach` tasks assert that the condition never happens and are expected to fa
 failure shows the condition can be reached, so the proofs are not vacuous there. Each task
 finishes in 2 to 6 s. The default parameters (T_RESET and T_PWR of 300000 cycles) were not
 proved; the waits tried are at most 12 cycles.
+
+## What is proved: `gddr5_sched`
+
+Every input is free: the request (valid, write, bank, row, column), `hold`, the sixteen
+bank states (row valid, open row, and the four legality flags), the timing flags and, after
+the first cycle, `rst_n`. The bank and timing inputs are not tied to the commands issued, so
+every combination is offered. The only assumption is a reset in the first cycle.
+
+The model holds the request in its own registers and decides from the header: ready when
+nothing is held or in the cycle the held request finishes; a row hit issues READ or WRITE
+(RDA or WOMA with auto-precharge) when the bank and timing flags for it are both high; a row
+miss issues PRECHARGE; an empty bank issues ACTIVE with the row on the address field;
+nothing issues while `hold` is high. Every output is compared every cycle: `req_ready`,
+`busy`, `done`, `cmd_valid`, `cmd`, `cmd_bank`, `cmd_addr`, the four one-hot bank strobes,
+`bank_ap` and the four timing-issue strobes. Rules checked without the model: at most one
+strobe per cycle; no command while `hold` is high; each strobe only with its legality flags
+high and the row state it needs (open and equal for a column command, open and different
+for PRECHARGE, closed for ACTIVE).
+
+| Task | Engine | AUTO_PRECHARGE | Result |
+|------|--------|----------------|--------|
+| `prove_a` | abc pdr (unbounded) | 0 | pass |
+| `prove_b` | abc pdr (unbounded) | 1 | pass |
+| `reach_1`..`reach_6` | abc pdr, expected to fail | 0 | reached: ACTIVE, PRECHARGE, READ, WRITE, a request accepted in the cycle the held one finishes, `hold` stopping a command that would issue |
+
+Each task finishes in 2 to 4 s. The scheduler has no counters, so these proofs hold for the
+full port widths, with no reduced parameters.
 
 ## Limits
 
