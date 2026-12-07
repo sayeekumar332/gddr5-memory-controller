@@ -36,3 +36,4 @@ formal/**/cmd_enc_*/
 formal/**/wck_ch_*/
 formal/**/addr_map_*/
 formal/**/refresh_pb_*/
+formal/**/wck_train_*/
