@@ -17,6 +17,7 @@ ports against a small specification model.
 | `gddr5_refresh` | `refresh_pb/gddr5_refresh_formal.v` | `refresh_pb/refresh_pb.sby` |
 | `gddr5_wck_train` | `wck_train/gddr5_wck_train_formal.v` | `wck_train/wck_train.sby` |
 | `gddr5_power` | `power/gddr5_power_formal.v` | `power/power.sby` |
+| `gddr5_init` | `init/gddr5_init_formal.v` | `init/init.sby` |
 
 ## Run
 
@@ -418,6 +419,37 @@ The `reach` tasks assert that the condition never happens and are expected to fa
 failure shows the condition can be reached, so the proofs are not vacuous there. Each
 task finishes in 1 to 2 s. The default parameters (TXSNRW 98, TWRSRE 44) were not proved;
 the largest wait tried is 6 cycles.
+
+## What is proved: `gddr5_init`
+
+`start` and, after the first cycle, `rst_n` are free: a reset in the middle of the
+sequence is offered, and so is `start` while the sequence runs and after it ends. The only
+assumption is a reset in the first cycle. The mode-register table is a fixed set of 16
+distinct entries; N_MRS and N_MRS_A choose how many are used.
+
+The specification is a timeline. With t = 0 at the first RESET# cycle after the accepted
+`start`, the wrapper adds up the stated waits to get the cycle of each step, and says what
+every output must be at each t: RESET# low for tRESET, then CKE# setup tATS, then RESET#
+high for tATH, then CKE# low; the wait until tPWR after the start of tATS; the NOPs;
+PRECHARGE ALL; the group A writes, the WCK wait, the group B writes; REFRESH, tRFC,
+REFRESH, tRFC; then `done` high and `cmd_valid` low until a reset. Every output is compared
+every cycle; the command, bank and address are compared at every cycle (NOP between
+commands). A wait of N takes at least one cycle, and the next command follows its stated
+spacing.
+
+| Task | Engine | T_RESET / T_ATS / T_ATH / T_PWR / CKE_AT_RESET / NOP_COUNT / TRP / TMRD / WCK_WAIT / TRFC / N_MRS / N_MRS_A | Result |
+|------|--------|-----------------------------------------------------------------------------------------------------------|--------|
+| `prove_a` | abc pdr (unbounded) | 3 / 2 / 2 / 10 / 0 / 2 / 2 / 2 / 3 / 3 / 3 / 1 | pass |
+| `prove_b` | abc pdr (unbounded) | 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 0 / 1 / 0 / 0 (every wait at its minimum, no writes) | pass |
+| `prove_c` | abc pdr (unbounded) | 2 / 3 / 3 / 4 / 0 / 3 / 3 / 1 / 2 / 2 / 4 / 0 (tPWR below tATS + tATH, WCK wait after PRECHARGE ALL) | pass |
+| `prove_d` | abc pdr (unbounded) | 4 / 1 / 2 / 12 / 1 / 1 / 1 / 3 / 2 / 2 / 3 / 3 (WCK wait after the last write) | pass |
+| `prove_e` | abc pdr (unbounded) | 2 / 2 / 1 / 8 / 0 / 2 / 2 / 1 / 1 / 2 / 16 / 8 (the largest table) | pass |
+| `reach_1`..`reach_5` | abc pdr, expected to fail | a | reached: sequence end, a mode-register write, the second REFRESH, PRECHARGE ALL, `start` while running |
+
+The `reach` tasks assert that the condition never happens and are expected to fail; the
+failure shows the condition can be reached, so the proofs are not vacuous there. Each task
+finishes in 2 to 6 s. The default parameters (T_RESET and T_PWR of 300000 cycles) were not
+proved; the waits tried are at most 12 cycles.
 
 ## Limits
 
