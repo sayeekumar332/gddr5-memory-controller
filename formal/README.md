@@ -13,6 +13,10 @@ ports against a small specification model.
 | `gddr5_req_fifo` | `req_fifo/gddr5_req_fifo_formal.v` | `req_fifo/req_fifo.sby` |
 | `gddr5_cmd_enc` | `cmd_enc/gddr5_cmd_enc_formal.v` | `cmd_enc/cmd_enc.sby` |
 | `gddr5_wck_ch` | `wck_ch/gddr5_wck_ch_formal.v` | `wck_ch/wck_ch.sby` |
+| `gddr5_addr_map` | `addr_map/gddr5_addr_map_formal.v` | `addr_map/addr_map.sby` |
+| `gddr5_refresh` | `refresh_pb/gddr5_refresh_formal.v` | `refresh_pb/refresh_pb.sby` |
+| `gddr5_wck_train` | `wck_train/gddr5_wck_train_formal.v` | `wck_train/wck_train.sby` |
+| `gddr5_power` | `power/gddr5_power_formal.v` | `power/power.sby` |
 
 ## Run
 
@@ -255,6 +259,165 @@ It covers:
 Each proof finishes in 2 to 4 s. The default MAX_STEPS of 64 was not proved; the
 largest tried is 6. The step and sample counters are 8 bits in the RTL and the
 proofs do not reach their limits.
+
+## What is proved: `gddr5_addr_map`
+
+The module has no state, so one step covers every input. The address is free. The
+bank, row and column are each compared with a bit-by-bit formula taken from the
+module header (row-major, or bank-interleaved with group = `addr[3:2]` and in-group
+= `addr[5:4]`, with or without the XOR of `bank[1:0]` with `row[1:0]`). The address
+is also rebuilt from the three outputs and compared with the input, which shows that
+the map is one to one: no two addresses give the same bank, row and column.
+
+| Task | Engine | MODE / XOR_BANK / ROW_W / COL_W | Result |
+|------|--------|---------------------------------|--------|
+| `prove_a` | abc pdr | 0 / 0 / 14 / 7 | pass |
+| `prove_b` | abc pdr | 1 / 0 / 14 / 7 | pass |
+| `prove_c` | abc pdr | 1 / 1 / 14 / 7 | pass |
+| `prove_d` | abc pdr | 0 / 1 / 14 / 7 | pass |
+| `prove_e` | abc pdr | 1 / 1 / 2 / 3 | pass |
+| `prove_f` | abc pdr | 0 / 0 / 3 / 3 | pass |
+
+The proofs hold at the controller's real sizes (14 row bits, 7 column bits), each in
+about one second. Interleaved mode needs COL_W of at least 3: the RTL header says 2,
+but with 2 the select `addr[COL_W+3:6]` is reversed and the column is wrong (see
+`docs/verification-log.md`, section 11). The RTL is not changed here.
+
+## What is proved: `gddr5_refresh` (per-bank refresh)
+
+`bank_can_refpb` (16 bits), `cmd_ok`, `ref_ack`, `ref_sync` and, after the first
+cycle, `rst_n` are free. A `ref_ack` with no valid request is offered. The
+assumptions are a reset in the first cycle and that `ref_ack` and `ref_sync` are not
+high in the same cycle (two different commands, and one command strobe per cycle is
+the contract). What the module does when both come together is not specified and not
+proved.
+
+Every output (`ref_valid`, `ref_bank`, `ref_urgent`, `ref_need_pre`, `debt`,
+`pending`, `err_overdue`, `err_ack`) is compared, every cycle, with a model written
+from the module header that counts differently from the RTL: the interval is an up
+counter, the set is kept as the banks already refreshed, the two spacing gates are
+"cycles since" counters, and the bank is picked by isolating the lowest set bit. The
+checks also state, without the model, that a REFPB is offered only for a bank that
+is still to do in the set and is precharged, and that the debt never exceeds
+MAX_DEBT.
+
+| Task | Engine | TREFIPB / MAX_DEBT / URGENT_DEBT / TRFCPB / TRREFD | Result |
+|------|--------|-----------------------------------------------------|--------|
+| `prove_a`..`prove_e` | abc pdr (unbounded) | a: 3/2/1/2/1, b: 4/3/2/3/2, c: 5/2/2/4/3, d: 6/4/3/2/1, e: 7/3/3/5/2 | pass |
+| `cover_a` | smtbmc + z3, 30 steps | a | all 7 covers reached |
+| `reach_1`..`reach_3` | abc pdr, expected to fail | a | reached: a full 16-bank set, the first REFPB of the next set in the cycle the tRFCPB gate opens, a REFPB in the cycle the interval ends |
+
+The `reach` tasks assert that the condition never happens and are expected to fail;
+the failure shows the condition can be reached, so the proofs are not vacuous there.
+A z3 cover run for the full set did not finish in 280 s; the PDR engine finds it in
+3 s. The proofs run in 2 to 4 s each. The default parameters (TREFIPB 244, TRFCPB 60)
+were not proved.
+
+## What is proved: `gddr5_wck_train`
+
+`start`, `all_idle` and, after the first cycle, `rst_n` are free. The two real channel
+modules (`gddr5_wck_ch`) are inside the DUT. The mode-register tables are distinct
+constants so that a wrong table index shows. The only assumption is a reset in the
+first cycle.
+
+Two modes:
+
+- **Free detectors** (`PLANT = 0`, configs e and f): `edc01_early` and `edc23_early`
+  are free inputs. Only rules on the interface are checked.
+- **Detector model** (`PLANT = 1`, configs a to d): the phase detectors come from a
+  small model of the two WCK delay lines, driven by the step pulses. Each channel has a
+  constant threshold for each inversion state (free, in 0 to MAX_STEPS+2); the reading
+  is early while the delay position is below the threshold, and `wck_zero` sets the
+  position to zero. With that the outcome of a run is known in advance. This model is a
+  test bench for the sequencer, not a model of the device.
+
+Interface rules, both modes:
+
+- the command is MRS with bank 3 (bank 1 for the PLL reset), and the address field
+  comes from the enter or exit table at the index {inv23, inv01}, or from the PLL value;
+- the enter command is the only one with `wck_zero`; it comes two cycles after a pending
+  request met `all_idle`, which still held one cycle later (otherwise the module goes
+  back to idle), and `ok`, `fail` are low then;
+- a command follows the previous one by at least max(TMRD,1) cycles; the exit command
+  follows the PLL reset after exactly max(TLK,TMRD,1) cycles; `done` comes exactly
+  max(TMRD,1) cycles after the exit command, lasts one cycle, and `active` falls after it;
+- the inversion command comes only straight after the enter command, at most once per
+  run, only with INV_FIX; the inversion bits change only with it;
+- the PLL reset only with PLL_ON, once, after `ok`; the exit command after `ok` or
+  `fail` (never both), and after the PLL reset when PLL_ON and `ok`;
+- `ok` and `fail` change only at those commands; at `done` exactly one is set;
+- delay steps only between the enter command and the PLL or exit command, not in a
+  command cycle; `busy` is a pending request or an active run, and requests while one is
+  pending count as one; after a reset every output is idle and the inversion bits are low.
+
+Outcome rules, detector model, checked at `done`: the number of inversion commands, which
+channels were inverted, `ok` and `fail`, whether the PLL reset was sent, the step and
+back-off pulse count of each channel, and the final delay position of each channel.
+
+| Task | Engine | PLANT / TMRD / TLK / SETTLE / CONFIRM / MAX_STEPS / BACKOFF / PLL_ON / INV_FIX | Depth | Result |
+|------|--------|---------------------------------------------------------------------------------|-------|--------|
+| `bmc_a` | abc bmc3 | 1 / 2 / 3 / 1 / 1 / 2 / 0 / 0 / 1 | 80 | pass |
+| `bmc_b` | abc bmc3 | 1 / 3 / 5 / 1 / 2 / 2 / 1 / 1 / 1 | 60 | pass |
+| `bmc_c` | abc bmc3 | 1 / 1 / 1 / 0 / 1 / 1 / 0 / 1 / 0 | 80 | pass |
+| `bmc_d` | abc bmc3 | 1 / 2 / 1 / 2 / 2 / 3 / 2 / 1 / 1 (TLK below TMRD) | 60 | pass |
+| `bmc_e` | abc bmc3 | 0 / 2 / 3 / 1 / 1 / 2 / 0 / 0 / 1 | 80 | pass |
+| `bmc_f` | abc bmc3 | 0 / 3 / 5 / 1 / 2 / 2 / 1 / 1 / 1 | 80 | pass |
+| `reach_1`..`reach_7` | abc pdr, expected to fail | b (7: a) | - | reached: aligned run, failed run, inversion command, aligned run after inversion, PLL reset, back-off steps, second run |
+
+The `reach` tasks assert that the condition never happens and are expected to fail; the
+failure shows the condition can be reached, so the bounded proofs are not vacuous there.
+The shortest traces are 15 to 44 steps, so 60 or 80 steps cover a whole run, and for the
+configurations at depth 80 the start of a second run.
+
+These are bounded proofs: they hold for every input sequence of up to 60 or 80 cycles
+after the first reset, not for all time. Unbounded proofs (`abc pdr`) of configs a and e
+did not finish within 280 s and are not claimed. The tasks take about 2 to 9 minutes each;
+`make formal` takes noticeably longer with this module.
+
+Known gap: the mutant that does not clear channel 1's finish flag when a check starts
+survives. With the detector model the channels read alike and finish together, so a stale
+flag is harmless; with free detectors the wrapper has no expected result, so a decision
+taken before the slower channel finishes is not seen. Closing it needs a model of each
+channel's sample times, or detector readings that make the channels finish apart.
+
+## What is proved: `gddr5_power`
+
+`en`, `req_pd`, `req_sr`, `ref_due`, `train_done`, `all_idle`, `obs_valid`, `obs_cmd`
+(all 32 values) and, after the first cycle, `rst_n` are free. The only assumption is a
+reset in the first cycle.
+
+Every output (`cke_n`, `pm_valid`, `pm_cmd`, `drain`, `hold`, `ref_sync`, `in_pd`,
+`in_sr`, `need_train`, `busy`) is compared, every cycle, with a model written from the
+sequence in the module header. The model counts differently from the RTL: each wait is
+"cycles already spent in the state", and the READ and WRITE quiet times are "cycles
+since the last READ / WRITE"; the READ and WRITE commands are told apart by numeric code,
+not by the RTL's list.
+
+Rules checked as well, with their own counters:
+
+- CKE# goes high only after a quiet bus: all banks idle, no command on the bus, and the
+  READ and WRITE times (tRDSRE, tWRSRE) elapsed the cycle before;
+- CKE# stays high at least tPD (power-down) or tCKSRE + tCKSRX (self-refresh), never less
+  than tCKE, plus the entry cycle; it stays low at least tCKE after an exit;
+- the REFRESH after a self-refresh exit comes exactly max(tXSNRW, tCKE) cycles after
+  CKE# falls; SRE only with CKE# high, REFRESH only with CKE# low;
+- `hold` is high from the entry cycle to the end of the exit sequence, `drain` only while
+  draining, `ref_sync` only in self-refresh sequences.
+
+| Task | Engine | TCKE / TCKSRE / TCKSRX / TPD / TXPN / TXSNRW / TRFC / TRDSRE / TWRSRE / TRAIN_EN / TRAIN_PD | Result |
+|------|--------|-----------------------------------------------------------------------------------------------|--------|
+| `prove_a` | abc pdr (unbounded) | 2 / 2 / 2 / 3 / 3 / 4 / 3 / 2 / 3 / 0 / 0 | pass |
+| `prove_b` | abc pdr (unbounded) | 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 (every wait at its minimum) | pass |
+| `prove_c` | abc pdr (unbounded) | 3 / 1 / 1 / 2 / 2 / 5 / 2 / 3 / 4 / 1 / 0 (tCKE above tPD) | pass |
+| `prove_d` | abc pdr (unbounded) | 2 / 2 / 2 / 4 / 6 / 3 / 4 / 2 / 2 / 1 / 1 | pass |
+| `prove_e` | abc pdr (unbounded) | 4 / 1 / 1 / 1 / 2 / 2 / 1 / 2 / 2 / 0 / 1 (TRAIN_PD without TRAIN_EN) | pass |
+| `prove_f` | abc pdr (unbounded) | 5 / 1 / 1 / 2 / 3 / 2 / 2 / 1 / 2 / 1 / 0 (tCKE above tCKSRE + tCKSRX) | pass |
+| `reach_1`..`reach_7` | abc pdr, expected to fail | a (4: d) | reached: power-down entry, self-refresh entry, REFRESH command, training state, drain withdrawn, power-down left because a refresh is due, drain upgraded to self-refresh |
+
+The `reach` tasks assert that the condition never happens and are expected to fail; the
+failure shows the condition can be reached, so the proofs are not vacuous there. Each
+task finishes in 1 to 2 s. The default parameters (TXSNRW 98, TWRSRE 44) were not proved;
+the largest wait tried is 6 cycles.
 
 ## Limits
 

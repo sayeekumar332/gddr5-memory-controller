@@ -1,0 +1,40 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+tmrd_plus_one @@ localparam [17:0] G_MRD = TMRD; @@ localparam [17:0] G_MRD = TMRD + 1; @@ 1
+tlk_no_min @@ localparam [17:0] G_LK  = (TLK > TMRD) ? TLK : TMRD; @@ localparam [17:0] G_LK  = TLK; @@ 1
+wait_one_long @@ w2 = (g > 18'd2) ? (g - 18'd2) : 18'd0; @@ w2 = (g > 18'd2) ? (g - 18'd1) : 18'd0; @@ 1
+wait_one_short @@ w2 = (g > 18'd2) ? (g - 18'd2) : 18'd0; @@ w2 = (g > 18'd2) ? (g - 18'd3) : 18'd0; @@ 1
+pll_bank_wrong @@ assign cmd_bank  = (st == S_PLL) ? 4'd1 : 4'd3; @@ assign cmd_bank  = (st == S_PLL) ? 4'd3 : 4'd3; @@ 1
+exit_uses_enter_op @@ (st == S_EXIT) ? op_ext : op_ent}; @@ (st == S_EXIT) ? op_ent : op_ent}; @@ 1
+pll_op_dropped @@ (st == S_PLL) ? PLLRST_OP : (st == S_EXIT) @@ (st == S_PLL) ? op_ent : (st == S_EXIT) @@ 1
+cmd_addr_top_bits @@ assign cmd_addr  = {2'b00, @@ assign cmd_addr  = {2'b01, @@ 1
+cmd_not_mrs @@ assign cmd       = `GDDR5_CMD_MRS; @@ assign cmd       = `GDDR5_CMD_NOP; @@ 1
+zero_also_on_inv @@ assign wck_zero  = (st == S_ENT); @@ assign wck_zero  = (st == S_ENT) || (st == S_INV); @@ 1
+busy_ignores_pend @@ assign busy      = (st != S_IDLE) || pend; @@ assign busy      = (st != S_IDLE); @@ 1
+active_includes_pend @@ assign active    = (st != S_IDLE); @@ assign active    = (st != S_IDLE) || pend; @@ 1
+done_at_exit @@ assign done      = (st == S_FIN); @@ assign done      = (st == S_EXIT); @@ 1
+idx_swapped @@ wire [1:0]  idx    = {i23, i01}; @@ wire [1:0]  idx    = {i01, i23}; @@ 1
+conf_skips_recheck @@ if (all_idle) begin\n                        pend <= 1'b0; @@ if (1'b1) begin\n                        pend <= 1'b0; @@ 1
+idle_ignores_all_idle @@ S_IDLE: if (pend && all_idle) st <= S_CONF; @@ S_IDLE: if (pend) st <= S_CONF; @@ 1
+start_level_sensitive @@ if (start && !start_q) pend <= 1'b1; @@ if (start) pend <= 1'b1; @@ 1
+conf_keeps_ok_fail @@ pend <= 1'b0; tried <= 1'b0; ok <= 1'b0; fail <= 1'b0; st <= S_ENT; @@ pend <= 1'b0; tried <= 1'b0; st <= S_ENT; @@ 1
+conf_keeps_tried @@ pend <= 1'b0; tried <= 1'b0; ok <= 1'b0; @@ pend <= 1'b0; ok <= 1'b0; @@ 1
+chk_ok_one_channel @@ if (chk_ok) st <= S_SWG; @@ if (c0_ok) st <= S_SWG; @@ 1
+fix_ignores_tried @@ else if (INV_FIX != 0 && !tried && chk_fix) begin @@ else if (INV_FIX != 0 && chk_fix) begin @@ 1
+fix_ignores_inv_fix @@ else if (INV_FIX != 0 && !tried && chk_fix) begin @@ else if (!tried && chk_fix) begin @@ 1
+flip_wrong_channel @@ if (c0_late) i01 <= ~i01; @@ if (c1_late) i01 <= ~i01; @@ 1
+flip_always @@ if (c1_late) i23 <= ~i23; @@ i23 <= ~i23; @@ 1
+sweep_or @@ if (c0_ok && c1_ok) begin\n                        ok <= 1'b1; @@ if (c0_ok || c1_ok) begin\n                        ok <= 1'b1; @@ 1
+pll_never @@ st <= (PLL_ON != 0) ? S_PLL : S_EXIT; @@ st <= S_EXIT; @@ 1
+pll_wait_uses_mrd @@ tgt <= S_EXIT; @@ tgt <= S_EXIT; cnt <= w2(G_MRD); @@ 1
+exit_wait_uses_lk @@ cnt <= w2(G_MRD); tgt <= S_FIN; @@ cnt <= w2(G_LK); tgt <= S_FIN; @@ 1
+chk_fail_not_set @@ fail <= 1'b1; st <= S_EXIT;\n                    end\n                end\n                S_SWG @@ st <= S_EXIT;\n                    end\n                end\n                S_SWG @@ 1
+sweep_fail_not_set @@ end else begin\n                        fail <= 1'b1; st <= S_EXIT;\n                    end\n                end\n                S_PLL @@ end else begin\n                        st <= S_EXIT;\n                    end\n                end\n                S_PLL @@ 1
+wait_ends_early @@ if (cnt == 18'd0) st <= tgt; else cnt <= cnt - 18'd1; @@ if (cnt <= 18'd1) st <= tgt; else cnt <= cnt - 18'd1; @@ 1
+sweep_go_is_check @@ S_SWG: begin go_sweep <= 1'b1; @@ S_SWG: begin go_chk <= 1'b1; @@ 1
+both_or @@ wire both = f0 && f1; @@ wire both = f0 || f1; @@ 1
+mrd_wait_goes_to_sweep @@ tgt <= S_CHKG; @@ tgt <= S_SWG; @@ 1
+fin_restarts @@ S_FIN: st <= S_IDLE; @@ S_FIN: st <= S_CONF; @@ 1
+reset_inv_high @@ tried <= 1'b0; f0 <= 1'b0; f1 <= 1'b0; i01 <= 1'b0; i23 <= 1'b0; @@ tried <= 1'b0; f0 <= 1'b0; f1 <= 1'b0; i01 <= 1'b1; i23 <= 1'b0; @@ 1
+ok_set_on_fail @@ fail <= 1'b1; st <= S_EXIT;\n                    end\n                end\n                S_SWG @@ fail <= 1'b1; ok <= 1'b1; st <= S_EXIT;\n                    end\n                end\n                S_SWG @@ 1
+pll_when_failed @@ end else begin\n                        fail <= 1'b1; st <= S_EXIT;\n                    end\n                end\n                S_PLL @@ end else begin\n                        fail <= 1'b1; st <= (PLL_ON != 0) ? S_PLL : S_EXIT;\n                    end\n                end\n                S_PLL @@ 1
+# survived, not listed: chk_f_not_cleared (the finish flag of channel 1 is not cleared when a check starts). With the detector model both channels read alike and finish together, so a stale flag is harmless; with free detectors the wrapper has no expected result to compare, so a decision taken before the slower channel finishes is not seen. Recorded as a gap in formal/README.md.

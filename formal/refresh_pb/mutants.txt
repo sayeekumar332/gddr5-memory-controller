@@ -1,0 +1,35 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+bank_first_ready_reversed @@ for (i = 15; i >= 0; i = i - 1) begin @@ for (i = 0; i <= 15; i = i + 1) begin @@ 1
+bank_ignores_ready @@ assign ref_bank = any_ready ? first_ready : first_pend; @@ assign ref_bank = first_pend; @@ 1
+ready_ignores_can @@ wire [15:0] ready_mask = r_pending & bank_can_refpb; @@ wire [15:0] ready_mask = r_pending; @@ 1
+ready_ignores_pending @@ wire [15:0] ready_mask = r_pending & bank_can_refpb; @@ wire [15:0] ready_mask = bank_can_refpb; @@ 1
+valid_ignores_debt @@ assign ref_valid    = (r_debt != 5'd0) && any_ready @@ assign ref_valid    = any_ready @@ 1
+valid_ignores_cmd_ok @@ && any_ready && cmd_ok && gates_open; @@ && any_ready && gates_open; @@ 1
+valid_ignores_gates @@ && cmd_ok && gates_open; @@ && cmd_ok; @@ 1
+gate_set_ignored @@ wire gates_open = (c_set == 16'd0) && (c_rrefd == 16'd0); @@ wire gates_open = (c_rrefd == 16'd0); @@ 1
+gate_rrefd_ignored @@ wire gates_open = (c_set == 16'd0) && (c_rrefd == 16'd0); @@ wire gates_open = (c_set == 16'd0); @@ 1
+urgent_gt @@ assign ref_urgent   = (r_debt >= URGENT_DEBT); @@ assign ref_urgent   = (r_debt > URGENT_DEBT); @@ 1
+need_pre_when_ready @@ assign ref_need_pre = ref_urgent && !any_ready && any_pend; @@ assign ref_need_pre = ref_urgent && any_pend; @@ 1
+take_ignores_valid @@ wire take  = ref_ack && ref_valid; @@ wire take  = ref_ack; @@ 1
+timer_reload_short @@ c_timer <= tick ? (TREFIPB - 1) : (c_timer - 16'd1); @@ c_timer <= tick ? (TREFIPB - 2) : (c_timer - 16'd1); @@ 1
+timer_reset_short @@ c_timer     <= TREFIPB - 1; @@ c_timer     <= TREFIPB - 2; @@ 1
+rrefd_load_short @@ wire [15:0] ld_rrefd = (TRREFD > 1) ? (TRREFD - 1) : 16'd0; @@ wire [15:0] ld_rrefd = (TRREFD > 1) ? (TRREFD - 2) : 16'd0; @@ 1
+rrefd_load_long @@ wire [15:0] ld_rrefd = (TRREFD > 1) ? (TRREFD - 1) : 16'd0; @@ wire [15:0] ld_rrefd = (TRREFD > 1) ? TRREFD : 16'd0; @@ 1
+set_load_short @@ wire [15:0] ld_set   = (TRFCPB > 1) ? (TRFCPB - 1) : 16'd0; @@ wire [15:0] ld_set   = (TRFCPB > 1) ? (TRFCPB - 2) : 16'd0; @@ 1
+set_load_long @@ wire [15:0] ld_set   = (TRFCPB > 1) ? (TRFCPB - 1) : 16'd0; @@ wire [15:0] ld_set   = (TRFCPB > 1) ? TRFCPB : 16'd0; @@ 1
+rrefd_not_on_take @@ if (take)             c_rrefd <= ld_rrefd; @@ if (ref_ack)          c_rrefd <= ld_rrefd; @@ 1
+set_gate_on_every_take @@ if (set_done)         c_set <= ld_set; @@ if (take)              c_set <= ld_set; @@ 1
+set_done_wrong @@ wire set_done = take && (pend_after == 16'd0); @@ wire set_done = take && (pend_after == 16'd1); @@ 1
+pending_no_sync @@ if (ref_sync || set_done) r_pending <= 16'hFFFF; @@ if (set_done) r_pending <= 16'hFFFF; @@ 1
+pending_no_done_refill @@ if (ref_sync || set_done) r_pending <= 16'hFFFF; @@ if (ref_sync) r_pending <= 16'hFFFF; @@ 1
+pending_not_cleared_on_take @@ else if (take)            r_pending <= pend_after; @@ else if (take)            r_pending <= r_pending; @@ 1
+pending_reset_zero @@ r_pending   <= 16'hFFFF;\n            r_debt      <= 5'd0; @@ r_pending   <= 16'h7FFF;\n            r_debt      <= 5'd0; @@ 1
+debt_tick_take_inc @@ if (tick && !take) begin @@ if (tick) begin @@ 1
+debt_take_no_dec @@ end else if (!tick && take) begin\n                r_debt <= r_debt - 5'd1; @@ end else if (!tick && take) begin\n                r_debt <= r_debt; @@ 1
+debt_dec_on_tick_take @@ end else if (!tick && take) begin @@ end else if (take) begin @@ 1
+overdue_gt @@ if (r_debt >= MAX_DEBT) err_overdue <= 1'b1; @@ if (r_debt > MAX_DEBT) err_overdue <= 1'b1; @@ 1
+overdue_not_sticky_set @@ if (r_debt >= MAX_DEBT) err_overdue <= 1'b1; @@ if (r_debt >= MAX_DEBT) err_overdue <= 1'b0; @@ 1
+overdue_still_counts @@ else                    r_debt <= r_debt + 5'd1; @@ else                    r_debt <= r_debt + 5'd1;\n                if (r_debt >= MAX_DEBT) r_debt <= r_debt + 5'd1; @@ 1
+err_ack_on_valid @@ if (ref_ack && !ref_valid) err_ack <= 1'b1; @@ if (ref_ack && ref_valid) err_ack <= 1'b1; @@ 1
+err_ack_missing @@ if (ref_ack && !ref_valid) err_ack <= 1'b1; @@ if (1'b0) err_ack <= 1'b1; @@ 1
+# equivalent, not listed: `any_pend` in ref_need_pre is redundant, because r_pending is refilled the moment it would become empty and so is never zero; dropping it changes nothing (run and survived).

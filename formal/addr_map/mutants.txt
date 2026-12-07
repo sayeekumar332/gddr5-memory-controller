@@ -1,0 +1,16 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+mode0_col_shifted @@ assign col      = addr[COL_W-1:0];\n            assign raw_bank = addr[COL_W+3:COL_W]; @@ assign col      = addr[COL_W:1];\n            assign raw_bank = addr[COL_W+3:COL_W]; @@ 1
+mode0_bank_shifted @@ assign raw_bank = addr[COL_W+3:COL_W]; @@ assign raw_bank = addr[COL_W+4:COL_W+1]; @@ 1
+mode1_group_swapped @@ assign raw_bank = {b[1:0], b[3:2]}; @@ assign raw_bank = {b[3:2], b[1:0]}; @@ 1
+mode1_bank_bit_swapped @@ assign raw_bank = {b[1:0], b[3:2]}; @@ assign raw_bank = {b[0], b[1], b[3:2]}; @@ 1
+mode1_lo_dropped @@ assign col      = {addr[COL_W+3:6], lo}; @@ assign col      = {addr[COL_W+3:6], 2'b00}; @@ 1
+mode1_lo_from_wrong_bits @@ wire [1:0] lo = addr[1:0]; @@ wire [1:0] lo = addr[3:2]; @@ 1
+mode1_b_wrong_bits @@ wire [3:0] b  = addr[5:2]; @@ wire [3:0] b  = addr[6:3]; @@ 1
+mode1_col_upper_shifted @@ assign col      = {addr[COL_W+3:6], lo}; @@ assign col      = {addr[COL_W+2:5], lo}; @@ 1
+row_shifted @@ assign row  = addr[ROW_W+COL_W+3:COL_W+4]; @@ assign row  = addr[ROW_W+COL_W+2:COL_W+3]; @@ 1
+xor_ignored @@ assign bank = (XOR_BANK != 0) ? (raw_bank ^ {2'b00, row[1:0]}) : raw_bank; @@ assign bank = raw_bank; @@ 1
+xor_always @@ assign bank = (XOR_BANK != 0) ? (raw_bank ^ {2'b00, row[1:0]}) : raw_bank; @@ assign bank = raw_bank ^ {2'b00, row[1:0]}; @@ 1
+xor_high_bits @@ assign bank = (XOR_BANK != 0) ? (raw_bank ^ {2'b00, row[1:0]}) : raw_bank; @@ assign bank = (XOR_BANK != 0) ? (raw_bank ^ {row[1:0], 2'b00}) : raw_bank; @@ 1
+xor_one_bit @@ assign bank = (XOR_BANK != 0) ? (raw_bank ^ {2'b00, row[1:0]}) : raw_bank; @@ assign bank = (XOR_BANK != 0) ? (raw_bank ^ {3'b000, row[0]}) : raw_bank; @@ 1
+xor_row_bits_shifted @@ assign bank = (XOR_BANK != 0) ? (raw_bank ^ {2'b00, row[1:0]}) : raw_bank; @@ assign bank = (XOR_BANK != 0) ? (raw_bank ^ {2'b00, row[2:1]}) : raw_bank; @@ 1
+mode_test_inverted @@ if (MODE == 0) begin : g_row_major @@ if (MODE != 0) begin : g_row_major @@ 1

@@ -1,0 +1,54 @@
+[tasks]
+prove_a   prove cfga
+prove_b   prove cfgb
+prove_c   prove cfgc
+prove_d   prove cfgd
+prove_e   prove cfge
+prove_f   prove cfgf
+reach_1   reach cfga reachk1
+reach_2   reach cfga reachk2
+reach_3   reach cfga reachk3
+reach_4   reach cfgd reachk4
+reach_5   reach cfga reachk5
+reach_6   reach cfga reachk6
+reach_7   reach cfga reachk7
+
+[options]
+prove: mode prove
+prove: aigsmt z3
+reach: mode prove
+reach: expect fail
+reach: aigsmt none
+
+[engines]
+abc pdr
+
+[script]
+read_verilog -formal gddr5_power.v
+read_verilog -formal gddr5_power_formal.v
+# TCKE TCKSRE TCKSRX TPD TXPN TXSNRW TRFC TRDSRE TWRSRE TRAIN_EN TRAIN_PD
+# cfga: 2 2 2 3 3 4 3 2 3 0 0
+# cfgb: 1 1 1 1 1 1 1 1 1 1 1   (every wait at its minimum)
+# cfgc: 3 1 1 2 2 5 2 3 4 1 0   (tCKE above tPD)
+# cfgd: 2 2 2 4 6 3 4 2 2 1 1   (training after both exits)
+# cfge: 4 1 1 1 2 2 1 2 2 0 1   (TRAIN_PD without TRAIN_EN)
+# cfgf: 5 1 1 2 3 2 2 1 2 1 0   (tCKE above tCKSRE + tCKSRX)
+cfga: chparam -set TCKE 2 -set TCKSRE 2 -set TCKSRX 2 -set TPD 3 -set TXPN 3 -set TXSNRW 4 -set TRFC 3 -set TRDSRE 2 -set TWRSRE 3 -set TRAIN_EN 0 -set TRAIN_PD 0 gddr5_power_formal
+cfgb: chparam -set TCKE 1 -set TCKSRE 1 -set TCKSRX 1 -set TPD 1 -set TXPN 1 -set TXSNRW 1 -set TRFC 1 -set TRDSRE 1 -set TWRSRE 1 -set TRAIN_EN 1 -set TRAIN_PD 1 gddr5_power_formal
+cfgc: chparam -set TCKE 3 -set TCKSRE 1 -set TCKSRX 1 -set TPD 2 -set TXPN 2 -set TXSNRW 5 -set TRFC 2 -set TRDSRE 3 -set TWRSRE 4 -set TRAIN_EN 1 -set TRAIN_PD 0 gddr5_power_formal
+cfgd: chparam -set TCKE 2 -set TCKSRE 2 -set TCKSRX 2 -set TPD 4 -set TXPN 6 -set TXSNRW 3 -set TRFC 4 -set TRDSRE 2 -set TWRSRE 2 -set TRAIN_EN 1 -set TRAIN_PD 1 gddr5_power_formal
+cfge: chparam -set TCKE 4 -set TCKSRE 1 -set TCKSRX 1 -set TPD 1 -set TXPN 2 -set TXSNRW 2 -set TRFC 1 -set TRDSRE 2 -set TWRSRE 2 -set TRAIN_EN 0 -set TRAIN_PD 1 gddr5_power_formal
+cfgf: chparam -set TCKE 5 -set TCKSRE 1 -set TCKSRX 1 -set TPD 2 -set TXPN 3 -set TXSNRW 2 -set TRFC 2 -set TRDSRE 1 -set TWRSRE 2 -set TRAIN_EN 1 -set TRAIN_PD 0 gddr5_power_formal
+reachk1: chparam -set REACH 1 gddr5_power_formal
+reachk2: chparam -set REACH 2 gddr5_power_formal
+reachk3: chparam -set REACH 3 gddr5_power_formal
+reachk4: chparam -set REACH 4 gddr5_power_formal
+reachk5: chparam -set REACH 5 gddr5_power_formal
+reachk6: chparam -set REACH 6 gddr5_power_formal
+reachk7: chparam -set REACH 7 gddr5_power_formal
+prep -top gddr5_power_formal
+
+[files]
+../../rtl/gddr5_cmds.vh
+../../rtl/gddr5_power.v
+gddr5_power_formal.v
