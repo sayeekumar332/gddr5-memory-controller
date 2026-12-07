@@ -35,6 +35,7 @@ FORMAL_REQ_FIFO_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a
 FORMAL_CMD_ENC_TASKS := prove_a prove_b prove_c prove_d cover_a
 FORMAL_WCK_CH_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a
 FORMAL_ADDR_MAP_TASKS := prove_a prove_b prove_c prove_d prove_e prove_f
+FORMAL_REFRESH_PB_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a reach_1 reach_2 reach_3
 FORMAL_TIMING_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d bmc_e prove_e bmc_f $(addprefix reach_,1 2 3 4 5 6 7 8 9 10 11)
 formal:
 	cd formal/refresh_ab && for t in $(FORMAL_REFRESH_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
@@ -45,6 +46,7 @@ formal:
 	cd formal/cmd_enc && for t in $(FORMAL_CMD_ENC_TASKS); do sby -f cmd_enc.sby $$t || exit 1; done
 	cd formal/wck_ch && for t in $(FORMAL_WCK_CH_TASKS); do sby -f wck_ch.sby $$t || exit 1; done
 	cd formal/addr_map && for t in $(FORMAL_ADDR_MAP_TASKS); do sby -f addr_map.sby $$t || exit 1; done
+	cd formal/refresh_pb && for t in $(FORMAL_REFRESH_PB_TASKS); do sby -f refresh_pb.sby $$t || exit 1; done
 
 formal-mutate:
 	formal/refresh_ab/mutate.sh
@@ -55,6 +57,7 @@ formal-mutate:
 	python3 formal/mutate.py formal/cmd_enc rtl/gddr5_cmd_enc.v formal/cmd_enc/cmd_enc.sby formal/cmd_enc/gddr5_cmd_enc_formal.v prove_a,prove_b,prove_c,prove_d formal/cmd_enc/mutants.txt
 	python3 formal/mutate.py formal/wck_ch rtl/gddr5_wck_ch.v formal/wck_ch/wck_ch.sby formal/wck_ch/gddr5_wck_ch_formal.v prove_a,prove_b,prove_c,prove_d,prove_e formal/wck_ch/mutants.txt
 	python3 formal/mutate.py formal/addr_map rtl/gddr5_addr_map.v formal/addr_map/addr_map.sby formal/addr_map/gddr5_addr_map_formal.v prove_a,prove_b,prove_c,prove_d,prove_e,prove_f formal/addr_map/mutants.txt
+	python3 formal/mutate.py formal/refresh_pb rtl/gddr5_refresh.v formal/refresh_pb/refresh_pb.sby formal/refresh_pb/gddr5_refresh_formal.v prove_a,prove_b,prove_c,prove_d,prove_e formal/refresh_pb/mutants.txt
 
 lint:
 	@for f in $(RTL_FILES); do \
