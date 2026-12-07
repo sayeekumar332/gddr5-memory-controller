@@ -12,6 +12,7 @@ ports against a small specification model.
 | `gddr5_timing` | `timing/gddr5_timing_formal.v` | `timing/timing.sby` |
 | `gddr5_req_fifo` | `req_fifo/gddr5_req_fifo_formal.v` | `req_fifo/req_fifo.sby` |
 | `gddr5_cmd_enc` | `cmd_enc/gddr5_cmd_enc_formal.v` | `cmd_enc/cmd_enc.sby` |
+| `gddr5_wck_ch` | `wck_ch/gddr5_wck_ch_formal.v` | `wck_ch/wck_ch.sby` |
 
 ## Run
 
@@ -220,6 +221,40 @@ from that header and is not re-derived from the datasheet.
 
 Each proof finishes in about two seconds. There are no bounded tasks, since the
 module has no memory beyond one cycle of registered outputs.
+
+## What is proved: `gddr5_wck_ch`
+
+`go_chk`, `go_sweep`, `edc_early` and, after the first cycle, `rst_n` are free. A go
+while a job runs, and both go inputs in one cycle, are offered. The only assumption
+is a reset in the first cycle.
+
+Every output (`step`, `inc`, `fin`, `r_ok`, `r_late`) is compared, every cycle, with
+a model written from the contract in the module header. The model waits with an age
+counter that counts up, and counts the sample budget, the run lengths still needed
+and the step budget down to zero, which is a different bookkeeping from the RTL's.
+It covers:
+
+- check job: the wait, one sample per cycle, CONFIRM early samples in a row give
+  `r_ok`, CONFIRM late samples in a row give `r_late`, 4*CONFIRM samples with neither
+  end the job with both low; `fin` is high the cycle after the last sample;
+- sweep job: late samples count towards CONFIRM; an early sample gives a step pulse
+  with `inc` high and a new wait, or ends the job with `r_ok` low when MAX_STEPS steps
+  were taken; BACKOFF step pulses with `inc` low follow when BACKOFF is not zero;
+- a go is taken only when idle or in the `fin` cycle, and `go_chk` wins over
+  `go_sweep`;
+- `r_ok` and `r_late` are cleared when a job starts and hold until the next job;
+- without the model: `inc` implies `step`, `step` and `fin` are never high together,
+  `r_ok` and `r_late` are never both high, a sweep never sets `r_late`, and a check
+  never gives a step pulse.
+
+| Task | Engine | SETTLE / CONFIRM / MAX_STEPS / BACKOFF | Result |
+|------|--------|----------------------------------------|--------|
+| `prove_a`..`prove_e` | abc pdr (unbounded) | a: 0/1/1/0, b: 1/2/2/1, c: 2/3/3/2, d: 3/2/4/0, e: 4/3/6/3 | pass |
+| `cover_a` | smtbmc + z3, 40 steps | b | all 9 covers reached |
+
+Each proof finishes in 2 to 4 s. The default MAX_STEPS of 64 was not proved; the
+largest tried is 6. The step and sample counters are 8 bits in the RTL and the
+proofs do not reach their limits.
 
 ## Limits
 
