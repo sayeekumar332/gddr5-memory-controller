@@ -96,8 +96,12 @@ No mismatch with the RTL was found, and all 16 mutants were killed on the first 
 
 No mismatch with the RTL was found, and all 32 mutants were killed on the first run (31 by `prove_a`, the mutant that counts the shared A12/A13 pin in the inversion mask by `prove_b`, the configuration without that pin).
 
-## 10. Notes
+## 10. Formal proofs of the WCK2CK phase channel (2026-12-07)
+
+No mismatch with the RTL was found. All 35 mutants were killed. Two more were not listed because they are equivalent: the late-sample count `cl` is cleared in `C_SW` on an early sample and again in `C_STP` (and by `go_sweep`), so removing either clear alone changes nothing; each was run and survived. Removing both is a listed mutant and is killed by `prove_b`.
+
+## 11. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
-- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the WCK channel proofs with 35 mutants, all killed (two more were equivalent); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
 - AI assistance in this project is disclosed in `PROVENANCE.md`.

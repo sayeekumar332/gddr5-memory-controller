@@ -33,6 +33,7 @@ FORMAL_BANK_FSM_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d
 FORMAL_ACT_WINDOW_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d cover_a
 FORMAL_REQ_FIFO_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a
 FORMAL_CMD_ENC_TASKS := prove_a prove_b prove_c prove_d cover_a
+FORMAL_WCK_CH_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a
 FORMAL_TIMING_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d bmc_e prove_e bmc_f $(addprefix reach_,1 2 3 4 5 6 7 8 9 10 11)
 formal:
 	cd formal/refresh_ab && for t in $(FORMAL_REFRESH_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
@@ -41,6 +42,7 @@ formal:
 	cd formal/timing && for t in $(FORMAL_TIMING_TASKS); do sby -f timing.sby $$t || exit 1; done
 	cd formal/req_fifo && for t in $(FORMAL_REQ_FIFO_TASKS); do sby -f req_fifo.sby $$t || exit 1; done
 	cd formal/cmd_enc && for t in $(FORMAL_CMD_ENC_TASKS); do sby -f cmd_enc.sby $$t || exit 1; done
+	cd formal/wck_ch && for t in $(FORMAL_WCK_CH_TASKS); do sby -f wck_ch.sby $$t || exit 1; done
 
 formal-mutate:
 	formal/refresh_ab/mutate.sh
@@ -49,6 +51,7 @@ formal-mutate:
 	python3 formal/mutate.py formal/timing rtl/gddr5_timing.v formal/timing/timing.sby formal/timing/gddr5_timing_formal.v prove_a,prove_b,prove_c,prove_d,prove_e,bmc_f formal/timing/mutants.txt
 	python3 formal/mutate.py formal/req_fifo rtl/gddr5_req_fifo.v formal/req_fifo/req_fifo.sby formal/req_fifo/gddr5_req_fifo_formal.v prove_a,prove_b,prove_c,prove_d,prove_e formal/req_fifo/mutants.txt
 	python3 formal/mutate.py formal/cmd_enc rtl/gddr5_cmd_enc.v formal/cmd_enc/cmd_enc.sby formal/cmd_enc/gddr5_cmd_enc_formal.v prove_a,prove_b,prove_c,prove_d formal/cmd_enc/mutants.txt
+	python3 formal/mutate.py formal/wck_ch rtl/gddr5_wck_ch.v formal/wck_ch/wck_ch.sby formal/wck_ch/gddr5_wck_ch_formal.v prove_a,prove_b,prove_c,prove_d,prove_e formal/wck_ch/mutants.txt
 
 lint:
 	@for f in $(RTL_FILES); do \

@@ -1,0 +1,37 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+settle_wait_short @@ C_CKW, C_SWW: begin\n                    if (cnt == 8'd0) @@ C_CKW, C_SWW: begin\n                    if (cnt <= 8'd1) @@ 1
+settle_load_off @@ ld = (n > 32'd1) ? (n[7:0] - 8'd1) : 8'd0; @@ ld = (n > 32'd1) ? (n[7:0] - 8'd2) : 8'd0; @@ 1
+settle_load_plus @@ ld = (n > 32'd1) ? (n[7:0] - 8'd1) : 8'd0; @@ ld = (n > 32'd1) ? n[7:0] : 8'd0; @@ 1
+chk_budget_3x @@ localparam [8:0] N_CHK  = 4 * CONFIRM; @@ localparam [8:0] N_CHK  = 3 * CONFIRM; @@ 1
+chk_budget_5x @@ localparam [8:0] N_CHK  = 4 * CONFIRM; @@ localparam [8:0] N_CHK  = 5 * CONFIRM; @@ 1
+chk_early_not_reset @@ ce  <= edc_early ? ce1[7:0] : 8'd0; @@ ce  <= edc_early ? ce1[7:0] : ce; @@ 1
+chk_late_not_reset @@ cl  <= edc_early ? 8'd0 : cl1[7:0]; @@ cl  <= edc_early ? cl : cl1[7:0]; @@ 1
+chk_early_gt @@ if (edc_early && ce1 >= N_CONF) begin @@ if (edc_early && ce1 > N_CONF) begin @@ 1
+chk_late_gt @@ end else if (!edc_early && cl1 >= N_CONF) begin @@ end else if (!edc_early && cl1 > N_CONF) begin @@ 1
+chk_budget_gt @@ end else if (tot1 >= N_CHK) begin @@ end else if (tot1 > N_CHK) begin @@ 1
+chk_ok_swapped @@ r_ok <= 1'b1; st <= C_END;\n                    end else if (!edc_early @@ r_late <= 1'b1; st <= C_END;\n                    end else if (!edc_early @@ 1
+chk_late_sets_ok @@ r_late <= 1'b1; st <= C_END;\n                    end else if (tot1 @@ r_ok <= 1'b1; st <= C_END;\n                    end else if (tot1 @@ 1
+sweep_max_gt @@ st <= ({1'b0, steps} >= N_MAX) ? C_END : C_STP; @@ st <= ({1'b0, steps} > N_MAX) ? C_END : C_STP; @@ 1
+sweep_max_early_end @@ st <= ({1'b0, steps} >= N_MAX) ? C_END : C_STP; @@ st <= ({1'b0, steps} >= N_MAX - 1) ? C_END : C_STP; @@ 1
+sweep_confirm_gt @@ if (cl1 >= N_CONF) begin\n                            if (BACKOFF > 0) @@ if (cl1 > N_CONF) begin\n                            if (BACKOFF > 0) @@ 1
+sweep_no_backoff_path @@ if (BACKOFF > 0) st <= C_BK; @@ if (1'b0) st <= C_BK; @@ 1
+sweep_ok_missing_nobackoff @@ else begin r_ok <= 1'b1; st <= C_END; end @@ else begin st <= C_END; end @@ 1
+stp_no_settle @@ steps <= steps + 8'd1; cnt <= ld(SETTLE); cl <= 8'd0; st <= C_SWW; @@ steps <= steps + 8'd1; cnt <= 8'd0; cl <= 8'd0; st <= C_SWW; @@ 1
+stp_steps_stuck @@ steps <= steps + 8'd1; cnt <= ld(SETTLE); @@ steps <= steps; cnt <= ld(SETTLE); @@ 1
+bk_one_short @@ if (bk1 >= N_BACK) begin r_ok <= 1'b1; st <= C_END; end @@ if (bk1 >= N_BACK - 1) begin r_ok <= 1'b1; st <= C_END; end @@ 1
+bk_one_long @@ if (bk1 >= N_BACK) begin r_ok <= 1'b1; st <= C_END; end @@ if (bk1 > N_BACK) begin r_ok <= 1'b1; st <= C_END; end @@ 1
+bk_no_ok @@ if (bk1 >= N_BACK) begin r_ok <= 1'b1; st <= C_END; end @@ if (bk1 >= N_BACK) begin st <= C_END; end @@ 1
+inc_in_backoff @@ assign inc  = (st == C_STP); @@ assign inc  = (st == C_STP) || (st == C_BK); @@ 1
+step_not_in_backoff @@ assign step = (st == C_STP) || (st == C_BK); @@ assign step = (st == C_STP); @@ 1
+fin_on_idle @@ assign fin  = (st == C_END); @@ assign fin  = (st == C_END) || (st == C_IDLE); @@ 1
+go_sweep_first @@ if (go_chk) begin\n                        st <= C_CKW; @@ if (go_chk && !go_sweep) begin\n                        st <= C_CKW; @@ 1
+chk_go_keeps_ok @@ tot <= 8'd0; r_ok <= 1'b0; r_late <= 1'b0;\n                    end else if (go_sweep) @@ tot <= 8'd0; r_late <= 1'b0;\n                    end else if (go_sweep) @@ 1
+sweep_go_keeps_late @@ back <= 8'd0; r_ok <= 1'b0; r_late <= 1'b0; @@ back <= 8'd0; r_ok <= 1'b0; @@ 1
+chk_tot_not_cleared @@ tot <= 8'd0; r_ok <= 1'b0; r_late <= 1'b0; @@ r_ok <= 1'b0; r_late <= 1'b0; @@ 1
+sweep_steps_not_cleared @@ cl <= 8'd0; steps <= 8'd0;\n                        back <= 8'd0; @@ cl <= 8'd0;\n                        back <= 8'd0; @@ 1
+sweep_back_not_cleared @@ steps <= 8'd0;\n                        back <= 8'd0; @@ steps <= 8'd0; @@ 1
+sw_polarity_swapped @@ C_SW: begin\n                    if (edc_early) begin @@ C_SW: begin\n                    if (!edc_early) begin @@ 1
+reset_ok_high @@ steps <= 8'd0; back <= 8'd0; r_ok <= 1'b0; r_late <= 1'b0;\n        end else begin @@ steps <= 8'd0; back <= 8'd0; r_ok <= 1'b1; r_late <= 1'b0;\n        end else begin @@ 1
+end_stays @@ C_IDLE, C_END: begin\n                    st <= C_IDLE; @@ C_IDLE, C_END: begin\n                    st <= st; @@ 1
+# equivalent, not listed: the late-sample count `cl` is cleared both in C_SW on an early sample and again in C_STP, and by go_sweep; removing either one alone changes nothing (each was run and survived).
+sweep_late_run_kept_on_early @@ cl <= 8'd0;\n                        st <= ({1'b0, steps} >= N_MAX) ? C_END : C_STP;\n                    end else begin\n                        cl <= cl1[7:0];\n                        if (cl1 >= N_CONF) begin\n                            if (BACKOFF > 0) st <= C_BK;\n                            else begin r_ok <= 1'b1; st <= C_END; end\n                        end\n                    end\n                end\n                C_STP: begin\n                    steps <= steps + 8'd1; cnt <= ld(SETTLE); cl <= 8'd0; st <= C_SWW; @@ st <= ({1'b0, steps} >= N_MAX) ? C_END : C_STP;\n                    end else begin\n                        cl <= cl1[7:0];\n                        if (cl1 >= N_CONF) begin\n                            if (BACKOFF > 0) st <= C_BK;\n                            else begin r_ok <= 1'b1; st <= C_END; end\n                        end\n                    end\n                end\n                C_STP: begin\n                    steps <= steps + 8'd1; cnt <= ld(SETTLE); st <= C_SWW; @@ 1

@@ -33,3 +33,4 @@ formal/**/act_window_*/
 formal/**/timing_*/
 formal/**/req_fifo_*/
 formal/**/cmd_enc_*/
+formal/**/wck_ch_*/
