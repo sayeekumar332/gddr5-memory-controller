@@ -1,0 +1,48 @@
+[tasks]
+prove_a   prove cfga
+prove_b   prove cfgb
+prove_c   prove cfgc
+prove_d   prove cfgd
+prove_e   prove cfge
+cover_a   cover cfga covermode
+reach_1   reach cfga reachk1
+reach_2   reach cfga reachk2
+reach_3   reach cfga reachk3
+
+[options]
+prove: mode prove
+prove: aigsmt z3
+cover: mode cover
+cover: depth 30
+reach: mode prove
+reach: expect fail
+reach: aigsmt none
+
+[engines]
+prove: abc pdr
+cover: smtbmc z3
+reach: abc pdr
+
+[script]
+covermode: verilog_defines -DCOVER_ALL
+read_verilog -formal gddr5_refresh.v
+read_verilog -formal gddr5_refresh_formal.v
+# TREFIPB / MAX_DEBT / URGENT_DEBT / TRFCPB / TRREFD
+# cfga: 3 / 2 / 1 / 2 / 1
+# cfgb: 4 / 3 / 2 / 3 / 2
+# cfgc: 5 / 2 / 2 / 4 / 3
+# cfgd: 6 / 4 / 3 / 2 / 1
+# cfge: 7 / 3 / 3 / 5 / 2
+cfga: chparam -set TREFIPB 3 -set MAX_DEBT 2 -set URGENT_DEBT 1 -set TRFCPB 2 -set TRREFD 1 gddr5_refresh_formal
+cfgb: chparam -set TREFIPB 4 -set MAX_DEBT 3 -set URGENT_DEBT 2 -set TRFCPB 3 -set TRREFD 2 gddr5_refresh_formal
+cfgc: chparam -set TREFIPB 5 -set MAX_DEBT 2 -set URGENT_DEBT 2 -set TRFCPB 4 -set TRREFD 3 gddr5_refresh_formal
+cfgd: chparam -set TREFIPB 6 -set MAX_DEBT 4 -set URGENT_DEBT 3 -set TRFCPB 2 -set TRREFD 1 gddr5_refresh_formal
+cfge: chparam -set TREFIPB 7 -set MAX_DEBT 3 -set URGENT_DEBT 3 -set TRFCPB 5 -set TRREFD 2 gddr5_refresh_formal
+reachk1: chparam -set REACH 1 gddr5_refresh_formal
+reachk2: chparam -set REACH 2 gddr5_refresh_formal
+reachk3: chparam -set REACH 3 gddr5_refresh_formal
+prep -top gddr5_refresh_formal
+
+[files]
+../../rtl/gddr5_refresh.v
+gddr5_refresh_formal.v
