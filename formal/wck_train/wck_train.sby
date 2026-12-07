@@ -1,0 +1,59 @@
+[tasks]
+bmc_a     bmc cfga
+bmc_b     bmc cfgb
+bmc_c     bmc cfgc
+bmc_d     bmc cfgd
+bmc_e     bmc cfge
+bmc_f     bmc cfgf
+reach_1   reach cfgb reachk1
+reach_2   reach cfgb reachk2
+reach_3   reach cfgb reachk3
+reach_4   reach cfgb reachk4
+reach_5   reach cfgb reachk5
+reach_6   reach cfgb reachk6
+reach_7   reach cfga reachk7
+
+[options]
+bmc: mode bmc
+bmc: depth 80
+bmc_b: depth 60
+bmc_d: depth 60
+reach: mode prove
+reach: expect fail
+aigsmt none
+
+[engines]
+reach: abc pdr
+bmc: abc bmc3
+
+[script]
+read_verilog -formal gddr5_wck_ch.v
+read_verilog -formal gddr5_wck_train.v
+read_verilog -formal gddr5_wck_train_formal.v
+# PLANT TMRD TLK SETTLE CONFIRM MAX_STEPS BACKOFF PLL_ON INV_FIX
+# cfga: 1  2  3  1  1  2  0  0  1
+# cfgb: 1  3  5  1  2  2  1  1  1
+# cfgc: 1  1  1  0  1  1  0  1  0   (one-cycle waits, no inversion fix)
+# cfgd: 1  2  1  2  2  3  2  1  1   (TLK below TMRD)
+# cfge: 0  2  3  1  1  2  0  0  1   (free detectors)
+# cfgf: 0  3  5  1  2  2  1  1  1   (free detectors)
+cfga: chparam -set PLANT 1 -set TMRD 2 -set TLK 3 -set SETTLE 1 -set CONFIRM 1 -set MAX_STEPS 2 -set BACKOFF 0 -set PLL_ON 0 -set INV_FIX 1 gddr5_wck_train_formal
+cfgb: chparam -set PLANT 1 -set TMRD 3 -set TLK 5 -set SETTLE 1 -set CONFIRM 2 -set MAX_STEPS 2 -set BACKOFF 1 -set PLL_ON 1 -set INV_FIX 1 gddr5_wck_train_formal
+cfgc: chparam -set PLANT 1 -set TMRD 1 -set TLK 1 -set SETTLE 0 -set CONFIRM 1 -set MAX_STEPS 1 -set BACKOFF 0 -set PLL_ON 1 -set INV_FIX 0 gddr5_wck_train_formal
+cfgd: chparam -set PLANT 1 -set TMRD 2 -set TLK 1 -set SETTLE 2 -set CONFIRM 2 -set MAX_STEPS 3 -set BACKOFF 2 -set PLL_ON 1 -set INV_FIX 1 gddr5_wck_train_formal
+cfge: chparam -set PLANT 0 -set TMRD 2 -set TLK 3 -set SETTLE 1 -set CONFIRM 1 -set MAX_STEPS 2 -set BACKOFF 0 -set PLL_ON 0 -set INV_FIX 1 gddr5_wck_train_formal
+cfgf: chparam -set PLANT 0 -set TMRD 3 -set TLK 5 -set SETTLE 1 -set CONFIRM 2 -set MAX_STEPS 2 -set BACKOFF 1 -set PLL_ON 1 -set INV_FIX 1 gddr5_wck_train_formal
+reachk1: chparam -set REACH 1 gddr5_wck_train_formal
+reachk2: chparam -set REACH 2 gddr5_wck_train_formal
+reachk3: chparam -set REACH 3 gddr5_wck_train_formal
+reachk4: chparam -set REACH 4 gddr5_wck_train_formal
+reachk5: chparam -set REACH 5 gddr5_wck_train_formal
+reachk6: chparam -set REACH 6 gddr5_wck_train_formal
+reachk7: chparam -set REACH 7 gddr5_wck_train_formal
+prep -top gddr5_wck_train_formal
+
+[files]
+../../rtl/gddr5_cmds.vh
+../../rtl/gddr5_wck_ch.v
+../../rtl/gddr5_wck_train.v
+gddr5_wck_train_formal.v
