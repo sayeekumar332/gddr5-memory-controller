@@ -38,6 +38,7 @@ FORMAL_ADDR_MAP_TASKS := prove_a prove_b prove_c prove_d prove_e prove_f
 FORMAL_REFRESH_PB_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a reach_1 reach_2 reach_3
 FORMAL_WCK_TRAIN_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_f $(addprefix reach_,1 2 3 4 5 6 7)
 FORMAL_POWER_TASKS := prove_a prove_b prove_c prove_d prove_e prove_f $(addprefix reach_,1 2 3 4 5 6 7)
+FORMAL_INIT_TASKS := prove_a prove_b prove_c prove_d prove_e $(addprefix reach_,1 2 3 4 5)
 FORMAL_TIMING_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d bmc_e prove_e bmc_f $(addprefix reach_,1 2 3 4 5 6 7 8 9 10 11)
 formal:
 	cd formal/refresh_ab && for t in $(FORMAL_REFRESH_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
@@ -51,6 +52,7 @@ formal:
 	cd formal/refresh_pb && for t in $(FORMAL_REFRESH_PB_TASKS); do sby -f refresh_pb.sby $$t || exit 1; done
 	cd formal/wck_train && for t in $(FORMAL_WCK_TRAIN_TASKS); do sby -f wck_train.sby $$t || exit 1; done
 	cd formal/power && for t in $(FORMAL_POWER_TASKS); do sby -f power.sby $$t || exit 1; done
+	cd formal/init && for t in $(FORMAL_INIT_TASKS); do sby -f init.sby $$t || exit 1; done
 
 formal-mutate:
 	formal/refresh_ab/mutate.sh
@@ -64,6 +66,7 @@ formal-mutate:
 	python3 formal/mutate.py formal/refresh_pb rtl/gddr5_refresh.v formal/refresh_pb/refresh_pb.sby formal/refresh_pb/gddr5_refresh_formal.v prove_a,prove_b,prove_c,prove_d,prove_e formal/refresh_pb/mutants.txt
 	python3 formal/mutate.py formal/wck_train rtl/gddr5_wck_train.v formal/wck_train/wck_train.sby formal/wck_train/gddr5_wck_train_formal.v bmc_c,bmc_e,bmc_a,bmc_f,bmc_b,bmc_d formal/wck_train/mutants.txt
 	python3 formal/mutate.py formal/power rtl/gddr5_power.v formal/power/power.sby formal/power/gddr5_power_formal.v prove_a,prove_b,prove_c,prove_d,prove_e,prove_f formal/power/mutants.txt
+	python3 formal/mutate.py formal/init rtl/gddr5_init.v formal/init/init.sby formal/init/gddr5_init_formal.v prove_a,prove_c,prove_d,prove_b,prove_e formal/init/mutants.txt
 
 lint:
 	@for f in $(RTL_FILES); do \
