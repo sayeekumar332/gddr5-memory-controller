@@ -1,0 +1,48 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+pd_dwell_no_tcke @@ localparam D_PD   = imax(TPD, TCKE); @@ localparam D_PD   = TPD; @@ 1
+sr_dwell_no_tcke @@ localparam D_SR   = imax(TCKE, TCKSRE + TCKSRX); @@ localparam D_SR   = TCKSRE + TCKSRX; @@ 1
+sr_dwell_no_cksrx @@ localparam D_SR   = imax(TCKE, TCKSRE + TCKSRX); @@ localparam D_SR   = imax(TCKE, TCKSRE); @@ 1
+xpn_no_tcke @@ localparam W_XPN  = imax(TXPN, TCKE); @@ localparam W_XPN  = TXPN; @@ 1
+xsr_no_tcke @@ localparam W_XSR  = imax(TXSNRW, TCKE); @@ localparam W_XSR  = TXSNRW; @@ 1
+ld_one_long @@ ld = (n > 1) ? (n[CW-1:0] - 1'b1) : {CW{1'b0}}; @@ ld = (n > 1) ? n[CW-1:0] : {CW{1'b0}}; @@ 1
+ld_one_short @@ ld = (n > 1) ? (n[CW-1:0] - 1'b1) : {CW{1'b0}}; @@ ld = (n > 1) ? (n[CW-1:0] - 2'd2) : {CW{1'b0}}; @@ 1
+read_no_rdtr @@ obs_cmd == `GDDR5_CMD_RDA ||\n                               obs_cmd == `GDDR5_CMD_RDTR); @@ obs_cmd == `GDDR5_CMD_RDA); @@ 1
+read_no_rda @@ obs_cmd == `GDDR5_CMD_RD || obs_cmd == `GDDR5_CMD_RDA || @@ obs_cmd == `GDDR5_CMD_RD || @@ 1
+write_no_wrtr @@ obs_cmd == `GDDR5_CMD_WDM  || obs_cmd == `GDDR5_CMD_WDMA ||\n                               obs_cmd == `GDDR5_CMD_WRTR); @@ obs_cmd == `GDDR5_CMD_WDM  || obs_cmd == `GDDR5_CMD_WDMA); @@ 1
+write_no_wsma @@ obs_cmd == `GDDR5_CMD_WSM  || obs_cmd == `GDDR5_CMD_WSMA || @@ obs_cmd == `GDDR5_CMD_WSM  || @@ 1
+write_no_wom @@ obs_cmd == `GDDR5_CMD_WOM  || obs_cmd == `GDDR5_CMD_WOMA || @@ obs_cmd == `GDDR5_CMD_WOMA || @@ 1
+read_ignores_valid @@ wire is_rd = obs_valid && ( @@ wire is_rd = ( @@ 1
+write_ignores_valid @@ wire is_wr = obs_valid && ( @@ wire is_wr = ( @@ 1
+quiet_ignores_idle @@ wire quiet   = (rd_t == 0) && (wr_t == 0) && all_idle && !obs_valid; @@ wire quiet   = (rd_t == 0) && (wr_t == 0) && !obs_valid; @@ 1
+quiet_ignores_bus @@ wire quiet   = (rd_t == 0) && (wr_t == 0) && all_idle && !obs_valid; @@ wire quiet   = (rd_t == 0) && (wr_t == 0) && all_idle; @@ 1
+quiet_ignores_write @@ wire quiet   = (rd_t == 0) && (wr_t == 0) && all_idle && !obs_valid; @@ wire quiet   = (rd_t == 0) && all_idle && !obs_valid; @@ 1
+quiet_ignores_read @@ wire quiet   = (rd_t == 0) && (wr_t == 0) && all_idle && !obs_valid; @@ wire quiet   = (wr_t == 0) && all_idle && !obs_valid; @@ 1
+want_ignores_ref_due @@ wire want_dn = req_sr || (req_pd && !ref_due); @@ wire want_dn = req_sr || req_pd; @@ 1
+mode_not_latched @@ mode_sr <= req_sr;\n                    end @@ mode_sr <= 1'b0;\n                    end @@ 1
+no_upgrade @@ if (!mode_sr && req_sr) mode_sr <= 1'b1; @@ if (1'b0) mode_sr <= 1'b1; @@ 1
+withdraw_pd_by_sr @@ else if (mode_sr ? !req_sr : !req_pd) st <= S_ACT; @@ else if (mode_sr ? !req_sr : !req_sr) st <= S_ACT; @@ 1
+entry_ignores_ref_due @@ else if (quiet && (mode_sr || !ref_due)) begin @@ else if (quiet) begin @@ 1
+entry_dwell_swapped @@ cnt <= ld(mode_sr ? D_SR : D_PD); @@ cnt <= ld(mode_sr ? D_PD : D_SR); @@ 1
+entry_target_swapped @@ S_ENTRY: st <= mode_sr ? S_SR : S_PD; @@ S_ENTRY: st <= mode_sr ? S_PD : S_SR; @@ 1
+pd_stays_on_ref_due @@ else if (!req_pd || ref_due || req_sr) begin @@ else if (!req_pd || req_sr) begin @@ 1
+pd_stays_on_req_sr @@ else if (!req_pd || ref_due || req_sr) begin @@ else if (!req_pd || ref_due) begin @@ 1
+sr_leaves_on_ref_due @@ else if (!req_sr) begin\n                        st  <= S_XSR; @@ else if (!req_sr || ref_due) begin\n                        st  <= S_XSR; @@ 1
+xpd_train_without_en @@ (TRAIN_EN != 0 && TRAIN_PD != 0) ? S_TRAIN : S_ACT; @@ (TRAIN_PD != 0) ? S_TRAIN : S_ACT; @@ 1
+xpd_wait_uses_xsr @@ cnt <= ld(W_XPN); @@ cnt <= ld(W_XSR); @@ 1
+xsr_wait_uses_xpn @@ cnt <= ld(W_XSR); @@ cnt <= ld(W_XPN); @@ 1
+xsr_skips_ref @@ else st <= S_REF; @@ else st <= S_RFC; @@ 1
+rfc_uses_xsr @@ cnt <= ld(TRFC); @@ cnt <= ld(TXSNRW); @@ 1
+rfc_no_train @@ st <= (TRAIN_EN != 0) ? S_TRAIN : S_ACT; @@ st <= S_ACT; @@ 1
+train_no_wait @@ S_TRAIN: if (train_done) st <= S_ACT; @@ S_TRAIN: st <= S_ACT; @@ 1
+cke_not_in_entry @@ assign cke_n    = (st == S_ENTRY) || (st == S_PD) || (st == S_SR); @@ assign cke_n    = (st == S_PD) || (st == S_SR); @@ 1
+cke_high_in_xpd @@ assign cke_n    = (st == S_ENTRY) || (st == S_PD) || (st == S_SR); @@ assign cke_n    = (st == S_ENTRY) || (st == S_PD) || (st == S_SR) || (st == S_XPD); @@ 1
+sre_in_pd_entry @@ assign pm_valid = ((st == S_ENTRY) && mode_sr) || (st == S_REF); @@ assign pm_valid = (st == S_ENTRY) || (st == S_REF); @@ 1
+cmd_swapped @@ assign pm_cmd   = (st == S_REF) ? `GDDR5_CMD_REF : `GDDR5_CMD_SRE; @@ assign pm_cmd   = (st == S_REF) ? `GDDR5_CMD_SRE : `GDDR5_CMD_REF; @@ 1
+hold_in_drain @@ assign hold     = (st != S_OFF) && (st != S_ACT) && (st != S_DRAIN); @@ assign hold     = (st != S_OFF) && (st != S_ACT); @@ 1
+sync_not_in_xsr @@ (st == S_REF) || (st == S_RFC)); @@ (st == S_REF) || (st == S_RFC)) && (st != S_XSR); @@ 1
+sync_not_in_entry @@ assign ref_sync = mode_sr && ((st == S_ENTRY) || (st == S_SR) @@ assign ref_sync = mode_sr && ((st == S_SR) @@ 1
+in_pd_in_entry @@ assign in_pd    = (st == S_PD); @@ assign in_pd    = (st == S_PD) || (st == S_ENTRY); @@ 1
+busy_in_act @@ assign busy     = (st != S_OFF) && (st != S_ACT); @@ assign busy     = (st != S_OFF); @@ 1
+off_ignores_en @@ S_OFF: if (en) st <= S_ACT; @@ S_OFF: st <= S_ACT; @@ 1
+pd_dwell_short @@ S_PD: begin\n                    if (cnt != 0) cnt <= cnt - 1'b1; @@ S_PD: begin\n                    if (cnt > 1) cnt <= cnt - 1'b1; @@ 1
+read_time_drops_fast @@ else if (rd_t != 0) rd_t <= rd_t - 1'b1; @@ else if (rd_t != 0) rd_t <= rd_t - 1'b1 - (rd_t > 1); @@ 1
