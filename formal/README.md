@@ -13,6 +13,7 @@ ports against a small specification model.
 | `gddr5_req_fifo` | `req_fifo/gddr5_req_fifo_formal.v` | `req_fifo/req_fifo.sby` |
 | `gddr5_cmd_enc` | `cmd_enc/gddr5_cmd_enc_formal.v` | `cmd_enc/cmd_enc.sby` |
 | `gddr5_wck_ch` | `wck_ch/gddr5_wck_ch_formal.v` | `wck_ch/wck_ch.sby` |
+| `gddr5_addr_map` | `addr_map/gddr5_addr_map_formal.v` | `addr_map/addr_map.sby` |
 
 ## Run
 
@@ -255,6 +256,29 @@ It covers:
 Each proof finishes in 2 to 4 s. The default MAX_STEPS of 64 was not proved; the
 largest tried is 6. The step and sample counters are 8 bits in the RTL and the
 proofs do not reach their limits.
+
+## What is proved: `gddr5_addr_map`
+
+The module has no state, so one step covers every input. The address is free. The
+bank, row and column are each compared with a bit-by-bit formula taken from the
+module header (row-major, or bank-interleaved with group = `addr[3:2]` and in-group
+= `addr[5:4]`, with or without the XOR of `bank[1:0]` with `row[1:0]`). The address
+is also rebuilt from the three outputs and compared with the input, which shows that
+the map is one to one: no two addresses give the same bank, row and column.
+
+| Task | Engine | MODE / XOR_BANK / ROW_W / COL_W | Result |
+|------|--------|---------------------------------|--------|
+| `prove_a` | abc pdr | 0 / 0 / 14 / 7 | pass |
+| `prove_b` | abc pdr | 1 / 0 / 14 / 7 | pass |
+| `prove_c` | abc pdr | 1 / 1 / 14 / 7 | pass |
+| `prove_d` | abc pdr | 0 / 1 / 14 / 7 | pass |
+| `prove_e` | abc pdr | 1 / 1 / 2 / 3 | pass |
+| `prove_f` | abc pdr | 0 / 0 / 3 / 3 | pass |
+
+The proofs hold at the controller's real sizes (14 row bits, 7 column bits), each in
+about one second. Interleaved mode needs COL_W of at least 3: the RTL header says 2,
+but with 2 the select `addr[COL_W+3:6]` is reversed and the column is wrong (see
+`docs/verification-log.md`, section 11). The RTL is not changed here.
 
 ## Limits
 
