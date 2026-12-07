@@ -16,6 +16,7 @@ ports against a small specification model.
 | `gddr5_addr_map` | `addr_map/gddr5_addr_map_formal.v` | `addr_map/addr_map.sby` |
 | `gddr5_refresh` | `refresh_pb/gddr5_refresh_formal.v` | `refresh_pb/refresh_pb.sby` |
 | `gddr5_wck_train` | `wck_train/gddr5_wck_train_formal.v` | `wck_train/wck_train.sby` |
+| `gddr5_power` | `power/gddr5_power_formal.v` | `power/power.sby` |
 
 ## Run
 
@@ -378,6 +379,45 @@ survives. With the detector model the channels read alike and finish together, s
 flag is harmless; with free detectors the wrapper has no expected result, so a decision
 taken before the slower channel finishes is not seen. Closing it needs a model of each
 channel's sample times, or detector readings that make the channels finish apart.
+
+## What is proved: `gddr5_power`
+
+`en`, `req_pd`, `req_sr`, `ref_due`, `train_done`, `all_idle`, `obs_valid`, `obs_cmd`
+(all 32 values) and, after the first cycle, `rst_n` are free. The only assumption is a
+reset in the first cycle.
+
+Every output (`cke_n`, `pm_valid`, `pm_cmd`, `drain`, `hold`, `ref_sync`, `in_pd`,
+`in_sr`, `need_train`, `busy`) is compared, every cycle, with a model written from the
+sequence in the module header. The model counts differently from the RTL: each wait is
+"cycles already spent in the state", and the READ and WRITE quiet times are "cycles
+since the last READ / WRITE"; the READ and WRITE commands are told apart by numeric code,
+not by the RTL's list.
+
+Rules checked as well, with their own counters:
+
+- CKE# goes high only after a quiet bus: all banks idle, no command on the bus, and the
+  READ and WRITE times (tRDSRE, tWRSRE) elapsed the cycle before;
+- CKE# stays high at least tPD (power-down) or tCKSRE + tCKSRX (self-refresh), never less
+  than tCKE, plus the entry cycle; it stays low at least tCKE after an exit;
+- the REFRESH after a self-refresh exit comes exactly max(tXSNRW, tCKE) cycles after
+  CKE# falls; SRE only with CKE# high, REFRESH only with CKE# low;
+- `hold` is high from the entry cycle to the end of the exit sequence, `drain` only while
+  draining, `ref_sync` only in self-refresh sequences.
+
+| Task | Engine | TCKE / TCKSRE / TCKSRX / TPD / TXPN / TXSNRW / TRFC / TRDSRE / TWRSRE / TRAIN_EN / TRAIN_PD | Result |
+|------|--------|-----------------------------------------------------------------------------------------------|--------|
+| `prove_a` | abc pdr (unbounded) | 2 / 2 / 2 / 3 / 3 / 4 / 3 / 2 / 3 / 0 / 0 | pass |
+| `prove_b` | abc pdr (unbounded) | 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 (every wait at its minimum) | pass |
+| `prove_c` | abc pdr (unbounded) | 3 / 1 / 1 / 2 / 2 / 5 / 2 / 3 / 4 / 1 / 0 (tCKE above tPD) | pass |
+| `prove_d` | abc pdr (unbounded) | 2 / 2 / 2 / 4 / 6 / 3 / 4 / 2 / 2 / 1 / 1 | pass |
+| `prove_e` | abc pdr (unbounded) | 4 / 1 / 1 / 1 / 2 / 2 / 1 / 2 / 2 / 0 / 1 (TRAIN_PD without TRAIN_EN) | pass |
+| `prove_f` | abc pdr (unbounded) | 5 / 1 / 1 / 2 / 3 / 2 / 2 / 1 / 2 / 1 / 0 (tCKE above tCKSRE + tCKSRX) | pass |
+| `reach_1`..`reach_7` | abc pdr, expected to fail | a (4: d) | reached: power-down entry, self-refresh entry, REFRESH command, training state, drain withdrawn, power-down left because a refresh is due, drain upgraded to self-refresh |
+
+The `reach` tasks assert that the condition never happens and are expected to fail; the
+failure shows the condition can be reached, so the proofs are not vacuous there. Each
+task finishes in 1 to 2 s. The default parameters (TXSNRW 98, TWRSRE 44) were not proved;
+the largest wait tried is 6 cycles.
 
 ## Limits
 
