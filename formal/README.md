@@ -19,6 +19,7 @@ ports against a small specification model.
 | `gddr5_power` | `power/gddr5_power_formal.v` | `power/power.sby` |
 | `gddr5_init` | `init/gddr5_init_formal.v` | `init/init.sby` |
 | `gddr5_sched` | `sched/gddr5_sched_formal.v` | `sched/sched.sby` |
+| `gddr5_ctrl_core` | `ctrl_core/gddr5_ctrl_core_formal.v` | `ctrl_core/ctrl_core.sby` |
 
 ## Run
 
@@ -478,6 +479,66 @@ for PRECHARGE, closed for ACTIVE).
 
 Each task finishes in 2 to 4 s. The scheduler has no counters, so these proofs hold for the
 full port widths, with no reduced parameters.
+
+## What is proved: `gddr5_ctrl_core`
+
+The whole command path (scheduler, sixteen bank state machines, timing tracker, all-bank
+refresh, command encoder) with every input free: the request, `hold`, `drain`, `ref_sync`,
+the encoder controls and, after the first cycle, `rst_n`. The assumptions are a reset in the
+first cycle and, for the external command port, either that it is idle (`EXT` = 0) or that
+`ext_valid` comes only while `hold` is high, every bank is idle and the code is a defined
+one (`EXT` = 1; that is how initialization uses it).
+
+There is no second copy of the RTL to compare with. A monitor watches only the observation
+ports and keeps its own "cycles since" counters, written from the timing rules in the module
+headers, and checks every command the core issues:
+
+- same bank (one bank chosen freely and held constant, so every bank is covered): tRCD,
+  tRAS, tRC, tRP, tRTP, write-to-precharge, no READ, WRITE or PRECHARGE to a closed bank, no
+  ACTIVE to an open bank, and with auto-precharge the bank is not reused before tRAS, tRTP or
+  write-to-precharge, and tRP, would allow it;
+- across banks: tRRDS / tRRDL, tFAW, tCCDS / tCCDL, write-to-read, read-to-write, tPPD;
+- refresh: REFRESH only with bank B closed and past tRP and tRC; no command for tRFC after it;
+- bus ownership: no command while `hold` is high (except the external one); no ACTIVE, READ,
+  WRITE or single-bank PRECHARGE while `drain` is high; only the defined command codes;
+- requests: when `req_done` rises the command is the right kind, bank and column, and the
+  requested row is the one open in that bank; `busy` follows the held request;
+- the three error outputs never rise; `all_idle` implies the monitor's idle conditions; the
+  pins one cycle later match the command, and a second encoder fed from the observation
+  ports gives identical pins (the encoder itself is proved in `cmd_enc`);
+- in some configs: a request is served within a bound when nothing blocks the bus
+  (`PROG`), refresh is never overdue (`REFOK`), and once `drain` stays high every bank is idle
+  within a bound (`DRP`).
+
+The proofs are bounded (`abc bmc3`, 20 to 22 cycles, no unbounded proof): the unbounded
+`pdr` engine was not tried on the full design. With 16 banks and the timers the bound is
+what finishes in minutes. Every config below uses small parameters so that the cycle bound
+reaches ACTIVE, READ, PRECHARGE and REFRESH.
+
+| Task | What the config exercises |
+|------|---------------------------|
+| `bmc_a` | open page, no refresh |
+| `bmc_b` | auto-precharge, no refresh |
+| `bmc_c` | refresh enabled, deadline asserted (first refresh not reached in the bound) |
+| `bmc_d` | auto-precharge, refresh, bank groups off |
+| `bmc_e` | every timing at 1 |
+| `bmc_r` | fast refresh, `hold` and `drain` free |
+| `bmc_s` | tight refresh deadline, short timings, deadline asserted |
+| `bmc_p` | fast refresh, deadline asserted |
+| `bmc_q` | request must be served in 12 cycles, refresh on |
+| `bmc_t` | slow precharge after reads, one refresh debt, deadline asserted |
+| `bmc_u` | tRC longer than tRAS + tRP, refresh on |
+| `bmc_v` | tPPD longer than the time to reopen a row |
+| `bmc_w` | tRFC longer than the per-bank refresh time |
+| `bmc_y` | tRRD and tFAW long, other timings 1 |
+| `bmc_z` | drain must empty the banks in 8 cycles |
+| `bmc_x` | external command port free |
+| `reach_1`..`reach_9` | expected to fail: ACTIVE, READ, WRITE, PRECHARGE, PRECHARGE ALL, REFRESH, a READ close to its ACTIVE, an external command, auto-precharge |
+
+The `reach` tasks assert that the condition never happens and are expected to fail; each
+finishes in about 15 s. The bound limits how deep a request sequence can go: nothing deeper
+than about 20 cycles is claimed, and the default timings (tRC 40, tREFI 2848) were not
+proved.
 
 ## Limits
 

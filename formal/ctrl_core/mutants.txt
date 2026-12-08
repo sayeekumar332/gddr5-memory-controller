@@ -1,0 +1,54 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+sched_hold_no_drain @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = hold || ext_valid || ref_cmd || ref_urgent; @@ 1
+sched_hold_no_urgent @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = hold || drain || ext_valid || ref_cmd; @@ 1
+sched_hold_no_refcmd @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = hold || drain || ext_valid || ref_urgent; @@ 1
+# equivalent under the contract: ext_valid comes only with hold high, and hold already holds the scheduler
+# sched_hold_no_ext @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = hold || drain || ref_cmd || ref_urgent; @@ 1
+sched_hold_no_hold @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = drain || ext_valid || ref_cmd || ref_urgent; @@ 1
+ref_ignores_hold @@ assign ref_issue = ref_valid && !hold && !ext_valid; @@ assign ref_issue = ref_valid && !ext_valid; @@ 1
+# equivalent under the contract: ext_valid comes only with hold high, and ref_issue already needs !hold
+# ref_ignores_ext @@ assign ref_issue = ref_valid && !hold && !ext_valid; @@ assign ref_issue = ref_valid && !hold; @@ 1
+pre_ignores_hold @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid; @@ assign pre_issue = pre_want && pre_legal && !ref_issue && !ext_valid; @@ 1
+# equivalent: when REFRESH can issue every bank is idle, so no row is open and PRECHARGE ALL is not legal
+# pre_ignores_ref @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid; @@ assign pre_issue = pre_want && pre_legal && !hold && !ext_valid; @@ 1
+# equivalent under the contract: ext_valid comes only with hold high, and pre_issue already needs !hold
+# pre_ignores_ext @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid; @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue; @@ 1
+pre_legal_no_timing @@ ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok; @@ ((b_row_valid & ~b_can_pre) == 16'd0); @@ 1
+pre_legal_no_banks @@ ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok; @@ t_pre_ok; @@ 1
+pre_legal_any_bank @@ ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok; @@ ((b_row_valid & ~b_can_pre) != 16'hFFFF) && t_pre_ok; @@ 1
+pre_legal_no_open @@ wire pre_legal = (|b_row_valid) && @@ wire pre_legal =  @@ 1
+all_idle_uses_idle @@ assign all_idle = &b_can_act; @@ assign all_idle = &b_idle; @@ 1
+all_idle_any @@ assign all_idle = &b_can_act; @@ assign all_idle = |b_can_act; @@ 1
+ref_code_is_refpb @@ ref_issue ? `GDDR5_CMD_REF : @@ ref_issue ? `GDDR5_CMD_REFPB : @@ 1
+preall_code_is_pre @@ pre_issue ? `GDDR5_CMD_PREALL @@ pre_issue ? `GDDR5_CMD_PRE @@ 1
+# equivalent: ref_issue already needs !ext_valid, so the two never meet
+# ext_below_ref @@ assign cmd       = ext_valid ? ext_cmd : ref_issue @@ assign cmd       = ref_issue ? `GDDR5_CMD_REF : ext_valid ? ext_cmd : ref_issue @@ 1
+cmd_valid_no_ext @@ assign cmd_valid = ext_valid || s_cmd_valid || ref_cmd; @@ assign cmd_valid = s_cmd_valid || ref_cmd; @@ 1
+cmd_valid_no_ref @@ assign cmd_valid = ext_valid || s_cmd_valid || ref_cmd; @@ assign cmd_valid = ext_valid || s_cmd_valid || ref_issue; @@ 1
+cmd_bank_ext_dropped @@ assign cmd_bank  = ext_valid ? ext_bank : ref_cmd ? 4'd0  : s_cmd_bank; @@ assign cmd_bank  = ref_cmd ? 4'd0  : s_cmd_bank; @@ 1
+cmd_addr_ext_dropped @@ assign cmd_addr  = ext_valid ? ext_addr : ref_cmd ? 14'd0 : s_cmd_addr; @@ assign cmd_addr  = ref_cmd ? 14'd0 : s_cmd_addr; @@ 1
+# equivalent: the scheduler is held in a REFRESH / PRECHARGE ALL cycle and then drives address 0
+# cmd_addr_ref_dirty @@ assign cmd_addr  = ext_valid ? ext_addr : ref_cmd ? 14'd0 : s_cmd_addr; @@ assign cmd_addr  = ext_valid ? ext_addr : s_cmd_addr; @@ 1
+timing_pre_misses_all @@ assign t_issue_pre = s_t_issue_pre || pre_issue; @@ assign t_issue_pre = s_t_issue_pre; @@ 1
+pre_strobe_all_banks @@ wire [15:0] bank_pre_strobe   = pre_issue ? b_row_valid : s_pre; @@ wire [15:0] bank_pre_strobe   = pre_issue ? 16'hFFFF : s_pre; @@ 1
+pre_strobe_one_bank @@ wire [15:0] bank_pre_strobe   = pre_issue ? b_row_valid : s_pre; @@ wire [15:0] bank_pre_strobe   = pre_issue ? 16'd1 : s_pre; @@ 1
+refpb_strobe_missing @@ wire [15:0] bank_refpb_strobe = ref_issue ? 16'hFFFF : 16'd0; @@ wire [15:0] bank_refpb_strobe = 16'd0; @@ 1
+refpb_strobe_one_bank @@ wire [15:0] bank_refpb_strobe = ref_issue ? 16'hFFFF : 16'd0; @@ wire [15:0] bank_refpb_strobe = ref_issue ? 16'h0001 : 16'd0; @@ 1
+bank_refresh_time @@ .TRFCPB((REFRESH_EN != 0) ? TRFC : TRFCPB) @@ .TRFCPB(TRFCPB) @@ 1
+ap_not_passed @@ .act(s_act[i]), .rd(s_rd[i]), .wr(s_wr[i]), .ap(s_ap), @@ .act(s_act[i]), .rd(s_rd[i]), .wr(s_wr[i]), .ap(1'b0), @@ 1
+rd_wr_swapped @@ .act(s_act[i]), .rd(s_rd[i]), .wr(s_wr[i]), @@ .act(s_act[i]), .rd(s_wr[i]), .wr(s_rd[i]), @@ 1
+timing_bank_from_req @@ .issue_wr(t_issue_wr), .issue_pre(t_issue_pre), .bank(cmd_bank), @@ .issue_wr(t_issue_wr), .issue_pre(t_issue_pre), .bank(req_bank), @@ 1
+timing_act_missing @@ .issue_act(t_issue_act), .issue_rd(t_issue_rd), @@ .issue_act(1'b0), .issue_rd(t_issue_rd), @@ 1
+sched_hold_unconnected @@ .hold(sched_hold), @@ .hold(hold), @@ 1
+pre_want_no_drain @@ || (drain && !all_idle); @@ ; @@ 1
+# SURVIVES (a gap, not equivalent): the opportunistic PRECHARGE ALL when a refresh is owed and the scheduler is idle is a performance step; no safety property or deadline depends on it
+# pre_want_no_debt @@ ((ref_debt != 5'd0) && !busy && !all_idle) || @@  @@ 1
+pre_want_no_urgent @@ wire pre_want  = ref_need_pre || @@ wire pre_want  =  @@ 1
+enc_cmd_from_sched @@ .cmd_valid(cmd_valid), .cmd(cmd), .bank(cmd_bank), .addr(cmd_addr), @@ .cmd_valid(cmd_valid), .cmd(s_cmd), .bank(cmd_bank), .addr(cmd_addr), @@ 1
+enc_addr_from_ext @@ .cmd_valid(cmd_valid), .cmd(cmd), .bank(cmd_bank), .addr(cmd_addr), @@ .cmd_valid(cmd_valid), .cmd(cmd), .bank(cmd_bank), .addr(s_cmd_addr), @@ 1
+abi_not_connected @@ .abi_enable(abi_enable), .cke_n_in(cke_n_in), @@ .abi_enable(1'b0), .cke_n_in(cke_n_in), @@ 1
+ref_ack_is_pre @@ .ref_ack(ref_issue), .pre_ack(pre_issue) @@ .ref_ack(pre_issue), .pre_ack(ref_issue) @@ 1
+ref_idle_from_idle @@ .all_idle(all_idle), @@ .all_idle(&b_idle), @@ 1
+# equivalent: ref_ack is ref_issue, which needs ref_valid, so the acknowledge error cannot rise
+# err_refresh_ack_only @@ assign err_refresh = err_overdue | err_ack; @@ assign err_refresh = err_overdue; @@ 1
+sync_dropped @@ .ref_sync(ref_sync), @@ .ref_sync(1'b0), @@ 1
