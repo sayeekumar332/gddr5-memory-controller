@@ -1,0 +1,85 @@
+[tasks]
+bmc_a   bmc cfga
+bmc_b   bmc cfgb
+bmc_c   bmc cfgc
+bmc_d   bmc cfgd
+bmc_e   bmc cfge
+bmc_x   bmc cfgx
+bmc_r   bmc cfgr
+bmc_s   bmc cfgs
+bmc_p   bmc cfgp
+bmc_q   bmc cfgq
+bmc_t   bmc cfgt
+bmc_u   bmc cfgu
+bmc_v   bmc cfgv
+bmc_w   bmc cfgw
+bmc_y   bmc cfgy
+bmc_z   bmc cfgz
+reach_1  reach cfga reachk1
+reach_2  reach cfga reachk2
+reach_3  reach cfga reachk3
+reach_4  reach cfga reachk4
+reach_5  reach cfga reachk5
+reach_6  reach cfgr reachk6
+reach_7  reach cfga reachk7
+reach_8  reach cfgx reachk8
+reach_9  reach cfgb reachk9
+
+[options]
+bmc: mode bmc
+bmc: depth 22
+bmc: aigsmt none
+reach: mode bmc
+reach: depth 20
+reach: expect fail
+reach: aigsmt none
+
+[engines]
+abc bmc3
+
+[script]
+read_verilog -formal gddr5_ctrl_core.v
+read_verilog -formal gddr5_sched.v
+read_verilog -formal gddr5_bank_fsm.v
+read_verilog -formal gddr5_timing.v
+read_verilog -formal gddr5_act_window.v
+read_verilog -formal gddr5_cmd_enc.v
+read_verilog -formal gddr5_refresh_ab.v
+read_verilog -formal gddr5_ctrl_core_formal.v
+cfga: chparam -set AUTO_PRECHARGE 0 gddr5_ctrl_core_formal
+cfgb: chparam -set AUTO_PRECHARGE 1 gddr5_ctrl_core_formal
+cfgc: chparam -set REFRESH_EN 1 -set REFOK 1 gddr5_ctrl_core_formal
+cfgd: chparam -set AUTO_PRECHARGE 1 -set REFRESH_EN 1 -set BG_ENABLE 0 -set TREFI 7 -set MAX_DEBT 8 -set URGENT_DEBT 2 -set TRFC 3 gddr5_ctrl_core_formal
+cfge: chparam -set TRCDRD 1 -set TRCDWR 1 -set TRAS 1 -set TRC 1 -set TRP 1 -set TRTP 1 -set TW2PRE 1 -set TRRDS 1 -set TRRDL 1 -set TFAW 2 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 1 gddr5_ctrl_core_formal
+cfgr: chparam -set REFRESH_EN 1 -set TREFI 6 -set MAX_DEBT 8 -set URGENT_DEBT 2 -set TRFC 3 gddr5_ctrl_core_formal
+cfgs: chparam -set REFRESH_EN 1 -set REFOK 1 -set TRCDRD 2 -set TRCDWR 1 -set TRAS 2 -set TRC 3 -set TRP 2 -set TRTP 1 -set TW2PRE 2 -set TREFI 9 -set MAX_DEBT 3 -set URGENT_DEBT 2 -set TRFC 2 gddr5_ctrl_core_formal
+cfgp: chparam -set REFRESH_EN 1 -set REFOK 1 -set TRCDRD 1 -set TRCDWR 1 -set TRAS 1 -set TRC 1 -set TRP 1 -set TRTP 1 -set TW2PRE 1 -set TRRDS 1 -set TRRDL 1 -set TFAW 2 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 1 -set TREFI 6 -set MAX_DEBT 3 -set URGENT_DEBT 1 -set TRFC 1 gddr5_ctrl_core_formal
+cfgq: chparam -set REFRESH_EN 1 -set REFOK 1 -set PROG 1 -set WLIM 12 -set TRCDRD 1 -set TRCDWR 1 -set TRAS 1 -set TRC 1 -set TRP 1 -set TRTP 1 -set TW2PRE 1 -set TRRDS 1 -set TRRDL 1 -set TFAW 2 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 1 -set TREFI 5 -set MAX_DEBT 8 -set URGENT_DEBT 7 -set TRFC 1 gddr5_ctrl_core_formal
+cfgt: chparam -set REFRESH_EN 1 -set REFOK 1 -set TRCDRD 1 -set TRCDWR 1 -set TRAS 1 -set TRC 1 -set TRP 1 -set TRTP 3 -set TW2PRE 3 -set TRRDS 1 -set TRRDL 1 -set TFAW 2 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 1 -set TREFI 7 -set MAX_DEBT 1 -set URGENT_DEBT 1 -set TRFC 1 gddr5_ctrl_core_formal
+cfgu: chparam -set REFRESH_EN 1 -set TRC 11 -set TREFI 7 -set MAX_DEBT 8 -set URGENT_DEBT 2 -set TRFC 3 gddr5_ctrl_core_formal
+cfgv: chparam -set REFRESH_EN 1 -set TRCDRD 1 -set TRCDWR 1 -set TRAS 1 -set TRC 1 -set TRP 1 -set TRTP 1 -set TW2PRE 1 -set TRRDS 1 -set TRRDL 1 -set TFAW 2 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 6 -set TREFI 5 -set MAX_DEBT 8 -set URGENT_DEBT 1 -set TRFC 1 gddr5_ctrl_core_formal
+cfgw: chparam -set REFRESH_EN 1 -set TRFCPB 2 -set TREFI 7 -set MAX_DEBT 8 -set URGENT_DEBT 2 -set TRFC 8 gddr5_ctrl_core_formal
+cfgy: chparam -set TRCDRD 1 -set TRCDWR 1 -set TRAS 1 -set TRC 1 -set TRP 1 -set TRTP 1 -set TW2PRE 1 -set TRRDS 5 -set TRRDL 6 -set TFAW 12 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 1 gddr5_ctrl_core_formal
+cfgz: chparam -set DRP 1 -set WLIM 8 -set TRCDRD 1 -set TRCDWR 1 -set TRAS 1 -set TRC 1 -set TRP 1 -set TRTP 1 -set TW2PRE 1 -set TRRDS 1 -set TRRDL 1 -set TFAW 2 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 1 gddr5_ctrl_core_formal
+cfgx: chparam -set EXT 1 gddr5_ctrl_core_formal
+reachk1: chparam -set REACH 1 gddr5_ctrl_core_formal
+reachk2: chparam -set REACH 2 gddr5_ctrl_core_formal
+reachk3: chparam -set REACH 3 gddr5_ctrl_core_formal
+reachk4: chparam -set REACH 4 gddr5_ctrl_core_formal
+reachk5: chparam -set REACH 5 gddr5_ctrl_core_formal
+reachk6: chparam -set REACH 6 gddr5_ctrl_core_formal
+reachk7: chparam -set REACH 7 gddr5_ctrl_core_formal
+reachk8: chparam -set REACH 8 gddr5_ctrl_core_formal
+reachk9: chparam -set REACH 9 gddr5_ctrl_core_formal
+prep -top gddr5_ctrl_core_formal
+
+[files]
+../../rtl/gddr5_cmds.vh
+../../rtl/gddr5_ctrl_core.v
+../../rtl/gddr5_sched.v
+../../rtl/gddr5_bank_fsm.v
+../../rtl/gddr5_timing.v
+../../rtl/gddr5_act_window.v
+../../rtl/gddr5_cmd_enc.v
+../../rtl/gddr5_refresh_ab.v
+gddr5_ctrl_core_formal.v
