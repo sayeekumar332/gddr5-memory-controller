@@ -131,8 +131,16 @@ No mismatch with the RTL was found. 38 of 39 mutants are killed.
 
 No mismatch with the RTL was found. All 47 mutants were killed on the first run.
 
-## 15. Notes
+## 15. Formal proofs of the power-up sequencer (2026-12-07)
+
+No mismatch with the RTL was found. All 37 mutants were killed; one of them needed its text corrected after the first run, because the mutation line did not match the RTL and so changed nothing.
+
+## 16. Formal proofs of the command scheduler (2026-12-07)
+
+No mismatch with the RTL was found. All 35 mutants were killed on the first run. The proofs use the full port widths (no reduced parameters), because the scheduler holds one request and no counters.
+
+## 17. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
-- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the WCK channel proofs with 35 mutants, all killed (two more were equivalent); the address map proofs with 15 mutants, all killed; the per-bank refresh proofs with 33 mutants, all killed (one more was equivalent); the WCK training sequencer proofs with 39 mutants, 38 killed and one surviving (see section 13); the power manager proofs with 47 mutants, all killed; the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
+- Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the WCK channel proofs with 35 mutants, all killed (two more were equivalent); the address map proofs with 15 mutants, all killed; the per-bank refresh proofs with 33 mutants, all killed (one more was equivalent); the WCK training sequencer proofs with 39 mutants, 38 killed and one surviving (see section 13); the power manager proofs with 47 mutants, all killed; the power-up sequencer proofs with 37 mutants, all killed; the command scheduler proofs with 35 mutants, all killed; the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.
 - AI assistance in this project is disclosed in `PROVENANCE.md`.

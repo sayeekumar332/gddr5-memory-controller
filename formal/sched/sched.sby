@@ -1,0 +1,39 @@
+[tasks]
+prove_a   prove cfga
+prove_b   prove cfgb
+reach_1   reach cfga reachk1
+reach_2   reach cfga reachk2
+reach_3   reach cfga reachk3
+reach_4   reach cfga reachk4
+reach_5   reach cfga reachk5
+reach_6   reach cfga reachk6
+
+[options]
+prove: mode prove
+prove: aigsmt z3
+reach: mode prove
+reach: expect fail
+reach: aigsmt none
+
+[engines]
+abc pdr
+
+[script]
+read_verilog -formal gddr5_sched.v
+read_verilog -formal gddr5_sched_formal.v
+# cfga: open page (READ, WRITE)
+# cfgb: auto-precharge (RDA, WOMA)
+cfga: chparam -set AUTO_PRECHARGE 0 gddr5_sched_formal
+cfgb: chparam -set AUTO_PRECHARGE 1 gddr5_sched_formal
+reachk1: chparam -set REACH 1 gddr5_sched_formal
+reachk2: chparam -set REACH 2 gddr5_sched_formal
+reachk3: chparam -set REACH 3 gddr5_sched_formal
+reachk4: chparam -set REACH 4 gddr5_sched_formal
+reachk5: chparam -set REACH 5 gddr5_sched_formal
+reachk6: chparam -set REACH 6 gddr5_sched_formal
+prep -top gddr5_sched_formal
+
+[files]
+../../rtl/gddr5_cmds.vh
+../../rtl/gddr5_sched.v
+gddr5_sched_formal.v

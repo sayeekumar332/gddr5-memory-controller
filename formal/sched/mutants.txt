@@ -1,0 +1,36 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+ready_ignores_done @@ assign req_ready = !have_req || done; @@ assign req_ready = !have_req; @@ 1
+hit_ignores_valid @@ wire        hit      = rv && (open_row == q_row); @@ wire        hit      = (open_row == q_row); @@ 1
+hit_not_equal @@ wire        hit      = rv && (open_row == q_row); @@ wire        hit      = rv && (open_row != q_row); @@ 1
+col_uses_read_flags_for_write @@ q_write ? (bank_can_wr[q_bank] && t_wr_ok[q_bank]) @@ q_write ? (bank_can_rd[q_bank] && t_rd_ok[q_bank]) @@ 1
+col_write_ignores_timing @@ q_write ? (bank_can_wr[q_bank] && t_wr_ok[q_bank]) @@ q_write ? (bank_can_wr[q_bank]) @@ 1
+col_read_ignores_timing @@ : (bank_can_rd[q_bank] && t_rd_ok[q_bank]); @@ : (bank_can_rd[q_bank]); @@ 1
+col_read_ignores_bank @@ : (bank_can_rd[q_bank] && t_rd_ok[q_bank]); @@ : (t_rd_ok[q_bank]); @@ 1
+go_ignores_hold @@ wire go      = have_req && !hold; @@ wire go      = have_req; @@ 1
+go_ignores_have @@ wire go      = have_req && !hold; @@ wire go      = !hold; @@ 1
+pre_ignores_timing @@ bank_can_pre[q_bank] && t_pre_ok; @@ bank_can_pre[q_bank]; @@ 1
+pre_ignores_bank @@ bank_can_pre[q_bank] && t_pre_ok; @@ t_pre_ok; @@ 1
+pre_when_row_empty @@ wire go_pre  = go &&  rv && !hit @@ wire go_pre  = go && !hit @@ 1
+act_ignores_bank @@ bank_can_act[q_bank] && t_act_ok[q_bank]; @@ t_act_ok[q_bank]; @@ 1
+act_ignores_timing @@ bank_can_act[q_bank] && t_act_ok[q_bank]; @@ bank_can_act[q_bank]; @@ 1
+act_when_row_open @@ wire go_act  = go && !rv && @@ wire go_act  = go && @@ 1
+auto_codes_swapped @@ if (q_write) cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WOMA : `GDDR5_CMD_WOM; @@ if (q_write) cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WOM : `GDDR5_CMD_WOMA; @@ 1
+read_auto_swapped @@ else         cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_RDA  : `GDDR5_CMD_RD; @@ else         cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_RD  : `GDDR5_CMD_RDA; @@ 1
+act_addr_is_col @@ cmd_addr = q_row; @@ cmd_addr = {7'd0, q_col}; @@ 1
+col_addr_offset @@ cmd_addr = {7'd0, q_col};\n            if (q_write) @@ cmd_addr = {7'd1, q_col};\n            if (q_write) @@ 1
+ap_always @@ assign bank_ap   = (AUTO_PRECHARGE != 0); @@ assign bank_ap   = 1'b1; @@ 1
+issue_wr_includes_reads @@ assign t_issue_wr  = go_col &&  q_write; @@ assign t_issue_wr  = go_col; @@ 1
+issue_rd_includes_writes @@ assign t_issue_rd  = go_col && !q_write; @@ assign t_issue_rd  = go_col; @@ 1
+rd_wr_strobes_swapped @@ assign bank_rd  = (go_col && !q_write) ? sel : 16'd0; @@ assign bank_rd  = (go_col &&  q_write) ? sel : 16'd0; @@ 1
+strobe_to_request_bank @@ wire [15:0] sel = 16'd1 << q_bank; @@ wire [15:0] sel = 16'd1 << req_bank; @@ 1
+busy_ignores_hold_wrong @@ assign busy      = have_req; @@ assign busy      = have_req && !hold; @@ 1
+done_includes_pre @@ assign done      = go_col; @@ assign done      = go_col || go_pre; @@ 1
+accept_ignores_ready @@ end else if (req_valid && req_ready) begin @@ end else if (req_valid) begin @@ 1
+finish_on_any_command @@ end else if (done) begin\n            have_req <= 1'b0; @@ end else if (cmd_valid) begin\n            have_req <= 1'b0; @@ 1
+write_flag_not_captured @@ q_write  <= req_write; @@ q_write  <= 1'b0; @@ 1
+col_captured_from_row @@ q_col    <= req_col; @@ q_col    <= req_row[6:0]; @@ 1
+row_captured_from_col @@ q_row    <= req_row; @@ q_row    <= {7'd0, req_col}; @@ 1
+open_row_index @@ wire [13:0] open_row = bank_open_row[14*q_bank +: 14]; @@ wire [13:0] open_row = bank_open_row[14*req_bank +: 14]; @@ 1
+valid_index @@ wire        rv       = bank_row_valid[q_bank]; @@ wire        rv       = bank_row_valid[req_bank]; @@ 1
+cmd_bank_from_request @@ assign cmd_bank  = q_bank; @@ assign cmd_bank  = req_bank; @@ 1
+act_ok_index @@ bank_can_act[q_bank] && t_act_ok[q_bank]; @@ bank_can_act[q_bank] && t_act_ok[req_bank]; @@ 1

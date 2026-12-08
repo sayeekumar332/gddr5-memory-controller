@@ -1,0 +1,38 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+ld_one_long @@ if (n > 1) ld = n[CW-1:0] - 1'b1; @@ if (n > 1) ld = n[CW-1:0]; @@ 1
+ld_one_short @@ if (n > 1) ld = n[CW-1:0] - 1'b1; @@ if (n > 1) ld = n[CW-1:0] - 2'd2; @@ 1
+reset_high_in_ats @@ assign reset_dev_n = (st != ST_IDLE) && (st != ST_RESET) && (st != ST_ATS); @@ assign reset_dev_n = (st != ST_IDLE) && (st != ST_RESET); @@ 1
+reset_high_in_reset @@ assign reset_dev_n = (st != ST_IDLE) && (st != ST_RESET) && (st != ST_ATS); @@ assign reset_dev_n = (st != ST_IDLE) && (st != ST_ATS); @@ 1
+reset_low_in_ath @@ assign reset_dev_n = (st != ST_IDLE) && (st != ST_RESET) && (st != ST_ATS); @@ assign reset_dev_n = (st != ST_IDLE) && (st != ST_RESET) && (st != ST_ATS) && (st != ST_ATH); @@ 1
+cke_not_held_in_ath @@ || (st == ST_ATS) || (st == ST_ATH)) @@ || (st == ST_ATS)) @@ 1
+cke_polarity @@ ? CKE_AT_RESET[0] : 1'b0; @@ ? ~CKE_AT_RESET[0] : 1'b0; @@ 1
+valid_not_in_idle @@ assign cmd_valid   = (st != ST_DONE); @@ assign cmd_valid   = (st != ST_DONE) && (st != ST_IDLE); @@ 1
+pre_is_pre @@ (st == ST_PRE) ? `GDDR5_CMD_PREALL : @@ (st == ST_PRE) ? `GDDR5_CMD_PRE : @@ 1
+ref_is_sre @@ (st == ST_REF) ? `GDDR5_CMD_REF    : `GDDR5_CMD_NOP; @@ (st == ST_REF) ? `GDDR5_CMD_SRE    : `GDDR5_CMD_NOP; @@ 1
+bank_always_table @@ assign cmd_bank    = (st == ST_MRS) ? mrs_bank : 4'd0; @@ assign cmd_bank    = mrs_bank; @@ 1
+addr_top_bits @@ (st == ST_MRS) ? {2'b00, mrs_op} : 14'd0; @@ (st == ST_MRS) ? {2'b01, mrs_op} : 14'd0; @@ 1
+busy_in_done @@ assign busy        = (st != ST_IDLE) && (st != ST_DONE); @@ assign busy        = (st != ST_IDLE); @@ 1
+pre_gap_no_wck @@ gn = TRP + ((N_MRS_A == 0) ? WCK_WAIT : 0); @@ gn = TRP; @@ 1
+pre_always_mrs @@ nx = (N_MRS > 0) ? ST_MRS : ST_REF; @@ nx = ST_MRS; @@ 1
+wck_after_wrong_write @@ gn = TMRD + ((idx1 == N_MRS_A) ? WCK_WAIT : 0); @@ gn = TMRD + ((idx == N_MRS_A) ? WCK_WAIT : 0); @@ 1
+mrs_gap_no_tmrd @@ gn = TMRD + ((idx1 == N_MRS_A) ? WCK_WAIT : 0); @@ gn = ((idx1 == N_MRS_A) ? WCK_WAIT : 0); @@ 1
+last_write_wrong @@ nx = (idx1 == N_MRS) ? ST_REF : ST_MRS; @@ nx = (idx == N_MRS) ? ST_REF : ST_MRS; @@ 1
+rfc_one_long @@ gn = TRFC; @@ gn = TRFC + 1; @@ 1
+ref_second_inverted @@ nx = ref_second ? ST_DONE : ST_REF; @@ nx = ref_second ? ST_REF : ST_DONE; @@ 1
+ref_second_never_set @@ if (st == ST_REF) ref_second <= 1'b1; @@ if (1'b0) ref_second <= 1'b1; @@ 1
+gap_one_long @@ cnt     <= gn - 2; @@ cnt     <= gn - 1; @@ 1
+gap_one_short @@ cnt     <= gn - 2; @@ cnt     <= gn - 3; @@ 1
+pwr_one_late @@ if (since_ats >= T_PWR - 1) begin @@ if (since_ats >= T_PWR) begin @@ 1
+pwr_one_early @@ if (since_ats >= T_PWR - 1) begin @@ if (since_ats >= T_PWR - 2) begin @@ 1
+since_not_counted_in_pwr @@ if (st == ST_ATS || st == ST_ATH || st == ST_PWR) @@ if (st == ST_ATS || st == ST_ATH) @@ 1
+nop_one_long @@ cnt <= ld(NOP_COUNT); @@ cnt <= ld(NOP_COUNT + 1); @@ 1
+ats_uses_ath @@ cnt       <= ld(T_ATS);\n                        since_ats @@ cnt       <= ld(T_ATH);\n                        since_ats @@ 1
+ath_uses_ats @@ cnt <= ld(T_ATH);\n                    end else cnt <= cnt - 1'b1; @@ cnt <= ld(T_ATS);\n                    end else cnt <= cnt - 1'b1; @@ 1
+start_ignored @@ if (start) begin\n                        st  <= ST_RESET; @@ if (1'b1) begin\n                        st  <= ST_RESET; @@ 1
+table_index_stuck @@ if (st == ST_MRS) idx <= idx1; @@ if (1'b0) idx <= idx1; @@ 1
+table_index_plus_one @@ wire [11:0] mrs_op   = MRS_OPS[12*idx +: 12]; @@ wire [11:0] mrs_op   = MRS_OPS[12*idx1[3:0] +: 12]; @@ 1
+table_bank_index @@ wire [3:0]  mrs_bank = MRS_BANKS[4*idx +: 4]; @@ wire [3:0]  mrs_bank = MRS_BANKS[4*idx1[3:0] +: 4]; @@ 1
+gap_return_wrong @@ gap_ret <= nx; @@ gap_ret <= ST_REF; @@ 1
+gap_needs_two @@ if (gn > 1) begin\n                        st      <= ST_GAP; @@ if (gn > 2) begin\n                        st      <= ST_GAP; @@ 1
+reset_len_swapped_ats @@ st        <= ST_ATS;\n                        cnt       <= ld(T_ATS); @@ st        <= ST_ATS;\n                        cnt       <= ld(T_RESET); @@ 1
+pwr_skips @@ st  <= ST_NOP;\n                        cnt <= ld(NOP_COUNT); @@ st  <= ST_PRE;\n                        cnt <= ld(NOP_COUNT); @@ 1

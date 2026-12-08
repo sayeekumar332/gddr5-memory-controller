@@ -1,0 +1,47 @@
+[tasks]
+prove_a   prove cfga
+prove_b   prove cfgb
+prove_c   prove cfgc
+prove_d   prove cfgd
+prove_e   prove cfge
+reach_1   reach cfga reachk1
+reach_2   reach cfga reachk2
+reach_3   reach cfga reachk3
+reach_4   reach cfga reachk4
+reach_5   reach cfga reachk5
+
+[options]
+prove: mode prove
+prove: aigsmt z3
+reach: mode prove
+reach: expect fail
+reach: aigsmt none
+
+[engines]
+abc pdr
+
+[script]
+read_verilog -formal gddr5_init.v
+read_verilog -formal gddr5_init_formal.v
+# T_RESET T_ATS T_ATH T_PWR CKE_AT_RESET NOP_COUNT TRP TMRD WCK_WAIT TRFC N_MRS N_MRS_A
+# cfga: 3 2 2 10 0 2 2 2 3 3 3 1
+# cfgb: 1 1 1 1 1 1 1 1 0 1 0 0   (every wait at its minimum, no mode-register writes)
+# cfgc: 2 3 3 4 0 3 3 1 2 2 4 0   (T_PWR below tATS + tATH, WCK wait after PRECHARGE ALL)
+# cfgd: 4 1 2 12 1 1 1 3 2 2 3 3  (WCK wait after the last write, CKE# high at reset)
+# cfge: 2 2 1 8 0 2 2 1 1 2 16 8  (the largest table)
+cfga: chparam -set T_RESET 3 -set T_ATS 2 -set T_ATH 2 -set T_PWR 10 -set CKE_AT_RESET 0 -set NOP_COUNT 2 -set TRP 2 -set TMRD 2 -set WCK_WAIT 3 -set TRFC 3 -set N_MRS 3 -set N_MRS_A 1 gddr5_init_formal
+cfgb: chparam -set T_RESET 1 -set T_ATS 1 -set T_ATH 1 -set T_PWR 1 -set CKE_AT_RESET 1 -set NOP_COUNT 1 -set TRP 1 -set TMRD 1 -set WCK_WAIT 0 -set TRFC 1 -set N_MRS 0 -set N_MRS_A 0 gddr5_init_formal
+cfgc: chparam -set T_RESET 2 -set T_ATS 3 -set T_ATH 3 -set T_PWR 4 -set CKE_AT_RESET 0 -set NOP_COUNT 3 -set TRP 3 -set TMRD 1 -set WCK_WAIT 2 -set TRFC 2 -set N_MRS 4 -set N_MRS_A 0 gddr5_init_formal
+cfgd: chparam -set T_RESET 4 -set T_ATS 1 -set T_ATH 2 -set T_PWR 12 -set CKE_AT_RESET 1 -set NOP_COUNT 1 -set TRP 1 -set TMRD 3 -set WCK_WAIT 2 -set TRFC 2 -set N_MRS 3 -set N_MRS_A 3 gddr5_init_formal
+cfge: chparam -set T_RESET 2 -set T_ATS 2 -set T_ATH 1 -set T_PWR 8 -set CKE_AT_RESET 0 -set NOP_COUNT 2 -set TRP 2 -set TMRD 1 -set WCK_WAIT 1 -set TRFC 2 -set N_MRS 16 -set N_MRS_A 8 gddr5_init_formal
+reachk1: chparam -set REACH 1 gddr5_init_formal
+reachk2: chparam -set REACH 2 gddr5_init_formal
+reachk3: chparam -set REACH 3 gddr5_init_formal
+reachk4: chparam -set REACH 4 gddr5_init_formal
+reachk5: chparam -set REACH 5 gddr5_init_formal
+prep -top gddr5_init_formal
+
+[files]
+../../rtl/gddr5_cmds.vh
+../../rtl/gddr5_init.v
+gddr5_init_formal.v
