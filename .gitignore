@@ -40,3 +40,4 @@ formal/**/wck_train_*/
 formal/**/power_*/
 formal/**/init_*/
 formal/**/sched_*/
+formal/**/ctrl_core_*/
