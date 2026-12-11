@@ -37,7 +37,6 @@ cfgb: chparam -set SLOTS 4 -set WIN 6 -set CW 4 gddr5_act_window_formal
 cfgc: chparam -set SLOTS 1 -set WIN 3 -set CW 3 gddr5_act_window_formal
 cfgd: chparam -set SLOTS 3 -set WIN 2 -set CW 2 gddr5_act_window_formal
 prep -top gddr5_act_window_formal
-prove: setundef -zero
 
 [files]
 ../../rtl/gddr5_act_window.v

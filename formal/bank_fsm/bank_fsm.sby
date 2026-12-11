@@ -36,7 +36,6 @@ cfgc: chparam -set TRCDRD 4 -set TRCDWR 3 -set TRAS 2 -set TRC 3 -set TRP 2 -set
 # cfgd: tRC longer than tRAS + tRP, so the tRC gate is the one that binds
 cfgd: chparam -set TRCDRD 2 -set TRCDWR 2 -set TRAS 3 -set TRC 10 -set TRP 2 -set TRTP 2 -set TW2PRE 3 -set TRFCPB 3 gddr5_bank_fsm_formal
 prep -top gddr5_bank_fsm_formal
-prove: setundef -zero
 
 [files]
 ../../rtl/gddr5_bank_fsm.v

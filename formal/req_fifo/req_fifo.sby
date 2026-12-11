@@ -31,7 +31,6 @@ cfgc: chparam -set WIDTH 3 -set DEPTH 3 gddr5_req_fifo_formal
 cfgd: chparam -set WIDTH 3 -set DEPTH 5 gddr5_req_fifo_formal
 cfge: chparam -set WIDTH 4 -set DEPTH 8 gddr5_req_fifo_formal
 prep -top gddr5_req_fifo_formal
-prove: setundef -zero
 
 [files]
 ../../rtl/gddr5_req_fifo.v

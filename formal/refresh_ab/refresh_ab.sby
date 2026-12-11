@@ -32,7 +32,6 @@ cfga: chparam -set TREFI 7  -set MAX_DEBT 3 -set URGENT_DEBT 2 -set TRFC 3 -set 
 cfgb: chparam -set TREFI 3  -set MAX_DEBT 2 -set URGENT_DEBT 2 -set TRFC 1 -set TRP 0 gddr5_refresh_ab_formal
 cfgc: chparam -set TREFI 12 -set MAX_DEBT 4 -set URGENT_DEBT 3 -set TRFC 4 -set TRP 2 gddr5_refresh_ab_formal
 prep -top gddr5_refresh_ab_formal
-prove: setundef -zero
 
 [files]
 ../../rtl/gddr5_refresh_ab.v
