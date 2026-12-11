@@ -1,0 +1,25 @@
+name: formal-ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  formal-fast:
+    name: formal-fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Yosys, Z3 and SymbiYosys
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys z3
+          yosys -V
+          git clone --depth 1 --branch yosys-0.33 https://github.com/YosysHQ/sby.git "$RUNNER_TEMP/sby"
+          sudo make -C "$RUNNER_TEMP/sby" install
+          sby --help | head -1
+      - name: Module proofs (every module except the command path and the top)
+        run: make formal-fast

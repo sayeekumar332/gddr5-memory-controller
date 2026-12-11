@@ -205,3 +205,21 @@ cocotb:
 clean:
 	rm -rf $(BUILD)
 	$(MAKE) -C tests_cocotb clean
+
+# Every module proof except the whole command path (gddr5_ctrl_core) and the host-facing top
+# (gddr5_ctrl_top), which need hours. This is what CI runs; `make formal` runs everything.
+.PHONY: formal-fast
+formal-fast:
+	cd formal/refresh_ab && for t in $(FORMAL_REFRESH_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
+	cd formal/bank_fsm && for t in $(FORMAL_BANK_FSM_TASKS); do sby -f bank_fsm.sby $$t || exit 1; done
+	cd formal/act_window && for t in $(FORMAL_ACT_WINDOW_TASKS); do sby -f act_window.sby $$t || exit 1; done
+	cd formal/timing && for t in $(FORMAL_TIMING_TASKS); do sby -f timing.sby $$t || exit 1; done
+	cd formal/req_fifo && for t in $(FORMAL_REQ_FIFO_TASKS); do sby -f req_fifo.sby $$t || exit 1; done
+	cd formal/cmd_enc && for t in $(FORMAL_CMD_ENC_TASKS); do sby -f cmd_enc.sby $$t || exit 1; done
+	cd formal/wck_ch && for t in $(FORMAL_WCK_CH_TASKS); do sby -f wck_ch.sby $$t || exit 1; done
+	cd formal/addr_map && for t in $(FORMAL_ADDR_MAP_TASKS); do sby -f addr_map.sby $$t || exit 1; done
+	cd formal/refresh_pb && for t in $(FORMAL_REFRESH_PB_TASKS); do sby -f refresh_pb.sby $$t || exit 1; done
+	cd formal/wck_train && for t in $(FORMAL_WCK_TRAIN_TASKS); do sby -f wck_train.sby $$t || exit 1; done
+	cd formal/power && for t in $(FORMAL_POWER_TASKS); do sby -f power.sby $$t || exit 1; done
+	cd formal/init && for t in $(FORMAL_INIT_TASKS); do sby -f init.sby $$t || exit 1; done
+	cd formal/sched && for t in $(FORMAL_SCHED_TASKS); do sby -f sched.sby $$t || exit 1; done
