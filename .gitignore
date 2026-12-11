@@ -42,3 +42,4 @@ formal/**/init_*/
 formal/**/sched_*/
 formal/**/ctrl_core_*/
 formal/**/ctrl_top_*/
+coverage*.xml

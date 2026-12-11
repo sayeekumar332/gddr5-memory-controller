@@ -18,7 +18,7 @@ CORE_W32   := -Pgddr5_ctrl_core.TRCDRD=2 -Pgddr5_ctrl_core.TRCDWR=2 -Pgddr5_ctrl
 
 TOP_SMALL := -Pgddr5_ctrl_top.TRCDRD=4 -Pgddr5_ctrl_top.TRCDWR=3 -Pgddr5_ctrl_top.TRAS=8 -Pgddr5_ctrl_top.TRC=14 -Pgddr5_ctrl_top.TRP=4 -Pgddr5_ctrl_top.TRTP=2 -Pgddr5_ctrl_top.TW2PRE=6 -Pgddr5_ctrl_top.TRFCPB=10 -Pgddr5_ctrl_top.TRRDS=2 -Pgddr5_ctrl_top.TRRDL=3 -Pgddr5_ctrl_top.TFAW=10 -Pgddr5_ctrl_top.T32AW=100 -Pgddr5_ctrl_top.TCCDS=2 -Pgddr5_ctrl_top.TCCDL=4 -Pgddr5_ctrl_top.TW2RS=6 -Pgddr5_ctrl_top.TW2RL=8 -Pgddr5_ctrl_top.TRTW=5 -Pgddr5_ctrl_top.TPPD=2
 
-.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate
+.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-mutate
 
 all: check-timeouts lint sim cocotb
 
@@ -114,6 +114,19 @@ TIM_SMALL := $(T)TRRDS=2 $(T)TRRDL=3 $(T)TFAW=10 $(T)T32AW=100 $(T)TCCDS=2 \
 TIM_NOBG  := $(TIM_SMALL) $(T)BG_ENABLE=0
 TIM_LSB1  := $(TIM_SMALL) $(T)GROUP_LSB=1
 TIM_ODD   := $(TIM_SMALL) $(T)TCCDL=9 $(T)TW2RS=2 $(T)TW2RL=3 $(T)TRTW=2
+
+# pyuvm environment on the top (see tests_pyuvm/README.md). Not part of `make all`.
+pyuvm:
+	python3 -m pytest -q tests_pyuvm/test_address_map.py
+	for t in smoke random linear bank_sweep conflict burst sparse closure; do $(MAKE) -C tests_pyuvm TEST=$$t || exit 1; done
+	$(MAKE) -C tests_pyuvm TEST=closure TAG=_m0 PARAMS="-Pgddr5_ctrl_top.MAP_MODE=0"
+	$(MAKE) -C tests_pyuvm TEST=closure TAG=_xap PARAMS="-Pgddr5_ctrl_top.MAP_XOR=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_pyuvm TEST=closure TAG=_d1 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1"
+	$(MAKE) -C tests_pyuvm TEST=closure TAG=_d3 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=3 -Pgddr5_ctrl_top.MAP_MODE=0"
+
+# Mutation check of the pyuvm environment (about 15 minutes).
+pyuvm-mutate:
+	python3 tests_pyuvm/mutate.py
 
 cocotb:
 	$(MAKE) -C tests_cocotb DUT=cmd_enc
