@@ -31,6 +31,7 @@ cfgc: chparam -set SETTLE 2 -set CONFIRM 3 -set MAX_STEPS 3 -set BACKOFF 2 gddr5
 cfgd: chparam -set SETTLE 3 -set CONFIRM 2 -set MAX_STEPS 4 -set BACKOFF 0 gddr5_wck_ch_formal
 cfge: chparam -set SETTLE 4 -set CONFIRM 3 -set MAX_STEPS 6 -set BACKOFF 3 gddr5_wck_ch_formal
 prep -top gddr5_wck_ch_formal
+prove: setundef -zero
 
 [files]
 ../../rtl/gddr5_wck_ch.v

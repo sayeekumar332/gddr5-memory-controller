@@ -72,6 +72,7 @@ reachk7: chparam -set REACH 7 gddr5_ctrl_core_formal
 reachk8: chparam -set REACH 8 gddr5_ctrl_core_formal
 reachk9: chparam -set REACH 9 gddr5_ctrl_core_formal
 prep -top gddr5_ctrl_core_formal
+setundef -zero
 
 [files]
 ../../rtl/gddr5_cmds.vh

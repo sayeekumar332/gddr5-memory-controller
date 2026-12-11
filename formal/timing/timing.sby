@@ -69,6 +69,9 @@ reachk11: chparam -set REACH 11 gddr5_timing_formal
 # cfgf: the 32-activate window in play (t32AW 34): one ACTIVE per cycle fills it
 cfgf: chparam -set BG_ENABLE 0 -set GROUP_LSB 2 -set TRRDS 1 -set TRRDL 1 -set TFAW 2 -set T32AW 34 -set TCCDS 1 -set TCCDL 1 -set TW2RS 1 -set TW2RL 1 -set TRTW 1 -set TPPD 1 gddr5_timing_formal
 prep -top gddr5_timing_formal
+bmc: setundef -zero
+prove: setundef -zero
+reach: setundef -zero
 
 [files]
 ../../rtl/gddr5_act_window.v

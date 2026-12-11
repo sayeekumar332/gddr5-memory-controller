@@ -29,6 +29,7 @@ cfgd: chparam -set MODE 0 -set XOR_BANK 1 -set ROW_W 14 -set COL_W 7 gddr5_addr_
 cfge: chparam -set MODE 1 -set XOR_BANK 1 -set ROW_W 2 -set COL_W 3 gddr5_addr_map_formal
 cfgf: chparam -set MODE 0 -set XOR_BANK 0 -set ROW_W 3 -set COL_W 3 gddr5_addr_map_formal
 prep -top gddr5_addr_map_formal
+setundef -zero
 
 [files]
 ../../rtl/gddr5_addr_map.v

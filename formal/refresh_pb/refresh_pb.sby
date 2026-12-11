@@ -42,6 +42,8 @@ reachk1: chparam -set REACH 1 gddr5_refresh_formal
 reachk2: chparam -set REACH 2 gddr5_refresh_formal
 reachk3: chparam -set REACH 3 gddr5_refresh_formal
 prep -top gddr5_refresh_formal
+prove: setundef -zero
+reach: setundef -zero
 
 [files]
 ../../rtl/gddr5_refresh.v

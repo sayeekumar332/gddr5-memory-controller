@@ -47,6 +47,7 @@ reachk5: chparam -set REACH 5 gddr5_power_formal
 reachk6: chparam -set REACH 6 gddr5_power_formal
 reachk7: chparam -set REACH 7 gddr5_power_formal
 prep -top gddr5_power_formal
+setundef -zero
 
 [files]
 ../../rtl/gddr5_cmds.vh

@@ -28,6 +28,7 @@ cfgb: chparam -set HAS_A12A13 0 -set ABI_MAX_LOW 4 gddr5_cmd_enc_formal
 cfgc: chparam -set HAS_A12A13 1 -set ABI_MAX_LOW 4 gddr5_cmd_enc_formal
 cfgd: chparam -set HAS_A12A13 0 -set ABI_MAX_LOW 5 gddr5_cmd_enc_formal
 prep -top gddr5_cmd_enc_formal
+prove: setundef -zero
 
 [files]
 ../../rtl/gddr5_cmd_enc.v

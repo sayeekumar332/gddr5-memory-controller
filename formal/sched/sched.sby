@@ -32,6 +32,7 @@ reachk4: chparam -set REACH 4 gddr5_sched_formal
 reachk5: chparam -set REACH 5 gddr5_sched_formal
 reachk6: chparam -set REACH 6 gddr5_sched_formal
 prep -top gddr5_sched_formal
+setundef -zero
 
 [files]
 ../../rtl/gddr5_cmds.vh
