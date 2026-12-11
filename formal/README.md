@@ -540,6 +540,52 @@ finishes in about 15 s. The bound limits how deep a request sequence can go: not
 than about 20 cycles is claimed, and the default timings (tRC 40, tREFI 2848) were not
 proved.
 
+## What is proved: `gddr5_ctrl_top`
+
+The host-facing top (address map, request FIFO, core, power-up sequencer, power manager and
+WCK trainer) with the host inputs, `hold`, `abi_enable`, `cke_n_in`, `pd_req`, `sr_req`,
+`train_req`, `ref_due` and the EDC early flags free, and a reset in the first cycle. The
+timings are small so that the bound reaches ACTIVE, READ and PRECHARGE. A separate copy of
+the address map decodes the host address, and a model queue keeps the accepted requests in
+order. A monitor on the command bus follows one bank (chosen freely, so every bank is covered).
+
+Checked at the top:
+
+- the three error outputs stay low; the FIFO never holds more than its depth and `h_ready`
+  is `fifo_level != DEPTH`;
+- when `req_done` rises the command matches the oldest accepted request: bank, column, read or
+  write, auto-precharge, and the open row in that bank is the requested row;
+- `busy` follows the queue, and holds during init; no ACTIVE, READ, WRITE, PRECHARGE or
+  `req_done` before init is done; no host command while `hold` is high;
+- refresh debt stays zero until init is done and during self-refresh;
+- power: CKE# is high in power-down and self-refresh, self-refresh entry reaches the bus,
+  only with the monitored bank closed and after the read and write recovery times, no entry
+  before init is done, and a held power-down request is served within a bound;
+- training: no host command, PRECHARGE ALL or REFRESH during a run, the entry MRS carries the
+  trainer's address and selects MR3, starts with the bank closed, no power-down or
+  self-refresh during a run, and a requested run starts within a bound.
+
+| Task | Config |
+| --- | --- |
+| `bmc_a` | open page, no refresh |
+| `bmc_b` | auto-precharge, linear map with XOR bank hash, FIFO depth 1 |
+| `bmc_c` | init sequence and refresh (26 cycles) |
+| `bmc_d` | power manager and refresh |
+| `bmc_e` | WCK trainer and refresh |
+| `bmc_f` | power manager, held power-down request must be served |
+| `bmc_g` | trainer, a requested run must start within a bound (16 cycles) |
+| `bmc_h` | power manager and trainer together |
+| `bmc_i` | init sequence and power manager together |
+| `reach_1`..`reach_9` | expected to fail: a request completes, FIFO full, two queued, a write completes, ACTIVE, three queued, init done then a request completes (26 cycles), power-down or self-refresh entered, trainer MRS |
+
+The proofs are bounded (`abc bmc3`, 14 cycles, 16 for `bmc_g`, 26 for `bmc_c`) at small
+parameters. There is no unbounded proof of the top, and the default parameters were not run.
+Eight of the 44 wiring mutants are not killed (listed with the reasons in
+`formal/ctrl_top/mutants_not_killed.txt`): behaviour they change lies beyond the bound
+(refresh debt reaching its threshold, self-refresh exit followed by training, init followed
+by power-down), or, for `x_cmd_priority`, the sources never overlap by design and the
+priority cannot be seen.
+
 ## Limits
 
 - The unbounded proofs hold for the small parameter sets listed for each module. A run at the

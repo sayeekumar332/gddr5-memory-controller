@@ -25,7 +25,7 @@ module, RTL unchanged; **LIMIT** = recorded as not claimed; **OPEN** = not close
 No formal run found a design mismatch in the all-bank refresh scheduler, bank state machine
 (beyond 5.4), activate window, timing tracker, request FIFO, command encoder, WCK channel,
 per-bank refresh scheduler, WCK training sequencer, power manager, power-up sequencer,
-command scheduler, or the whole command path ([4] to [17]).
+command scheduler, the whole command path, or the host-facing top ([4] to [19]).
 
 ## B. Problems in the tests, models and checks
 
@@ -39,6 +39,7 @@ command scheduler, or the whole command path ([4] to [17]).
 | A wrapper check read a mutated parameter back from the instance, so the check could not fail [3.8] | FIXED: independent expectations |
 | Training wrapper kept `start` through reset while the module cleared it [13.1] | FIXED |
 | Command-path monitor: an auto-precharge model off by one cycle; a progress counter that did not restart on a back-to-back request [17.1, 17.2] | FIXED (the checks, not the RTL) |
+| Top-level init-busy check used `cmd_valid`, which is high during init (NOP while idle): it failed the unmutated design [19.1] | FIXED (the check) |
 | `reach_6` (tFAW window full) passed because the configuration could never fill the window [7.2] | FIXED: tFAW 11 |
 
 ## C. Mutants that survived at first (test gaps) and how they were closed
@@ -55,6 +56,7 @@ command scheduler, or the whole command path ([4] to [17]).
 | WCK training sequencer (formal) | 7 of 39 [13.3] | Configs b, d, f added to the mutation run; a reset-value check added; 6 killed |
 | Command scheduler | none | 35 of 35 killed |
 | Whole command path | several at first (the first configs did not reach refresh within the bound) | Configs and checks added (fast refresh, refresh deadline, long tRC, long tPPD, long tRFC, long tRRD, drain progress, no command while `hold`, pins against a second encoder, `ref_sync` keeps the debt at zero); 7 equivalent, 1 gap [17.3, 17.4] |
+| Host-facing top | several at first [19.2] | Checks added for `hold`, init `busy`, refresh debt during init and self-refresh, bounded power-down and training progress, CKE# in power-down, SRE on the bus with the bank closed and after recovery, trainer address, bank and start with the bank closed, no power entry during training or before init; configs `bmc_f`..`bmc_i` added, XOR mapping enabled in `bmc_b`; 36 of 44 killed, 8 not (section E) |
 
 ## D. Problems with the tools
 
@@ -74,5 +76,7 @@ command scheduler, or the whole command path ([4] to [17]).
 - **OPEN** One mutant of the WCK training sequencer proof (channel 1's finish flag not cleared at the start of a check) [13.4].
 - **OPEN** One mutant of the command-path proof (`pre_want_no_debt`, the opportunistic PRECHARGE ALL when a refresh is owed): a performance step no safety property depends on [17.4].
 - **LIMIT** No proofs at default or real-size parameters (tREFI 2848, tRFC 98, tRP 18; tFAW, t32AW); no unbounded proof of the whole command path, of the training sequencer, or of the 32-activate window [4.7, 6.1, 7.5, 13.2, 17.5].
+- **OPEN** Eight mutants of the top (`x_cmd_priority`, `power_obs_cmd_wrong`, `encoder_abi_param`, `train_start_no_need`, `train_start_no_init`, `train_done_select`, `power_en_ignores_init`, `ref_due_threshold`) are not killed by the 14-cycle proofs; reasons in `formal/ctrl_top/mutants_not_killed.txt` [19.3]. `x_cmd_priority` is argued unobservable (the sources never overlap), not proved.
+- **LIMIT** Top-level proofs are bounded (14 cycles; 16 and 26 for three configs) at small parameters, with no unbounded proof and no run at defaults [19.4].
 - **LIMIT** Command-path sequences deeper than about 20 cycles are not covered [17.5].
 - **WEAKENED** The two checks listed in section B (1.6, 1.9).

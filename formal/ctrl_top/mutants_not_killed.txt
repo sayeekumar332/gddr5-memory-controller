@@ -1,0 +1,12 @@
+# Mutants of gddr5_ctrl_top.v that the bounded proofs do NOT kill. Kept out of mutants.txt so `make formal-mutate` stays a clean check of the killed set.
+# Same line format as mutants.txt. Reasons: x_cmd_priority: the init, power and trainer command sources never overlap by design, so the priority is not observable (argued, not proved).
+# power_obs_cmd_wrong, power_en_ignores_init (init NOPs keep obs_valid high, so the manager is never quiet during init; see log 1.10), ref_due_threshold, train_start_no_need, train_start_no_init, train_done_select: the behaviour they change sits deeper than the 14-cycle bound (refresh debt reaching its threshold,
+# a self-refresh exit followed by training, a read followed by a self-refresh entry, init finishing and then power-down). encoder_abi_param: the pin-level encoding is checked in formal/cmd_enc, not at the top.
+x_cmd_priority @@ wire [4:0]  x_cmd   = i_valid ? i_cmd : (p_valid ? p_cmd : t_cmd); @@ wire [4:0]  x_cmd   = t_valid ? t_cmd : (p_valid ? p_cmd : i_cmd); @@ 1
+power_en_ignores_init @@ .en(i_done) @@ .en(1'b1) @@ 1
+power_obs_cmd_wrong @@ .obs_valid(cmd_valid), .obs_cmd(cmd), @@ .obs_valid(cmd_valid), .obs_cmd(5'd1), @@ 1
+ref_due_threshold @@ wire        ref_due = (ref_debt >= PM_DUE_DEBT[4:0]); @@ wire        ref_due = (ref_debt > PM_DUE_DEBT[4:0]); @@ 1
+train_start_no_init @@ .start((need_train || train_req) && i_done) @@ .start(need_train || train_req) @@ 1
+train_start_no_need @@ .start((need_train || train_req) && i_done) @@ .start(train_req && i_done) @@ 1
+train_done_select @@ wire        w_done = (WCK_TRAIN_EN != 0) ? t_done : train_done; @@ wire        w_done = train_done; @@ 1
+encoder_abi_param @@ .HAS_A12A13(HAS_A12A13), .ABI_MAX_LOW(ABI_MAX_LOW)\n    ) u_core @@ .HAS_A12A13(0), .ABI_MAX_LOW(ABI_MAX_LOW)\n    ) u_core @@ 1

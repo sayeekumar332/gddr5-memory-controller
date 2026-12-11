@@ -1,0 +1,37 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+fifo_data_write_dropped @@ in_data({h_write, m_bank, m_row14, m_col7}) @@ in_data({1'b0, m_bank, m_row14, m_col7}) @@ 1
+fifo_data_bank_row_swapped_bits @@ in_data({h_write, m_bank, m_row14, m_col7}) @@ in_data({h_write, m_bank, m_row14, {m_col7[5:0], m_col7[6]}}) @@ 1
+fifo_in_valid_ungated @@ in_valid(h_valid) @@ in_valid(h_valid && !hold) @@ 1
+h_ready_from_core @@ assign h_ready = f_in_ready; @@ assign h_ready = f_in_ready && !c_busy; @@ 1
+h_ready_always @@ assign h_ready = f_in_ready; @@ assign h_ready = 1'b1; @@ 1
+core_write_bit @@ req_write(f_data[25]) @@ req_write(f_data[24]) @@ 1
+core_bank_field @@ req_bank(f_data[24:21]) @@ req_bank(f_data[23:20]) @@ 1
+core_row_field @@ req_row(f_data[20:7]) @@ req_row(f_data[19:6]) @@ 1
+core_col_field @@ req_col(f_data[6:0]) @@ req_col(f_data[7:1]) @@ 1
+core_req_valid @@ req_valid(f_valid) @@ req_valid(f_valid && !c_busy) @@ 1
+fifo_out_ready_swapped @@ out_ready(f_ready) @@ out_ready(1'b1) @@ 1
+busy_no_fifo @@ assign busy = c_busy || f_valid || i_busy || p_busy || t_busy; @@ assign busy = c_busy || i_busy || p_busy || t_busy; @@ 1
+busy_no_core @@ assign busy = c_busy || f_valid || i_busy || p_busy || t_busy; @@ assign busy = f_valid || i_busy || p_busy || t_busy; @@ 1
+busy_no_init @@ assign busy = c_busy || f_valid || i_busy || p_busy || t_busy; @@ assign busy = c_busy || f_valid || p_busy || t_busy; @@ 1
+hold_dropped @@ .hold(hold || p_hold || t_active) @@ .hold(p_hold || t_active) @@ 1
+hold_no_power @@ .hold(hold || p_hold || t_active) @@ .hold(hold || t_active) @@ 1
+hold_no_train @@ .hold(hold || p_hold || t_active) @@ .hold(hold || p_hold) @@ 1
+ref_sync_no_init @@ .ref_sync(!i_done || p_sync) @@ .ref_sync(p_sync) @@ 1
+ref_sync_no_power @@ .ref_sync(!i_done || p_sync) @@ .ref_sync(!i_done) @@ 1
+drain_no_power @@ .drain(p_drain || t_busy) @@ .drain(t_busy) @@ 1
+drain_no_train @@ .drain(p_drain || t_busy) @@ .drain(p_drain) @@ 1
+cke_after_init_host @@ wire c_cke_n = !i_done ? i_cke_n : ((POWER_EN != 0) ? p_cke_n : cke_n_in); @@ wire c_cke_n = !i_done ? i_cke_n : cke_n_in; @@ 1
+cke_before_init_host @@ wire c_cke_n = !i_done ? i_cke_n : ((POWER_EN != 0) ? p_cke_n : cke_n_in); @@ wire c_cke_n = cke_n_in; @@ 1
+cke_ignores_power @@ wire c_cke_n = !i_done ? i_cke_n : ((POWER_EN != 0) ? p_cke_n : cke_n_in); @@ wire c_cke_n = !i_done ? i_cke_n : ((POWER_EN != 0) ? 1'b0 : cke_n_in); @@ 1
+x_valid_no_init @@ wire        x_valid = i_valid || p_valid || t_valid; @@ wire        x_valid = p_valid || t_valid; @@ 1
+x_valid_no_power @@ wire        x_valid = i_valid || p_valid || t_valid; @@ wire        x_valid = i_valid || t_valid; @@ 1
+x_valid_no_train @@ wire        x_valid = i_valid || p_valid || t_valid; @@ wire        x_valid = i_valid || p_valid; @@ 1
+x_cmd_no_power @@ wire [4:0]  x_cmd   = i_valid ? i_cmd : (p_valid ? p_cmd : t_cmd); @@ wire [4:0]  x_cmd   = i_valid ? i_cmd : t_cmd; @@ 1
+x_bank_no_train @@ wire [3:0]  x_bank  = t_valid ? t_bank : i_bank; @@ wire [3:0]  x_bank  = i_bank; @@ 1
+x_addr_no_train @@ wire [13:0] x_addr  = t_valid ? t_addr : i_addr; @@ wire [13:0] x_addr  = i_addr; @@ 1
+power_req_ignores_train @@ .req_pd(pd_req && !t_busy), .req_sr(sr_req && !t_busy) @@ .req_pd(pd_req), .req_sr(sr_req && !t_busy) @@ 1
+power_sr_ignores_train @@ .req_pd(pd_req && !t_busy), .req_sr(sr_req && !t_busy) @@ .req_pd(pd_req && !t_busy), .req_sr(sr_req) @@ 1
+power_idle_wrong @@ .all_idle(c_all_idle), .obs_valid(cmd_valid) @@ .all_idle(1'b1), .obs_valid(cmd_valid) @@ 1
+train_idle_ignores_pm @@ .all_idle(c_all_idle && (!p_busy || need_train)) @@ .all_idle(c_all_idle) @@ 1
+train_idle_ignores_core @@ .all_idle(c_all_idle && (!p_busy || need_train)) @@ .all_idle(!p_busy || need_train) @@ 1
+map_xor_unconnected @@ .XOR_BANK(MAP_XOR) @@ .XOR_BANK(0) @@ 1

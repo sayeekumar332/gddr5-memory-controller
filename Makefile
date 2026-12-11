@@ -40,6 +40,7 @@ FORMAL_WCK_TRAIN_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_f $(addprefix reach_
 FORMAL_POWER_TASKS := prove_a prove_b prove_c prove_d prove_e prove_f $(addprefix reach_,1 2 3 4 5 6 7)
 FORMAL_INIT_TASKS := prove_a prove_b prove_c prove_d prove_e $(addprefix reach_,1 2 3 4 5)
 FORMAL_SCHED_TASKS := prove_a prove_b $(addprefix reach_,1 2 3 4 5 6)
+FORMAL_CTRL_TOP_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_f bmc_g bmc_h bmc_i $(addprefix reach_,1 2 3 4 5 6 7 8 9)
 FORMAL_CTRL_CORE_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_p bmc_q bmc_r bmc_s bmc_t bmc_u bmc_v bmc_w bmc_x bmc_y bmc_z $(addprefix reach_,1 2 3 4 5 6 7 8 9)
 FORMAL_TIMING_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d bmc_e prove_e bmc_f $(addprefix reach_,1 2 3 4 5 6 7 8 9 10 11)
 formal:
@@ -57,6 +58,7 @@ formal:
 	cd formal/init && for t in $(FORMAL_INIT_TASKS); do sby -f init.sby $$t || exit 1; done
 	cd formal/sched && for t in $(FORMAL_SCHED_TASKS); do sby -f sched.sby $$t || exit 1; done
 	cd formal/ctrl_core && for t in $(FORMAL_CTRL_CORE_TASKS); do sby -f ctrl_core.sby $$t || exit 1; done
+	cd formal/ctrl_top && for t in $(FORMAL_CTRL_TOP_TASKS); do sby -f ctrl_top.sby $$t || exit 1; done
 
 formal-mutate:
 	formal/refresh_ab/mutate.sh
@@ -73,6 +75,7 @@ formal-mutate:
 	python3 formal/mutate.py formal/init rtl/gddr5_init.v formal/init/init.sby formal/init/gddr5_init_formal.v prove_a,prove_c,prove_d,prove_b,prove_e formal/init/mutants.txt
 	python3 formal/mutate.py formal/sched rtl/gddr5_sched.v formal/sched/sched.sby formal/sched/gddr5_sched_formal.v prove_a,prove_b formal/sched/mutants.txt
 	python3 formal/mutate.py formal/ctrl_core rtl/gddr5_ctrl_core.v formal/ctrl_core/ctrl_core.sby formal/ctrl_core/gddr5_ctrl_core_formal.v bmc_b,bmc_r,bmc_x,bmc_z,bmc_u,bmc_v,bmc_w,bmc_y,bmc_q,bmc_t,bmc_s,bmc_c,bmc_a,bmc_d,bmc_p formal/ctrl_core/mutants.txt
+	python3 formal/mutate.py formal/ctrl_top rtl/gddr5_ctrl_top.v formal/ctrl_top/ctrl_top.sby formal/ctrl_top/gddr5_ctrl_top_formal.v bmc_a,bmc_c,bmc_d,bmc_f,bmc_e,bmc_h,bmc_g,bmc_i,bmc_b formal/ctrl_top/mutants.txt
 
 lint:
 	@for f in $(RTL_FILES); do \
