@@ -1,0 +1,88 @@
+[tasks]
+bmc_a   bmc cfga
+bmc_b   bmc cfgb
+bmc_c   bmc cfgc
+bmc_d   bmc cfgd
+bmc_e   bmc cfge
+bmc_f   bmc cfgf
+bmc_g   bmc cfgg
+bmc_h   bmc cfgh
+bmc_i   bmc cfgi
+reach_1 reach cfga reachk1
+reach_2 reach cfga reachk2
+reach_3 reach cfga reachk3
+reach_4 reach cfga reachk4
+reach_5 reach cfga reachk5
+reach_6 reach cfga reachk6
+reach_7 reach cfgc reachk7
+reach_8 reach cfgd reachk8
+reach_9 reach cfge reachk9
+
+[options]
+bmc: mode bmc
+bmc: depth 14
+bmc: aigsmt none
+reach: mode bmc
+reach: depth 14
+reach: expect fail
+reach: aigsmt none
+reach_7: depth 26
+bmc_c: depth 26
+bmc_g: depth 22
+
+[engines]
+abc bmc3
+
+[script]
+read_verilog -formal gddr5_ctrl_top.v
+read_verilog -formal gddr5_addr_map.v
+read_verilog -formal gddr5_req_fifo.v
+read_verilog -formal gddr5_ctrl_core.v
+read_verilog -formal gddr5_sched.v
+read_verilog -formal gddr5_bank_fsm.v
+read_verilog -formal gddr5_timing.v
+read_verilog -formal gddr5_act_window.v
+read_verilog -formal gddr5_cmd_enc.v
+read_verilog -formal gddr5_refresh_ab.v
+read_verilog -formal gddr5_init.v
+read_verilog -formal gddr5_power.v
+read_verilog -formal gddr5_wck_train.v
+read_verilog -formal gddr5_wck_ch.v
+read_verilog -formal gddr5_ctrl_top_formal.v
+cfga: chparam -set REFRESH_EN 0 gddr5_ctrl_top_formal
+cfgb: chparam -set MAP_XOR 1 -set AUTO_PRECHARGE 1 -set MAP_MODE 0 -set FIFO_DEPTH 1 gddr5_ctrl_top_formal
+cfgc: chparam -set INIT_EN 1 -set REFRESH_EN 1 gddr5_ctrl_top_formal
+cfgd: chparam -set POWER_EN 1 -set REFRESH_EN 1 gddr5_ctrl_top_formal
+cfgf: chparam -set POWER_EN 1 -set PDP 1 gddr5_ctrl_top_formal
+cfgg: chparam -set WCK_TRAIN_EN 1 -set REFRESH_EN 0 -set TRP 1 gddr5_ctrl_top_formal
+cfgh: chparam -set POWER_EN 1 -set WCK_TRAIN_EN 1 -set REFRESH_EN 0 -set ENT_OPS 48'h010010010010 gddr5_ctrl_top_formal
+cfgi: chparam -set INIT_EN 1 -set POWER_EN 1 -set REFRESH_EN 0 gddr5_ctrl_top_formal
+cfge: chparam -set WCK_TRAIN_EN 1 -set REFRESH_EN 1 -set ENT_OPS 48'h010010010010 gddr5_ctrl_top_formal
+reachk1: chparam -set REACH 1 gddr5_ctrl_top_formal
+reachk2: chparam -set REACH 2 gddr5_ctrl_top_formal
+reachk3: chparam -set REACH 3 gddr5_ctrl_top_formal
+reachk4: chparam -set REACH 4 gddr5_ctrl_top_formal
+reachk5: chparam -set REACH 5 gddr5_ctrl_top_formal
+reachk6: chparam -set REACH 6 gddr5_ctrl_top_formal
+reachk7: chparam -set REACH 7 gddr5_ctrl_top_formal
+reachk8: chparam -set REACH 8 gddr5_ctrl_top_formal
+reachk9: chparam -set REACH 9 gddr5_ctrl_top_formal
+prep -top gddr5_ctrl_top_formal
+
+[files]
+../../rtl/gddr5_cmds.vh
+../../rtl/gddr5_ctrl_top.v
+../../rtl/gddr5_addr_map.v
+../../rtl/gddr5_req_fifo.v
+../../rtl/gddr5_ctrl_core.v
+../../rtl/gddr5_sched.v
+../../rtl/gddr5_bank_fsm.v
+../../rtl/gddr5_timing.v
+../../rtl/gddr5_act_window.v
+../../rtl/gddr5_cmd_enc.v
+../../rtl/gddr5_refresh_ab.v
+../../rtl/gddr5_init.v
+../../rtl/gddr5_power.v
+../../rtl/gddr5_wck_train.v
+../../rtl/gddr5_wck_ch.v
+gddr5_ctrl_top_formal.v
