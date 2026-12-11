@@ -9,7 +9,7 @@ on:
 jobs:
   formal-fast:
     name: formal-fast
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # apt has Yosys 0.33, the version the proofs were developed with
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
