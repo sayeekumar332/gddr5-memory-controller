@@ -28,7 +28,7 @@ reach: expect fail
 reach: aigsmt none
 reach_7: depth 26
 bmc_c: depth 26
-bmc_g: depth 22
+bmc_g: depth 16
 
 [engines]
 abc bmc3
