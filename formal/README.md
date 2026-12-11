@@ -20,18 +20,25 @@ ports against a small specification model.
 | `gddr5_init` | `init/gddr5_init_formal.v` | `init/init.sby` |
 | `gddr5_sched` | `sched/gddr5_sched_formal.v` | `sched/sched.sby` |
 | `gddr5_ctrl_core` | `ctrl_core/gddr5_ctrl_core_formal.v` | `ctrl_core/ctrl_core.sby` |
+| `gddr5_ctrl_top` | `ctrl_top/gddr5_ctrl_top_formal.v` | `ctrl_top/ctrl_top.sby` |
 
 ## Run
 
 ```
-make formal          # all proof tasks, about ten minutes
-make formal-mutate   # the mutation check of the proofs
+make formal-fast     # every module proof except ctrl_core and ctrl_top, about 20 minutes on one core
+make formal          # all proof tasks, including ctrl_core and ctrl_top (hours)
+make formal-mutate   # the mutation check of the proofs (hours)
 ```
 
 Needs `sby`, `yosys`, `yosys-smtbmc`, `yosys-abc` and `z3` on the PATH. The
 SymbiYosys version must match the Yosys version: the runs recorded here used
 Yosys 0.33 with the `yosys-0.33` tag of SymbiYosys and z3 5.5. A newer SymbiYosys
 with Yosys 0.33 stops with a `KeyError: 'asserts'` after the PDR engine returns.
+Yosys 0.52 is not used: its AIGER export rejects the undefined bits that indexed part-selects leave behind.
+
+CI (`.github/workflows/formal-ci.yml`) runs `make formal-fast` on Ubuntu 24.04 (apt Yosys 0.33, the matching
+SymbiYosys tag, z3-solver 5.5.0), one job per module, on every pull request. `ctrl_core` and `ctrl_top` are not
+in CI because they take hours.
 
 ## What is proved: `gddr5_refresh_ab`
 
@@ -603,6 +610,7 @@ priority cannot be seen.
 
 ## Mutation check
 
-`formal/refresh_ab/mutate.sh` edits a scratch copy of the RTL (never the
-repository file), runs the proofs and reports whether any proof fails. See the
-last run in `docs/verification-log.md`.
+`formal/mutate.py` edits a scratch copy of the RTL (never the repository file), re-runs the proofs
+and reports which mutants no proof kills. Each module's mutants are in its `mutants.txt`; mutants
+that the proofs do not kill are listed with the reason (for the top: `ctrl_top/mutants_not_killed.txt`).
+`make formal-mutate` runs them all. The results are recorded in `docs/verification-log.md`.
