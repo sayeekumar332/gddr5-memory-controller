@@ -33,7 +33,12 @@ jobs:
       - name: Install Yosys, Z3 and SymbiYosys
         run: |
           sudo apt-get update
-          sudo apt-get install -y yosys z3
+          sudo apt-get install -y yosys
+          # The Z3 in Ubuntu 24.04 (4.8.12) left the smtbmc proofs hanging; use the version they were developed with.
+          python3 -m pip install --user --break-system-packages z3-solver==5.5.0.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          z3 --version
           yosys -V
           # SymbiYosys must match the installed Yosys (older SymbiYosys calls read_ilang,
           # which newer Yosys removed), so take the tag with the same version.
