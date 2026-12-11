@@ -18,7 +18,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y yosys z3
           yosys -V
-          git clone --depth 1 --branch yosys-0.33 https://github.com/YosysHQ/sby.git "$RUNNER_TEMP/sby"
+          # SymbiYosys must match the installed Yosys (older SymbiYosys calls read_ilang,
+          # which newer Yosys removed), so take the tag with the same version.
+          YV=$(yosys -V | awk '{print $2}')
+          echo "Yosys $YV"
+          git clone --depth 1 --branch "yosys-$YV" https://github.com/YosysHQ/sby.git "$RUNNER_TEMP/sby" \
+            || git clone --depth 1 https://github.com/YosysHQ/sby.git "$RUNNER_TEMP/sby"
           sudo make -C "$RUNNER_TEMP/sby" install
           sby --help | head -1
       - name: Module proofs (every module except the command path and the top)
