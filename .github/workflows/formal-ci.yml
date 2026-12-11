@@ -1,0 +1,64 @@
+name: formal-ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  formal-module:
+    name: formal-module (${{ matrix.module }})
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - refresh_ab
+          - bank_fsm
+          - act_window
+          - timing
+          - req_fifo
+          - cmd_enc
+          - wck_ch
+          - addr_map
+          - refresh_pb
+          - wck_train
+          - power
+          - init
+          - sched
+    runs-on: ubuntu-24.04  # apt has Yosys 0.33, the version the proofs were developed with
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Yosys, Z3 and SymbiYosys
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys
+          # The Z3 in Ubuntu 24.04 (4.8.12) left the smtbmc proofs hanging; use the version they were developed with.
+          python3 -m pip install --user --break-system-packages z3-solver==5.5.0.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          z3 --version
+          yosys -V
+          # SymbiYosys must match the installed Yosys (older SymbiYosys calls read_ilang,
+          # which newer Yosys removed), so take the tag with the same version.
+          YV=$(yosys -V | awk '{print $2}')
+          echo "Yosys $YV"
+          git clone --depth 1 --branch "yosys-$YV" https://github.com/YosysHQ/sby.git "$RUNNER_TEMP/sby" \
+            || git clone --depth 1 https://github.com/YosysHQ/sby.git "$RUNNER_TEMP/sby"
+          sudo make -C "$RUNNER_TEMP/sby" install
+          sby --help | head -1
+      - name: Module proofs
+        run: make formal-fast-${{ matrix.module }}
+
+  # One check to require in branch protection: it passes only when every module job passed.
+  formal-fast:
+    name: formal-fast
+    needs: formal-module
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All module proofs passed
+        run: |
+          echo "module jobs: ${{ needs.formal-module.result }}"
+          test "${{ needs.formal-module.result }}" = "success"

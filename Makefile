@@ -208,3 +208,37 @@ cocotb:
 clean:
 	rm -rf $(BUILD)
 	$(MAKE) -C tests_cocotb clean
+
+# Every module proof except the whole command path (gddr5_ctrl_core) and the host-facing top
+# (gddr5_ctrl_top), which need hours. `make formal-fast` runs them in turn; CI runs one
+# `formal-fast-<module>` per job. `make formal` runs everything.
+FAST_MODS := refresh_ab bank_fsm act_window timing req_fifo cmd_enc wck_ch addr_map refresh_pb wck_train power init sched
+.PHONY: formal-fast $(addprefix formal-fast-,$(FAST_MODS))
+formal-fast: $(addprefix formal-fast-,$(FAST_MODS))
+
+formal-fast-refresh_ab:
+	cd formal/refresh_ab && for t in $(FORMAL_REFRESH_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
+formal-fast-bank_fsm:
+	cd formal/bank_fsm && for t in $(FORMAL_BANK_FSM_TASKS); do sby -f bank_fsm.sby $$t || exit 1; done
+formal-fast-act_window:
+	cd formal/act_window && for t in $(FORMAL_ACT_WINDOW_TASKS); do sby -f act_window.sby $$t || exit 1; done
+formal-fast-timing:
+	cd formal/timing && for t in $(FORMAL_TIMING_TASKS); do sby -f timing.sby $$t || exit 1; done
+formal-fast-req_fifo:
+	cd formal/req_fifo && for t in $(FORMAL_REQ_FIFO_TASKS); do sby -f req_fifo.sby $$t || exit 1; done
+formal-fast-cmd_enc:
+	cd formal/cmd_enc && for t in $(FORMAL_CMD_ENC_TASKS); do sby -f cmd_enc.sby $$t || exit 1; done
+formal-fast-wck_ch:
+	cd formal/wck_ch && for t in $(FORMAL_WCK_CH_TASKS); do sby -f wck_ch.sby $$t || exit 1; done
+formal-fast-addr_map:
+	cd formal/addr_map && for t in $(FORMAL_ADDR_MAP_TASKS); do sby -f addr_map.sby $$t || exit 1; done
+formal-fast-refresh_pb:
+	cd formal/refresh_pb && for t in $(FORMAL_REFRESH_PB_TASKS); do sby -f refresh_pb.sby $$t || exit 1; done
+formal-fast-wck_train:
+	cd formal/wck_train && for t in $(FORMAL_WCK_TRAIN_TASKS); do sby -f wck_train.sby $$t || exit 1; done
+formal-fast-power:
+	cd formal/power && for t in $(FORMAL_POWER_TASKS); do sby -f power.sby $$t || exit 1; done
+formal-fast-init:
+	cd formal/init && for t in $(FORMAL_INIT_TASKS); do sby -f init.sby $$t || exit 1; done
+formal-fast-sched:
+	cd formal/sched && for t in $(FORMAL_SCHED_TASKS); do sby -f sched.sby $$t || exit 1; done
