@@ -61,7 +61,7 @@ formal:
 	cd formal/ctrl_top && for t in $(FORMAL_CTRL_TOP_TASKS); do sby -f ctrl_top.sby $$t || exit 1; done
 
 formal-mutate:
-	formal/refresh_ab/mutate.sh
+	python3 formal/mutate.py formal/refresh_ab rtl/gddr5_refresh_ab.v formal/refresh_ab/refresh_ab.sby formal/refresh_ab/gddr5_refresh_ab_formal.v prove_a,prove_b,coop formal/refresh_ab/mutants.txt
 	python3 formal/mutate.py formal/bank_fsm rtl/gddr5_bank_fsm.v formal/bank_fsm/bank_fsm.sby formal/bank_fsm/gddr5_bank_fsm_formal.v prove_a,prove_b,prove_c,prove_d formal/bank_fsm/mutants.txt
 	python3 formal/mutate.py formal/act_window rtl/gddr5_act_window.v formal/act_window/act_window.sby formal/act_window/gddr5_act_window_formal.v prove_a,prove_b,prove_c,prove_d formal/act_window/mutants.txt
 	python3 formal/mutate.py formal/timing rtl/gddr5_timing.v formal/timing/timing.sby formal/timing/gddr5_timing_formal.v prove_a,prove_b,prove_c,prove_d,prove_e,bmc_f formal/timing/mutants.txt
