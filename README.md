@@ -51,7 +51,7 @@ The JEDEC standard is not included in this repository. Download JESD212C.01 (*GD
 
 ## Toolchain (all open source)
 
-Icarus Verilog, Verilator, cocotb, pyuvm, cocotb-coverage, Yosys, SymbiYosys, OpenSTA, OpenLane 2 (CI only). RTL is Verilog-2005 (`iverilog -g2005`). The formal flow needs Yosys, SymbiYosys and Z3 (see `formal/README.md`); there is no setup script. Synthesis and OpenSTA are not used yet.
+Used now: Icarus Verilog, Verilator, cocotb, pyuvm, cocotb-coverage, Yosys, SymbiYosys, Z3. Planned: OpenSTA. RTL is Verilog-2005 (`iverilog -g2005`). The formal flow needs Yosys, SymbiYosys and Z3 (see `formal/README.md`); there is no setup script.
 
 ## Workflow
 
