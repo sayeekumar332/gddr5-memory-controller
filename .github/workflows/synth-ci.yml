@@ -26,7 +26,7 @@ jobs:
           yosys -V
       - name: Synthesis, latch check, equivalence with the RTL
         run: synth/synth.sh ${{ matrix.cfg }}
-      - name: Map to Nangate45 (no timing: OpenSTA is not installed in CI)
+      - name: "Map to Nangate45 (no timing, OpenSTA is not installed in CI)"
         run: synth/map.sh ${{ matrix.cfg }}
       - name: Gate-level simulation (pyuvm closure on both netlists)
         run: synth/gatesim.sh ${{ matrix.cfg }}
