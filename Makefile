@@ -18,7 +18,7 @@ CORE_W32   := -Pgddr5_ctrl_core.TRCDRD=2 -Pgddr5_ctrl_core.TRCDWR=2 -Pgddr5_ctrl
 
 TOP_SMALL := -Pgddr5_ctrl_top.TRCDRD=4 -Pgddr5_ctrl_top.TRCDWR=3 -Pgddr5_ctrl_top.TRAS=8 -Pgddr5_ctrl_top.TRC=14 -Pgddr5_ctrl_top.TRP=4 -Pgddr5_ctrl_top.TRTP=2 -Pgddr5_ctrl_top.TW2PRE=6 -Pgddr5_ctrl_top.TRFCPB=10 -Pgddr5_ctrl_top.TRRDS=2 -Pgddr5_ctrl_top.TRRDL=3 -Pgddr5_ctrl_top.TFAW=10 -Pgddr5_ctrl_top.T32AW=100 -Pgddr5_ctrl_top.TCCDS=2 -Pgddr5_ctrl_top.TCCDL=4 -Pgddr5_ctrl_top.TW2RS=6 -Pgddr5_ctrl_top.TW2RL=8 -Pgddr5_ctrl_top.TRTW=5 -Pgddr5_ctrl_top.TPPD=2
 
-.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-mutate
+.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-mutate synth synth-map gatesim
 
 all: check-timeouts lint sim cocotb
 
@@ -127,6 +127,15 @@ pyuvm:
 # Mutation check of the pyuvm environment (about 15 minutes).
 pyuvm-mutate:
 	python3 tests_pyuvm/mutate.py
+
+# Synthesis checks (Yosys, OpenSTA); see synth/README.md. Not part of `make all`.
+SYNTH_CFGS := $(shell grep -v '^\#' synth/configs.txt | cut -d'|' -f1 | tr -d ' ')
+synth:
+	for c in $(SYNTH_CFGS); do synth/synth.sh $$c || exit 1; done
+synth-map:
+	for c in $(SYNTH_CFGS); do synth/map.sh $$c || exit 1; done
+gatesim:
+	for c in $(SYNTH_CFGS); do synth/gatesim.sh $$c || exit 1; done
 
 cocotb:
 	$(MAKE) -C tests_cocotb DUT=cmd_enc
