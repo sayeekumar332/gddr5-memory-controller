@@ -1,0 +1,18 @@
+# name @@ old text @@ new text @@ occurrence (1-based)
+overdue_gt @@ if (r_debt >= MAX_DEBT) err_overdue <= 1'b1; @@ if (r_debt > MAX_DEBT) err_overdue <= 1'b1; @@ 1
+rfc_load_minus2 @@ wire [15:0] ld_rfc = (TRFC > 1) ? (TRFC - 1) : 16'd0; @@ wire [15:0] ld_rfc = (TRFC > 1) ? (TRFC - 2) : 16'd0; @@ 1
+rp_load_no_minus1 @@ wire [15:0] ld_rp  = (TRP  > 1) ? (TRP  - 1) : 16'd0; @@ wire [15:0] ld_rp  = (TRP  > 1) ? (TRP) : 16'd0; @@ 1
+valid_needs_debt_gt1 @@ assign ref_valid    = (r_debt != 5'd0) && all_idle && gates_open; @@ assign ref_valid    = (r_debt > 5'd1) && all_idle && gates_open; @@ 1
+valid_ignores_rp @@ wire gates_open = (c_rfc == 16'd0) && (c_rp == 16'd0); @@ wire gates_open = (c_rfc == 16'd0); @@ 1
+valid_ignores_rfc @@ wire gates_open = (c_rfc == 16'd0) && (c_rp == 16'd0); @@ wire gates_open = (c_rp == 16'd0); @@ 1
+valid_ignores_idle @@ assign ref_valid    = (r_debt != 5'd0) && all_idle && gates_open; @@ assign ref_valid    = (r_debt != 5'd0) && gates_open; @@ 1
+urgent_gt @@ assign ref_urgent   = (r_debt >= URGENT_DEBT); @@ assign ref_urgent   = (r_debt > URGENT_DEBT); @@ 1
+need_pre_inverted @@ assign ref_need_pre = ref_urgent && !all_idle; @@ assign ref_need_pre = ref_urgent && all_idle; @@ 1
+sync_keeps_debt @@ r_debt <= 5'd0; @@ r_debt <= r_debt; @@ 1
+timer_ignores_sync @@ c_timer <= (tick || ref_sync) ? (TREFI - 1) : (c_timer - 16'd1); @@ c_timer <= (tick) ? (TREFI - 1) : (c_timer - 16'd1); @@ 1
+take_ignores_valid @@ wire take = ref_ack && ref_valid; @@ wire take = ref_ack; @@ 1
+decrement_by_2 @@ r_debt <= r_debt - 5'd1; @@ r_debt <= r_debt - 5'd2; @@ 1
+busy_off_by_one @@ assign ref_busy     = (c_rfc != 16'd0); @@ assign ref_busy     = (c_rfc > 16'd1); @@ 1
+timer_reload_long @@ c_timer <= (tick || ref_sync) ? (TREFI - 1) : (c_timer - 16'd1); @@ c_timer <= (tick || ref_sync) ? (TREFI) : (c_timer - 16'd1); @@ 1
+pre_gate_needs_idle @@ if (pre_ack)                    c_rp <= ld_rp; @@ if (pre_ack && all_idle) c_rp <= ld_rp; @@ 1
+err_ack_wrong_cond @@ if (ref_ack && !ref_valid) err_ack <= 1'b1; @@ if (ref_ack && !all_idle) err_ack <= 1'b1; @@ 1
