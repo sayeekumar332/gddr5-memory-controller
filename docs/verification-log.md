@@ -166,7 +166,18 @@ The top was checked with a separate address map, a model queue of accepted reque
 - 20.2 Mutation check with the 36 wiring mutants of the formal proof: 15 killed, 21 survive. Every survivor is in init, power-down, self-refresh or training behaviour, or in their interaction with the host path. The environment does not drive those features (INIT, power and training are off in the tested configs), so these survivors are a stimulus gap, not a checker proof. The formal proof of the top covers them (section 19).
 - 20.3 Limits: one host agent; no init, power or training stimulus; no data path; no DRAM model; Icarus only; not in CI yet.
 
-## 21. Notes
+## 21. Synthesis checks (2026-12-14)
+
+`synth/` synthesizes four configurations with Yosys, proves each generic netlist equivalent to the RTL, maps it to Nangate45, times it with OpenSTA and runs the pyuvm closure test on the generic and the mapped netlists (results in `synth/README.md`).
+
+- 21.1 `equiv_induct` first left 111 unproven cells. Cause: Yosys FSM recoding changed the bank state encodings (**TOOL**); fixed with `synth -nofsm`.
+- 21.2 Two cells were still unproven (`all_idle`). Cause: wires with no load in the top default (power block off) are removed in the netlist, so there was nothing to compare (**TEST**, in the flow); the RTL side is now cleaned with `opt_clean -purge` before the comparison. The core alone had no unproven cells.
+- 21.3 Mapping failed `check -assert` with undriven wires until the library cells were read as black boxes (`read_liberty -lib`) (**TOOL**).
+- 21.4 The first timing run showed -34.5 ns at 2 ns: ABC had inserted no buffers and one flip-flop drove a very large fanout. With an ABC driving-cell and load constraint the same design needs about 6 ns (**TOOL**).
+- 21.5 The pyuvm BFM read DUT parameters from the simulator, which a netlist does not have. It now falls back to the RTL defaults plus `NETLIST_PARAMS` (**TEST**).
+- 21.6 Result: all four configurations pass the checks; `hynix_full` and `core_default` do not meet the arbitrary 7.0 ns period (-0.12 ns and -0.55 ns). Limits are in `synth/README.md`.
+
+## 22. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.
 - Mutation counts: the refresh scheduler proofs were checked with 17 mutants of `gddr5_refresh_ab.v`, all killed; the bank FSM proofs with 24 mutants, all killed (one more was equivalent); the activate window proofs with 10 mutants, all killed (one more was equivalent); the timing tracker proofs with 21 mutants, all killed (20 by the unbounded proofs, one by the bounded run `bmc_f`); the request FIFO proofs with 16 mutants, all killed; the command encoder proofs with 32 mutants, all killed; the WCK channel proofs with 35 mutants, all killed (two more were equivalent); the address map proofs with 15 mutants, all killed; the per-bank refresh proofs with 33 mutants, all killed (one more was equivalent); the WCK training sequencer proofs with 39 mutants, 38 killed and one surviving (see section 13); the power manager proofs with 47 mutants, all killed; the power-up sequencer proofs with 37 mutants, all killed; the command scheduler proofs with 35 mutants, all killed; the whole command path proofs with 38 mutants, 37 killed and one surviving (see section 17); the power top-level wiring run covered 8 mutants plus one re-run on the second config; the training sequencer run covered 36 mutants (3 equivalent); the training integration run covered 25 mutants, of which 7 survived the first time (table 3.8) and all non-equivalent ones are now caught.

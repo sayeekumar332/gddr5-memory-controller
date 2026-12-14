@@ -1,0 +1,5 @@
+# name | top module | parameters (name=value, decimal values only)
+top_default | gddr5_ctrl_top |
+top_xor_ap  | gddr5_ctrl_top | MAP_XOR=1 AUTO_PRECHARGE=1 FIFO_DEPTH=4
+hynix_full  | gddr5_h5gq2h24afr | INIT_EN=1 POWER_EN=1 WCK_TRAIN_EN=1 PM_TRAIN_EN=1 PM_TRAIN_PD=1
+core_default | gddr5_ctrl_core |
