@@ -24,6 +24,7 @@ Top: `rtl/gddr5_ctrl_top.v` (host request interface, address map, request FIFO, 
 | cocotb with independent Python models | `tests_cocotb/` | `make cocotb` |
 | pyuvm: scoreboard, functional coverage, mutation check | `tests_pyuvm/` | `make pyuvm`, `make pyuvm-mutate` |
 | Formal proofs (SymbiYosys), bounded, plus mutation checks | `formal/` | `make formal-fast`, `make formal` |
+| Requirement-to-test traceability (58 requirements, links checked) | `traceability/`, `docs/traceability.md` | `make trace-check` |
 | Verilator lint | `rtl/` | `make lint` |
 | Synthesis (Yosys), netlist equivalence, Nangate45 mapping, OpenSTA, gate-level simulation | `synth/` | `make synth`, `make synth-map`, `make gatesim` |
 
@@ -31,7 +32,7 @@ CI runs structure, lint and simulation, branch-name, the fast formal proofs and 
 
 ## Not done yet
 
-Data paths, PHY and DRAM behavioural model, requirement-to-test traceability matrix, timing at a realistic clock and place and route, the unbounded formal proofs, pyuvm stimulus for init, power and training.
+Data paths, PHY and DRAM behavioural model, timing at a realistic clock and place and route, the unbounded formal proofs, pyuvm stimulus for init, power and training.
 
 ## Reference
 
