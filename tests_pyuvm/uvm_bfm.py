@@ -5,6 +5,7 @@ and `abi_enable`, waits 1 ns for the outputs to settle, samples them, and publis
 `CycleTxn` to every registered listener. The driver and the monitor never touch the pins.
 """
 
+import os, re
 import random
 from dataclasses import dataclass
 
@@ -36,6 +37,23 @@ class CycleTxn:
         return bool(self.h_valid and self.ready)
 
 
+def _netlist_param(name):
+    """Parameter value for a gate-level netlist, where the parameters are gone.
+
+    The value is the default in rtl/gddr5_ctrl_top.v unless NETLIST_PARAMS ("NAME=value ...",
+    decimal) overrides it; NETLIST_PARAMS must list every parameter the netlist was built with
+    that differs from the default.
+    """
+    over = dict(p.split("=") for p in os.environ.get("NETLIST_PARAMS", "").split())
+    if name in over:
+        return int(over[name])
+    rtl = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rtl", "gddr5_ctrl_top.v")
+    m = re.search(r"parameter\s+%s\s*=\s*(\d+)" % re.escape(name), open(rtl).read())
+    if not m:
+        raise AttributeError("no value for parameter " + name)
+    return int(m.group(1))
+
+
 class TopBfm:
     def __init__(self, dut):
         self.dut = dut
@@ -58,7 +76,10 @@ class TopBfm:
             return dut
 
     def param(self, name):
-        return int(getattr(self.cp, name).value)
+        try:
+            return int(getattr(self.cp, name).value)
+        except AttributeError:
+            return _netlist_param(name)      # a netlist has no parameters (see _netlist_param)
 
     def configure(self, seed=0, p_hold_start=0.0, hold_len=8):
         self.rng = random.Random(seed)
