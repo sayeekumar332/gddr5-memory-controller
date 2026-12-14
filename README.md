@@ -27,7 +27,7 @@ Top: `rtl/gddr5_ctrl_top.v` (host request interface, address map, request FIFO, 
 | Verilator lint | `rtl/` | `make lint` |
 | Synthesis (Yosys), netlist equivalence, Nangate45 mapping, OpenSTA, gate-level simulation | `synth/` | `make synth`, `make synth-map`, `make gatesim` |
 
-CI runs structure, lint and simulation, branch-name, the fast formal proofs and the synthesis checks (not timing) on every pull request. The formal proofs are bounded and use small parameters; `formal/README.md` lists what each proof covers and which mutants it does not kill. The pyuvm environment kills 15 of the 36 top-level wiring mutants; the survivors are in init, power and training logic it does not stimulate (`docs/verification-log.md`, section 20).
+CI runs structure, lint and simulation, branch-name, the fast formal proofs and the synthesis checks (no timing) on every pull request. The pyuvm environment and its mutation check run locally (`make pyuvm`), not in CI; OpenSTA timing is local too. The formal proofs are bounded and use small parameters; `formal/README.md` lists what each proof covers and which mutants it does not kill. The pyuvm environment kills 15 of the 36 top-level wiring mutants; the survivors are in init, power and training logic it does not stimulate (`docs/verification-log.md`, section 20).
 
 ## Not done yet
 
