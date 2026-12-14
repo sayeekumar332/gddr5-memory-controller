@@ -22,6 +22,8 @@ jobs:
           iverilog -V | head -1
           verilator --version
           python3 -c "import importlib.metadata as m; print('cocotb', m.version('cocotb'))"
+      - name: Traceability links and generated table
+        run: make trace-check
       - name: Lint (Verilator, Verilog-2005)
         run: make lint
       - name: Verilog testbenches (Icarus, -g2005)
