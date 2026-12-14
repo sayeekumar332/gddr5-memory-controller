@@ -11,6 +11,7 @@
 | [../rtl/gddr5_power_README.md](../rtl/gddr5_power_README.md) | 1.0 | Module specification for the power-down and self-refresh manager |
 | [../rtl/gddr5_refresh_ab_README.md](../rtl/gddr5_refresh_ab_README.md) | 1.0 | Module specification for the all-bank REFRESH scheduler |
 | [devices/sk-hynix-h5gq2h24afr.md](devices/sk-hynix-h5gq2h24afr.md) | 1.0 | SK hynix H5GQ2H24AFR profile: datasheet timings, derived cycle counts, differences from JEDEC defaults, open items |
+| [traceability.md](traceability.md) | generated | Requirement-to-test traceability: each requirement linked to the tests and proofs that exercise it |
 | [verification-log.md](verification-log.md) | 1.0 | Mismatches found by tests and mutation runs, their causes and corrections |
 | [../formal/README.md](../formal/README.md) | 1.0 | Formal proofs: what each module proof covers, mutation results, how to run |
 | [../tests_pyuvm/README.md](../tests_pyuvm/README.md) | 1.0 | pyuvm environment on the top: files, results, limits |
@@ -18,6 +19,6 @@
 | [verification-issues-log.md](verification-issues-log.md) | 1.0 | Index of verification problems by kind and how they were resolved |
 | [formal-frontend-log.md](formal-frontend-log.md) | 1.0 | Why the classic Yosys front end was used for the formal flow |
 
-Planned: `spec_trace.md` (section-by-section traceability), `training_algorithm.md`, `verification_plan.md`.
+Planned: `training_algorithm.md`, `verification_plan.md`.
 
 The JEDEC standard JESD212C.01 is not included; download it from jedec.org.
