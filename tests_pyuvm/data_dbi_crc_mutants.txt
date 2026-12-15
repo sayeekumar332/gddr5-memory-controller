@@ -1,0 +1,33 @@
+# file: gddr5_datapath.v
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+dbi_bus_threshold @@ dbi_bus[t*32 + l*8 +: 8] = (z > 4) ? ~b : b; @@ dbi_bus[t*32 + l*8 +: 8] = (z >= 4) ? ~b : b; @@ 1
+dbi_n_threshold @@ dbi_n[t*4 + l] = !(z > 4); @@ dbi_n[t*4 + l] = !(z >= 4); @@ 1
+dbi_n_polarity @@ dbi_n[t*4 + l] = !(z > 4); @@ dbi_n[t*4 + l] = (z > 4); @@ 1
+dbi_dec_polarity @@ n[t*4 + l] ? bus[t*32 + l*8 +: 8] : ~bus[t*32 + l*8 +: 8] @@ n[t*4 + l] ? ~bus[t*32 + l*8 +: 8] : bus[t*32 + l*8 +: 8] @@ 1
+wdbi_ignored @@ wire [DW-1:0] e_bus = WDBI ? @@ wire [DW-1:0] e_bus = 1'b0 ? @@ 1
+wdbi_pins_ignored @@ wire [31:0]   e_dbi = WDBI ? dbi_n(wd[0]) : 32'hFFFFFFFF; @@ wire [31:0]   e_dbi = 32'hFFFFFFFF; @@ 1
+write_dbi_second_half_stuck @@ hb <= wb[WL][31:16]; @@ hb <= wb[WL][15:0]; @@ 1
+read_dbi_halves_swapped @@ {dq_rdbi, r_lob} : 32'hFFFFFFFF; @@ {r_lob, dq_rdbi} : 32'hFFFFFFFF; @@ 1
+read_dbi_low_not_kept @@ r_lob <= dq_rdbi; @@ r_lob <= 16'hFFFF; @@ 1
+rdbi_ignored @@ r_data <= RDBI ? dbi_dec(r_bus, r_n) : r_bus; @@ r_data <= r_bus; @@ 1
+crc_seed @@ c = 8'd0; @@ c = 8'd1; @@ 1
+crc_polynomial @@ c = c ^ 8'h07; @@ c = c ^ 8'h05; @@ 1
+crc_dq_order @@ d[k*8 + t] = bus[t*32 + l*8 + k]; @@ d[t*8 + k] = bus[t*32 + l*8 + k]; @@ 1
+crc_dbi_position @@ d[64 + t] = n[t*4 + l]; @@ d[71 - t] = n[t*4 + l]; @@ 1
+crc_first_bit @@ for (i = 71; i >= 0; i = i - 1) begin @@ for (i = 70; i >= 0; i = i - 1) begin @@ 1
+crc_dbi_off_zeros @@ wire [31:0]   e_dbi = WDBI ? dbi_n(wd[0]) : 32'hFFFFFFFF; @@ wire [31:0]   e_dbi = WDBI ? dbi_n(wd[0]) : 32'h00000000; @@ 1
+crc_read_dbi_off_zeros @@ wire [31:0]   r_n   = RDBI ? {dq_rdbi, r_lob} : 32'hFFFFFFFF; @@ wire [31:0]   r_n   = RDBI ? {dq_rdbi, r_lob} : 32'h00000000; @@ 1
+crc_write_depth_short @@ localparam WCL  = CRC_W ? WL + CRCWL + 2 : 1; @@ localparam WCL  = CRC_W ? WL + CRCWL + 1 : 1; @@ 1
+crc_write_depth_long @@ localparam WCL  = CRC_W ? WL + CRCWL + 2 : 1; @@ localparam WCL  = CRC_W ? WL + CRCWL + 3 : 1; @@ 1
+crc_read_delay_short @@ wire r_cmp = CRC_R && rcv[RCL]; @@ wire r_cmp = CRC_R && rcv[0]; @@ 1
+crc_read_expected_stage @@ (edc_q1 != edc_half(rc[RCL], 1'b0)) || (edc_q0 != edc_half(rc[RCL], 1'b1)) @@ (edc_q1 != edc_half(rc[0], 1'b0)) || (edc_q0 != edc_half(rc[0], 1'b1)) @@ 1
+edc_halves_swapped @@ wire w_bad = w_cmp && ((edc_q1 != edc_half(wc[WCL], 1'b0)) || (edc_q0 != edc_half(wc[WCL], 1'b1))); @@ wire w_bad = w_cmp && ((edc_q1 != edc_half(wc[WCL], 1'b1)) || (edc_q0 != edc_half(wc[WCL], 1'b0))); @@ 1
+edc_bit_order @@ edc_half[b*4 + l] = crc[8*l + 4*second + b]; @@ edc_half[b*4 + l] = crc[8*l + 4*second + 3 - b]; @@ 1
+edc_lane_order @@ edc_half[b*4 + l] = crc[8*l + 4*second + b]; @@ edc_half[b*4 + l] = crc[8*(3-l) + 4*second + b]; @@ 1
+crc_w_never_flagged @@ crc_werr        <= w_bad; @@ crc_werr        <= 1'b0; @@ 1
+crc_r_never_flagged @@ crc_rerr        <= r_bad; @@ crc_rerr        <= 1'b0; @@ 1
+crc_w_only_first_half @@ wire w_bad = w_cmp && ((edc_q1 != edc_half(wc[WCL], 1'b0)) || (edc_q0 != edc_half(wc[WCL], 1'b1))); @@ wire w_bad = w_cmp && (edc_q1 != edc_half(wc[WCL], 1'b0)); @@ 1
+crc_r_only_second_half @@ (edc_q1 != edc_half(rc[RCL], 1'b0)) || (edc_q0 != edc_half(rc[RCL], 1'b1)) @@ (edc_q0 != edc_half(rc[RCL], 1'b1)) @@ 1
+clash_never @@ err_edc_clash   <= CRC_W && CRC_R && w_edc_now && r_edc_now; @@ err_edc_clash   <= 1'b0; @@ 1
+clash_write_window @@ wire w_edc_now = wv[WEDC] || wv[WEDC+1]; @@ wire w_edc_now = wv[WEDC]; @@ 1
+clash_read_window @@ wire r_edc_now = rp[REDC] || rp[REDC+1]; @@ wire r_edc_now = rp[REDC+1]; @@ 1
