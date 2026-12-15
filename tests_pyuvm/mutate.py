@@ -6,6 +6,11 @@ Each mutant is one literal text replacement in a scratch copy of rtl/gddr5_ctrl_
 proof of the top is checked with (../formal/ctrl_top/mutants.txt). A mutant is killed
 when any of the given test runs fails (scoreboard error, assertion or simulator error).
 
+A mutants file may start with a line "# file: <rtl file>" to mutate another file than the top
+(data_mutants.txt mutates gddr5_datapath.v, data_wrapper_mutants.txt gddr5_ctrl_data.v); the runs
+are then data_closure on gddr5_ctrl_data with the configs UVMDATA_A (DATA_A), UVMDATA_D and
+UVMDATA_R of the root Makefile.
+
 Usage: mutate.py [mutants.txt]      (default ../formal/ctrl_top/mutants.txt)
 Runs, in this order, until one fails: closure with the default parameters, closure with FIFO
 depth 1 + small timings, then the lifecycle closure (life_closure) on the init, power-down and
@@ -34,11 +39,27 @@ def life_runs():
     return ([("life_closure", "_" + n, cfg[n]) for n in LIFE_RUNS]
             + [("init_quiet", "_init_a", cfg["init_a"])])
 
+def make_var(name):
+    """Value of a root Makefile variable, as make expands it."""
+    r = subprocess.run(["make", "-s", "-f", "-", "p"], input=f"include {MAKEFILE}\np:\n\t@echo $({name})\n",
+                       capture_output=True, text=True, cwd=os.path.dirname(MAKEFILE))
+    return r.stdout.strip()
+
 def main():
     mutfile = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "formal", "ctrl_top", "mutants.txt")
-    text = open(os.path.join(RTL, TOP)).read()
-    runs = [("closure", "", ""),
-            ("closure", "_d1", top_small() + " -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1")] + life_runs()
+    TOPFILE = TOP
+    for line in open(mutfile):
+        if line.startswith("# file:"):
+            TOPFILE = line.split(":", 1)[1].strip()
+    text = open(os.path.join(RTL, TOPFILE)).read()
+    extra = []
+    if TOPFILE == TOP:
+        runs = [("closure", "", ""),
+                ("closure", "_d1", top_small() + " -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1")] + life_runs()
+    else:
+        extra = ["DUT=data"]
+        runs = [("data_closure", "_A", make_var("DATA_A")), ("data_closure", "_D", make_var("UVMDATA_D")),
+                ("data_closure", "_R", make_var("UVMDATA_R"))]
     total, killed, survivors = 0, 0, []
     for line in open(mutfile):
         line = line.rstrip("\n")
@@ -59,12 +80,12 @@ def main():
         try:
             for f in os.listdir(RTL):
                 shutil.copy(os.path.join(RTL, f), work)
-            open(os.path.join(work, TOP), "w").write(text[:idx] + new + text[idx + len(old):])
+            open(os.path.join(work, TOPFILE), "w").write(text[:idx] + new + text[idx + len(old):])
             total += 1
             result = "survived"
             for test, tag, params in runs:
                 r = subprocess.run(
-                    ["make", "-C", HERE, "WALL_TIMEOUT_S=120", f"TEST={test}", f"TAG={tag}", f"RTL_DIR={work}",
+                    ["make", "-C", HERE, *extra, "WALL_TIMEOUT_S=120", f"TEST={test}", f"TAG={tag}", f"RTL_DIR={work}",
                      f"SIM_BUILD={work}/sb{tag}", f"COCOTB_RESULTS_FILE={work}/r{tag}.xml",
                      f"COV_XML={work}/c.xml", f"PARAMS={params}"],
                     capture_output=True, text=True)

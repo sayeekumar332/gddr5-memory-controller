@@ -1,0 +1,6 @@
+# file: gddr5_ctrl_data.v
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+wpush_ignores_ready @@ .wpush(h_valid && h_ready && h_write) @@ .wpush(h_valid && h_write) @@ 1
+wpush_on_read @@ .wpush(h_valid && h_ready && h_write) @@ .wpush(h_valid && h_ready) @@ 1
+cmd_from_wrong_signal @@ .cmd_valid(cmd_valid), .cmd(cmd), @@ .cmd_valid(req_done), .cmd(cmd), @@ 1
+wdata_zero @@ .wdata(h_wdata) @@ .wdata(256'd0) @@ 1
