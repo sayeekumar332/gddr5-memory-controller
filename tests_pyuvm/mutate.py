@@ -7,7 +7,9 @@ proof of the top is checked with (../formal/ctrl_top/mutants.txt). A mutant is k
 when any of the given test runs fails (scoreboard error, assertion or simulator error).
 
 Usage: mutate.py [mutants.txt]      (default ../formal/ctrl_top/mutants.txt)
-Runs: closure with the default parameters, and closure with FIFO depth 1 + small timings.
+Runs, in this order, until one fails: closure with the default parameters, closure with FIFO
+depth 1 + small timings, then the lifecycle closure (life_closure) on the init, power-down and
+training configurations of life_configs.txt (init_a, power_a, train_a, train_b).
 """
 import os, re, shutil, subprocess, sys, tempfile
 
@@ -22,11 +24,20 @@ def top_small():
             return line.split(":=", 1)[1].strip()
     raise SystemExit("TOP_SMALL not found in the root Makefile")
 
+LIFE_RUNS = ("init_a", "power_a", "train_a", "train_b")
+
+def life_runs():
+    cfg = {}
+    for line in open(os.path.join(HERE, "life_configs.txt")):
+        name, params = line.rstrip("\n").split("|", 1)
+        cfg[name] = params
+    return [("life_closure", "_" + n, cfg[n]) for n in LIFE_RUNS]
+
 def main():
     mutfile = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "formal", "ctrl_top", "mutants.txt")
     text = open(os.path.join(RTL, TOP)).read()
     runs = [("closure", "", ""),
-            ("closure", "_d1", top_small() + " -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1")]
+            ("closure", "_d1", top_small() + " -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1")] + life_runs()
     total, killed, survivors = 0, 0, []
     for line in open(mutfile):
         line = line.rstrip("\n")
@@ -52,7 +63,7 @@ def main():
             result = "survived"
             for test, tag, params in runs:
                 r = subprocess.run(
-                    ["make", "-C", HERE, "WALL_TIMEOUT_S=90", f"TEST={test}", f"TAG={tag}", f"RTL_DIR={work}",
+                    ["make", "-C", HERE, "WALL_TIMEOUT_S=120", f"TEST={test}", f"TAG={tag}", f"RTL_DIR={work}",
                      f"SIM_BUILD={work}/sb{tag}", f"COCOTB_RESULTS_FILE={work}/r{tag}.xml",
                      f"COV_XML={work}/c.xml", f"PARAMS={params}"],
                     capture_output=True, text=True)
