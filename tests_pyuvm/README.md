@@ -5,7 +5,9 @@ Constrained-random and directed host traffic, a scoreboard with independent mode
 ```
 make -C tests_pyuvm TEST=closure          # tests: smoke random linear bank_sweep conflict burst sparse closure
 make pyuvm                                # all tests plus four parameter configs
-make pyuvm-mutate                         # mutation check (about 15 minutes)
+make pyuvm-life                           # init, low-power and training tests on the cocotb configs
+make pyuvm-mutate                         # mutation check (about 40 minutes with the lifecycle runs)
+tests_pyuvm/run_life.sh train_a life_closure   # one lifecycle test on one config of life_configs.txt
 ```
 
 | File | Role |
@@ -15,6 +17,8 @@ make pyuvm-mutate                         # mutation check (about 15 minutes)
 | `uvm_agent.py` | driver, monitor, agent |
 | `uvm_scoreboard.py` | checks commands against the host requests with the bank, timing and pin models of `tests_cocotb`; publishes request info for coverage |
 | `uvm_coverage.py` | request and cycle coverage (cocotb-coverage) |
+| `uvm_life.py` | lifecycle layer: control-input agent and sequences (init, power-down/self-refresh, training request), `LifeChecker` (init lock-step against the `InitModel` of `tests_cocotb`, power-down/self-refresh protocol rules, training run rules and aligned delays), `LifeCoverage` |
+| `life_configs.txt`, `run_life.sh` | the six parameter sets of the cocotb `top_init`, `top_power`, `top_train` runs, and a runner |
 | `uvm_seqs.py` | random, linear, bank sweep, conflict, burst, sparse sequences |
 | `test_top_uvm.py` | tests and cocotb entry; `closure` requires 100 % of the bins |
 | `mutate.py` | applies the wiring mutants of `formal/ctrl_top/mutants.txt` and reports which the tests kill |
@@ -23,8 +27,9 @@ make pyuvm-mutate                         # mutation check (about 15 minutes)
 
 - All tests pass with 0 scoreboard errors on the default and four other parameter sets.
 - `closure` reaches 100 % of the listed bins (only those bins).
-- Mutation check: 15 of 36 mutants killed. The 21 survivors are all in init, power and training logic, which this environment does not stimulate.
+- Lifecycle tests (`init`, `power*`, `train*`, `life_closure`) pass with 0 checker errors on the six cocotb configs; `life_closure` reaches 100 % of the lifecycle bins (`top.life.*`, only the bins listed in `uvm_life.py`).
+- Mutation check: 32 of 36 mutants killed (15 by the request-level runs, 17 by the lifecycle runs). Survivors: `busy_no_init`, `drain_no_train`, `power_req_ignores_train`, `power_sr_ignores_train`. They were not analysed for equivalence. The last three need a pd or sr request while a training run is active, which the scenarios do not produce; `busy_no_init` and `drain_no_train` are not yet explained.
 
 ## Limits
 
-One host agent; no init, power or training stimulus; no data path or DRAM model.
+One host agent; in configurations with init, power or training enabled the request-level plan scoreboard and the request/cycle coverage are not used (refresh, mode-register and power commands interleave with requests and there is no independent plan model for that), so per-command bank and timing legality is not checked there; no data path or DRAM model; training uses a delay-line model of the phase detectors only.
