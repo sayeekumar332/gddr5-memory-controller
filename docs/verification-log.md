@@ -180,6 +180,16 @@ The top was checked with a separate address map, a model queue of accepted reque
 - 21.5 The pyuvm BFM read DUT parameters from the simulator, which a netlist does not have. It now falls back to the RTL defaults plus `NETLIST_PARAMS` (**TEST**).
 - 21.6 Result: all four configurations pass the checks; `hynix_full` and `core_default` do not meet the arbitrary 7.0 ns period (-0.12 ns and -0.55 ns). Limits are in `synth/README.md`.
 
+## 23. Data path, phase 1 (2026-12-15)
+
+`rtl/gddr5_datapath.v` (write queue, DQ timing, read return) and `rtl/gddr5_ctrl_data.v` (generated wrapper around the unchanged `gddr5_ctrl_top`). Tests: `tests_cocotb/test_data.py` with the device model `tests_cocotb/dram_model.py`, three configurations.
+
+- 23.1 First run: write queue overflow and underflow flags. Cause: the write queue had the depth of the request FIFO, but the scheduler holds one more request after it leaves the FIFO (**RTL**, in the new module). Fixed: `DATA_DEPTH = FIFO_DEPTH + 1`.
+- 23.2 All 4 tests pass on 3 configurations after that; the device model reports no errors (open rows, data windows, shared DQ bus) and the host-side dictionary matches every returned word.
+- 23.3 Checks that the tests can fail: 9 deliberately broken copies of the datapath were run on the three configurations. All 9 fail at least one configuration; two (read or write with auto-precharge not recognised) fail only the configuration with auto-precharge, as expected. This is a spot check of the tests, not a mutation score.
+- 23.4 Synthesis: `data_small` (`FIFO_DEPTH=4`, `DATA_DEPTH=8`) in `synth/configs.txt`: 0 check problems, no latches, netlist equivalent to the RTL (about 8 minutes; Yosys 0.33). Not mapped or gate-simulated. Two power-of-two depths are used on purpose: with `FIFO_DEPTH=3` (request FIFO of 3) and with `FIFO_DEPTH=2` (write queue of 3) the equivalence check left unproven cells, because the memory read mux of a non-power-of-two FIFO has undriven out-of-range entries in the reference netlist (**TOOL**, not a design fault; the FIFO has its own formal proofs for those depths).
+- 23.5 Limits: write masks, DBI, CRC/EDC and training data are not included; the timing convention is cycle level, not pin accurate; no formal proof and no pyuvm layer for the data path yet; the device model does not check command timing.
+
 ## 22. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.

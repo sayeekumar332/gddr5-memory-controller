@@ -6,9 +6,15 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 
 ## Summary
 
-- 58 requirements in 11 areas.
-- Linked to: cocotb 58, directed TB 26, formal 58, pyuvm 28.
-- Two or more methods: 58. One method only: 0.
+- 61 requirements in 12 areas.
+- Linked to: cocotb 61, directed TB 26, formal 58, pyuvm 28.
+- Two or more methods: 58. One method only: 3.
+
+Requirements with a single method:
+
+- DATA-01 (Data path): cocotb only
+- DATA-02 (Data path): cocotb only
+- DATA-03 (Data path): cocotb only
 
 ## Known gaps
 
@@ -131,4 +137,12 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 |---|---|---|---|---|
 | TOP-01 | Host requests complete in order with the right bank, column, kind and the requested row open | microarchitecture 6 | `gddr5_ctrl_top.v` | cocotb: test_ctrl_top.py :: linear_stream, test_ctrl_top.py :: random_addresses<br>formal: ctrl_top proof<br>pyuvm: test_top_uvm.py |
 | TOP-02 | No error flag rises in legal operation | microarchitecture 6 | `gddr5_ctrl_top.v` | cocotb: test_ctrl_top.py :: burst_then_idle<br>formal: ctrl_top proof<br>pyuvm: uvm_scoreboard.py |
+
+## Data path
+
+| ID | Requirement | Source | RTL | Verification |
+|---|---|---|---|---|
+| DATA-01 | Write data of an accepted write leaves on DQ WL cycles after its write command, low half first | gddr5_datapath README (cycle-level convention) | `gddr5_datapath.v` | cocotb: test_data.py :: write_then_read, test_data.py :: fill_then_read |
+| DATA-02 | Write words are held in request order from acceptance until their column command | gddr5_datapath README | `gddr5_datapath.v` | cocotb: test_data.py :: write_burst_then_read_burst, test_data.py :: random_mix |
+| DATA-03 | Read data returns in request order, assembled from two halves, and equals what the host last wrote to that address | gddr5_datapath README | `gddr5_datapath.v` | cocotb: test_data.py :: random_mix, test_data.py :: fill_then_read |
 
