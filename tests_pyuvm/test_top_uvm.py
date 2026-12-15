@@ -14,6 +14,8 @@ from uvm_bfm import TopBfm
 from cocotb_coverage.coverage import coverage_db
 from uvm_coverage import percent, report
 from uvm_env import TopEnv
+from uvm_data import (BankDataSeq, MixDataSeq, PatternSeq, RawSeq, RunDataSeq, UnwrittenSeq,
+                      WawSeq)
 from uvm_life import InitSeq, PowerSeq, TrainSeq, TrainThenPowerSeq
 from uvm_seqs import (BankSweepSeq, BurstSeq, ConflictSeq, LinearSeq, RandomSeq, SparseSeq)
 
@@ -90,15 +92,54 @@ class ClosureTest(BaseTest):
     HOLD = (0.02, 8)
 
     def sequences(self):
-        return [BankSweepSeq("sweep"), ConflictSeq("conflict"), BurstSeq("burst"),
+        seqs = [BankSweepSeq("sweep"), ConflictSeq("conflict"), BurstSeq("burst"),
                 RandomSeq("random", seed=6, n=800), LinearSeq("linear", n=150),
                 SparseSeq("sparse", n=6)]
+        if self.bfm.has_data:           # gddr5_ctrl_data: the data bins need their own sequences
+            seqs += DataBase.all_data()
+        return seqs
 
     def check_phase(self):
         pct = percent()
         if pct != 100.0:
             report(self.logger.info)
         assert pct == 100.0, f"functional coverage {pct:.1f} % (closure needs 100 %)"
+
+
+class DataBase(BaseTest):
+    """Tests for gddr5_ctrl_data (`make DUT=data`). The scoreboard, request coverage and data
+    checks run together; every other test of this file also runs on gddr5_ctrl_data."""
+
+    @staticmethod
+    def all_data():
+        return [RawSeq("raw"), WawSeq("waw"), UnwrittenSeq("unwritten"), PatternSeq("pattern"),
+                BankDataSeq("bank_data"), RunDataSeq("run_data"), MixDataSeq("mix_data", seed=3)]
+
+
+class DataRawTest(DataBase):
+    def sequences(self):
+        return [RawSeq("raw"), WawSeq("waw"), UnwrittenSeq("unwritten")]
+
+
+class DataPatternTest(DataBase):
+    def sequences(self):
+        return [PatternSeq("pattern"), BankDataSeq("bank_data")]
+
+
+class DataRunTest(DataBase):
+    def sequences(self):
+        return [RunDataSeq("run_data")]
+
+
+class DataMixTest(DataBase):
+    HOLD = (0.02, 8)
+
+    def sequences(self):
+        return [MixDataSeq("mix_data", seed=3, n=1500, p_gap=0.3)]
+
+
+class DataClosureTest(ClosureTest):
+    """Every sequence of the file; requires 100 % of the request, cycle and data bins."""
 
 
 class LifeBase(BaseTest):
@@ -354,6 +395,8 @@ class LifeClosureTest(LifeBase):
 TESTS = {"smoke": "SmokeTest", "random": "RandomTest", "linear": "LinearTest",
          "bank_sweep": "BankSweepTest", "conflict": "ConflictTest", "burst": "BurstTest",
          "sparse": "SparseTest", "closure": "ClosureTest",
+         "data_raw": "DataRawTest", "data_pattern": "DataPatternTest", "data_run": "DataRunTest",
+         "data_mix": "DataMixTest", "data_closure": "DataClosureTest",
          "init": "InitTest", "init_quiet": "InitQuietTest", "power": "PowerTest", "power_pd": "PowerPdTest", "power_sr": "PowerSrTest",
          "power_idle": "PowerIdleTest", "train": "TrainTest", "train_fail": "TrainFailTest", "train_busy": "TrainBusyTest",
          "train_power": "TrainPowerTest", "train_power_req": "TrainPowerReqTest", "train_retrain": "TrainRetrainTest",
@@ -366,6 +409,9 @@ TESTS = {"smoke": "SmokeTest", "random": "RandomTest", "linear": "LinearTest",
 async def run_uvm_test(dut):
     name = os.environ.get("UVM_TESTNAME", TESTS[os.environ.get("TEST", "smoke")])
     bfm = TopBfm(dut)
+    if bfm.has_data:
+        from dram_model import DramCore
+        bfm.device = DramCore(int(dut.DATA_WL.value), int(dut.DATA_CL.value))
     await bfm.reset()
     ConfigDB().set(None, "uvm_test_top", "bfm", bfm)
     ConfigDB().set(None, "uvm_test_top.*", "bfm", bfm)
