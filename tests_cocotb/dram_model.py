@@ -9,6 +9,14 @@ Write data is sampled in cycles P+WL and P+WL+1 (low 128 bits first); read data 
 P+CL and P+CL+1. A cycle is the time between two rising clock edges; this model reads the pins at a
 rising edge (they are the values of the cycle that just ended) and drives new values right after it.
 
+Optional (parameters wdbi, rdbi, crc_w, crc_r, crcwl, crcrl): data bus inversion on the DQ bus and
+the EDC pins (tests_cocotb/gddr5_edc.py). The device decodes write data by DBI_n, encodes read
+data, computes the CRC of the bus data and returns it on EDC WL+CRCWL (write) or CL+CRCRL (read)
+cycles after the command pins, two cycles per burst. `faults` injects errors for the tests:
+{"wdata": {n: bit}, "rdata": {n: bit}, "wedc": {n: bit}, "redc": {n: bit}} flips that bit of the
+n-th write bus word / read bus word / write EDC / read EDC (n counts bursts from 0); a flipped
+write word is stored as received and its CRC is computed from what was received.
+
 Checks (each adds a line to `errors`): ACTIVE on an open bank, READ or WRITE with no open row,
 PRECHARGE and REFRESH rules for rows, write data absent or present in the wrong cycles, two
 transfers on the DQ bus in the same cycle, unknown pin patterns. It does not check command timing
@@ -18,6 +26,7 @@ transfers on the DQ bus in the same cycle, unknown pin patterns. It does not che
 from cocotb.triggers import RisingEdge
 
 from test_cmd_enc import PHASE1_ORDER, PHASE2_ORDER, PINS, WRITE_MASK
+from gddr5_edc import ALL_ONES_DBI, burst_crc, dbi_decode, dbi_encode, edc_halves
 
 UNWRITTEN = 0xDEADBEEF_CAFEF00D_DEADBEEF_CAFEF00D_DEADBEEF_CAFEF00D_DEADBEEF_CAFEF00D
 HALF = 128
@@ -72,8 +81,15 @@ class DramCore:
     bus of one cycle, `drive_for` gives the read data to put on the DQ bus in a cycle. The cocotb
     wrapper `DramModel` below and the pyuvm environment (tests_pyuvm/uvm_device.py) both use it."""
 
-    def __init__(self, wl, cl):
+    def __init__(self, wl, cl, wdbi=0, rdbi=0, crc_w=0, crc_r=0, crcwl=8, crcrl=3):
         self.wl, self.cl = wl, cl
+        self.wdbi, self.rdbi, self.crc_w, self.crc_r = wdbi, rdbi, crc_w, crc_r
+        self.crcwl, self.crcrl = crcwl, crcrl
+        self.faults = {}
+        self.edc = {}                 # cycle -> EDC pins (16 bits) to drive in that cycle
+        self.edc_busy = {}            # cycle -> "r" or "w" (one EDC burst per cycle)
+        self.wcount = self.rcount = 0
+        self.low_dbi = {}
         self.mem = {}                 # (bank, row, col) -> 256-bit word
         self.open = {}                # bank -> row
         self.errors = []
@@ -118,10 +134,19 @@ class DramCore:
             if name in ("RD", "RDA"):
                 self.reads += 1
                 word = self.word(key)
+                bus, dbi = dbi_encode(word) if self.rdbi else (word, ALL_ONES_DBI)
+                crc = burst_crc(bus, dbi)               # of the correct data, as sent
+                bit = self.faults.get("rdata", {}).get(self.rcount)
+                if bit is not None:
+                    bus ^= 1 << bit                      # corrupted on the way
                 for k in (0, 1):
                     cycle = c + self.cl + k
                     self.bus(cycle, "r")
-                    self.drive[cycle] = (1, (word >> (HALF * k)) & HALF_MASK)
+                    self.drive[cycle] = (1, (bus >> (HALF * k)) & HALF_MASK,
+                                         (dbi >> (16 * k)) & 0xFFFF)
+                if self.crc_r:
+                    self.send_edc(c + self.cl + self.crcrl, crc, "r", self.rcount)
+                self.rcount += 1
             else:
                 self.writes += 1
                 self.wr_first[c + self.wl] = key
@@ -131,7 +156,17 @@ class DramCore:
             if name.endswith("A"):
                 self.open.pop(bank, None)
 
-    def step(self, c, pins, wvalid, wdata):
+    def send_edc(self, cycle, crc, kind, n):
+        bit = self.faults.get("redc" if kind == "r" else "wedc", {}).get(n)
+        if bit is not None:
+            crc ^= 1 << bit
+        for k, half in enumerate(edc_halves(crc)):
+            if cycle + k in self.edc_busy:
+                self.err(f"two EDC bursts in cycle {cycle + k}")
+            self.edc_busy[cycle + k] = kind
+            self.edc[cycle + k] = half
+
+    def step(self, c, pins, wvalid, wdata, wdbi=0xFFFF):
         """One cycle c: `pins` is the 8-tuple (cs, ras, cas, we, ph1, ph2, abi_n1, abi_n2) on the
         device in that cycle, wvalid/wdata the DQ write bus in the same cycle."""
         self.cycle = c
@@ -144,28 +179,44 @@ class DramCore:
             key = self.wr_first.pop(c)
             if not wvalid:
                 self.err("write data missing in the first cycle")
-                self.low[key] = 0
+                self.low[key] = (0, 0xFFFF)
             else:
-                self.low[key] = wdata
+                self.low[key] = (wdata, wdbi)
         elif c in self.wr_second:
             key = self.wr_second.pop(c)
             if not wvalid:
                 self.err("write data missing in the second cycle")
             else:
-                self.mem[key] = (wdata << HALF) | self.low.pop(key, 0)
+                lo, lodbi = self.low.pop(key, (0, 0xFFFF))
+                bus = (wdata << HALF) | lo
+                dbi = (wdbi << 16) | lodbi if self.wdbi else ALL_ONES_DBI
+                n = self.wcount
+                self.wcount += 1
+                bit = self.faults.get("wdata", {}).get(n)
+                if bit is not None:
+                    bus ^= 1 << bit                  # corrupted on the way: stored as received
+                self.mem[key] = dbi_decode(bus, dbi) if self.wdbi else bus
+                if self.crc_w:
+                    # the second half arrives in cycle P+WL+1, so EDC starts at P+WL+CRCWL = c-1+CRCWL
+                    self.send_edc(c - 1 + self.crcwl, burst_crc(bus, dbi), "w", n)
         elif wvalid:
             self.err("write data outside a write window")
 
     def drive_for(self, cycle):
-        return self.drive.pop(cycle, (0, 0))
+        """(valid, data, dbi_n) to drive on the DQ read bus in `cycle`."""
+        return self.drive.pop(cycle, (0, 0, 0xFFFF))
+
+    def edc_for(self, cycle):
+        """EDC pins in `cycle`: the CRC bits of a burst, otherwise the hold pattern 1111."""
+        return self.edc.pop(cycle, 0xFFFF)
 
 
 class DramModel(DramCore):
     """cocotb wrapper: reads the pins at each rising edge (the values of the cycle that just
     ended) and drives the read data right after it."""
 
-    def __init__(self, dut, wl, cl):
-        super().__init__(wl, cl)
+    def __init__(self, dut, wl, cl, **kw):
+        super().__init__(wl, cl, **kw)
         self.dut = dut
         self.edge = 0
 
@@ -179,7 +230,10 @@ class DramModel(DramCore):
                     int(d.addr_ph1.value), int(d.addr_ph2.value),
                     int(d.abi_n_ph1.value), int(d.abi_n_ph2.value))
             wvalid = int(d.dq_wvalid.value)
-            self.step(c, pins, wvalid, int(d.dq_wdata.value) if wvalid else 0)
-            valid, data = self.drive_for(self.edge)
+            self.step(c, pins, wvalid, int(d.dq_wdata.value) if wvalid else 0,
+                      int(d.dq_wdbi.value) if wvalid else 0xFFFF)
+            valid, data, dbi = self.drive_for(self.edge)
             d.dq_rvalid.value = valid
             d.dq_rdata.value = data
+            d.dq_rdbi.value = dbi
+            d.edc.value = self.edc_for(self.edge)

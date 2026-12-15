@@ -78,6 +78,9 @@ COCOTB_TEST_MODULES = test_ctrl_top
 else ifeq ($(DUT),data)
 TOPLEVEL            = gddr5_ctrl_data
 COCOTB_TEST_MODULES = test_data
+else ifeq ($(DUT),datapath)
+TOPLEVEL            = gddr5_datapath
+COCOTB_TEST_MODULES = test_datapath_unit
 else ifeq ($(DUT),addr_map)
 TOPLEVEL            = gddr5_addr_map
 COCOTB_TEST_MODULES = test_addr_map
@@ -124,7 +127,7 @@ else
 $(error unknown DUT '$(DUT)')
 endif
 
-ifneq ($(filter data ctrl_core ctrl_top hynix ctrl_ref_ab hynix_ref core_ext top_init hynix_init hynix_mr core_drain top_power hynix_power top_train hynix_train wck_train,$(DUT)),)
+ifneq ($(filter data datapath ctrl_core ctrl_top hynix ctrl_ref_ab hynix_ref core_ext top_init hynix_init hynix_mr core_drain top_power hynix_power top_train hynix_train wck_train,$(DUT)),)
 VERILOG_SOURCES     = $(filter-out %.vh,$(wildcard $(RTL_DIR)/*.v))
 else
 VERILOG_SOURCES     = $(RTL_DIR)/$(TOPLEVEL).v $(if $(filter timing,$(DUT)),$(RTL_DIR)/gddr5_act_window.v)

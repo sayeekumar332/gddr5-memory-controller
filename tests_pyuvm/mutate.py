@@ -7,9 +7,10 @@ proof of the top is checked with (../formal/ctrl_top/mutants.txt). A mutant is k
 when any of the given test runs fails (scoreboard error, assertion or simulator error).
 
 A mutants file may start with a line "# file: <rtl file>" to mutate another file than the top
-(data_mutants.txt mutates gddr5_datapath.v, data_wrapper_mutants.txt gddr5_ctrl_data.v); the runs
-are then data_closure on gddr5_ctrl_data with the configs UVMDATA_A (DATA_A), UVMDATA_D and
-UVMDATA_R of the root Makefile.
+(data_mutants.txt, data_dbi_crc_mutants.txt mutate gddr5_datapath.v, data_wrapper_mutants.txt
+gddr5_ctrl_data.v); the runs are then data_closure on gddr5_ctrl_data with the configs UVMDATA_E, DC,
+NC, RC (DBI and CRC on), then A, D, R (off) of the root Makefile, and for the datapath file the two
+EDC clash unit runs of tests_cocotb (DUT=datapath).
 
 Usage: mutate.py [mutants.txt]      (default ../formal/ctrl_top/mutants.txt)
 Runs, in this order, until one fails: closure with the default parameters, closure with FIFO
@@ -58,8 +59,12 @@ def main():
                 ("closure", "_d1", top_small() + " -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1")] + life_runs()
     else:
         extra = ["DUT=data"]
-        runs = [("data_closure", "_A", make_var("DATA_A")), ("data_closure", "_D", make_var("UVMDATA_D")),
-                ("data_closure", "_R", make_var("UVMDATA_R"))]
+        runs = [("data_closure", "_" + c, make_var("UVMDATA_" + c)) for c in ("E", "DC", "NC", "RC", "A", "D", "R")]
+        if TOPFILE == "gddr5_datapath.v":      # the EDC clash flag has its own unit test (tests_cocotb)
+            runs += [("@unit", "_a", "-Pgddr5_datapath.WL=3 -Pgddr5_datapath.CL=6 -Pgddr5_datapath.CRC_W=1 "
+                      "-Pgddr5_datapath.CRC_R=1 -Pgddr5_datapath.CRCWL=14 -Pgddr5_datapath.CRCRL=0"),
+                     ("@unit", "_b", "-Pgddr5_datapath.CRC_W=1 -Pgddr5_datapath.CRC_R=1 "
+                      "-Pgddr5_datapath.CRCWL=14 -Pgddr5_datapath.CRCRL=4")]
     total, killed, survivors = 0, 0, []
     for line in open(mutfile):
         line = line.rstrip("\n")
@@ -81,10 +86,21 @@ def main():
             for f in os.listdir(RTL):
                 shutil.copy(os.path.join(RTL, f), work)
             open(os.path.join(work, TOPFILE), "w").write(text[:idx] + new + text[idx + len(old):])
+            srcs = [os.path.join(work, f) for f in os.listdir(work) if f.endswith(".v")]
+            if subprocess.run(["iverilog", "-g2005", "-t", "null", "-I", work, *srcs],
+                              capture_output=True).returncode != 0:
+                print(f"{'DOES NOT COMPILE':34s} {name}", flush=True)   # a mutant that does not elaborate proves nothing
+                continue
             total += 1
             result = "survived"
             for test, tag, params in runs:
-                r = subprocess.run(
+                if test == "@unit":
+                    cmd = ["make", "-C", os.path.join(HERE, "..", "tests_cocotb"), "DUT=datapath", f"TAG={tag}",
+                           f"RTL_DIR={work}", f"SIM_BUILD={work}/sb_u{tag}",
+                           f"COCOTB_RESULTS_FILE={work}/ru{tag}.xml", f"PARAMS={params}"]
+                else:
+                    cmd = None
+                r = subprocess.run(cmd, capture_output=True, text=True) if cmd else subprocess.run(
                     ["make", "-C", HERE, *extra, "WALL_TIMEOUT_S=120", f"TEST={test}", f"TAG={tag}", f"RTL_DIR={work}",
                      f"SIM_BUILD={work}/sb{tag}", f"COCOTB_RESULTS_FILE={work}/r{tag}.xml",
                      f"COV_XML={work}/c.xml", f"PARAMS={params}"],

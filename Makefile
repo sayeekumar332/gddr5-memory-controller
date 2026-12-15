@@ -24,10 +24,25 @@ DATA_A := -Pgddr5_ctrl_data.TRTW=16 -Pgddr5_ctrl_data.TW2RS=8 -Pgddr5_ctrl_data.
 DATA_B := -Pgddr5_ctrl_data.TRCDRD=4 -Pgddr5_ctrl_data.TRCDWR=3 -Pgddr5_ctrl_data.TRAS=8 -Pgddr5_ctrl_data.TRC=14 -Pgddr5_ctrl_data.TRP=4 -Pgddr5_ctrl_data.TRTP=2 -Pgddr5_ctrl_data.TW2PRE=6 -Pgddr5_ctrl_data.TRFCPB=10 -Pgddr5_ctrl_data.TRRDS=2 -Pgddr5_ctrl_data.TRRDL=3 -Pgddr5_ctrl_data.TFAW=10 -Pgddr5_ctrl_data.T32AW=100 -Pgddr5_ctrl_data.TCCDS=2 -Pgddr5_ctrl_data.TCCDL=4 -Pgddr5_ctrl_data.TPPD=2 -Pgddr5_ctrl_data.TW2RS=6 -Pgddr5_ctrl_data.TW2RL=8 -Pgddr5_ctrl_data.TRTW=7 -Pgddr5_ctrl_data.DATA_WL=3 -Pgddr5_ctrl_data.DATA_CL=6 -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=60 -Pgddr5_ctrl_data.TRFC=14
 DATA_C := $(DATA_A) -Pgddr5_ctrl_data.FIFO_DEPTH=1 -Pgddr5_ctrl_data.MAP_XOR=1 -Pgddr5_ctrl_data.AUTO_PRECHARGE=1 -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=400 -Pgddr5_ctrl_data.TRFC=40
 
+# DBI and CRC (phase 2a): D = A with DBI both ways; E = A with DBI and CRC (CRCWL 8, CRCRL 3);
+# F = B with DBI and CRC at the ends of the latency ranges (CRCWL 7, CRCRL 0); G = C with CRC only
+# (no DBI), CRCWL 14, CRCRL 4.
+DATA_D := $(DATA_A) -Pgddr5_ctrl_data.DATA_WDBI=1 -Pgddr5_ctrl_data.DATA_RDBI=1
+DATA_E := $(DATA_D) -Pgddr5_ctrl_data.DATA_CRC_W=1 -Pgddr5_ctrl_data.DATA_CRC_R=1 -Pgddr5_ctrl_data.DATA_CRCWL=8 -Pgddr5_ctrl_data.DATA_CRCRL=3
+DATA_F := $(DATA_B) -Pgddr5_ctrl_data.DATA_WDBI=1 -Pgddr5_ctrl_data.DATA_RDBI=1 -Pgddr5_ctrl_data.DATA_CRC_W=1 -Pgddr5_ctrl_data.DATA_CRC_R=1 -Pgddr5_ctrl_data.DATA_CRCWL=7 -Pgddr5_ctrl_data.DATA_CRCRL=0
+DATA_G := $(DATA_C) -Pgddr5_ctrl_data.DATA_CRC_W=1 -Pgddr5_ctrl_data.DATA_CRC_R=1 -Pgddr5_ctrl_data.DATA_CRCWL=14 -Pgddr5_ctrl_data.DATA_CRCRL=4
+
 # pyuvm on the data path: A = defaults with WL 5 / CL 17; D = small timings, WL 3 / CL 6, FIFO depth 4,
 # XOR map and auto-precharge; R = A with refresh (lifecycle checker instead of the request plan).
 UVMDATA_D := -Pgddr5_ctrl_data.TRCDRD=4 -Pgddr5_ctrl_data.TRCDWR=3 -Pgddr5_ctrl_data.TRAS=8 -Pgddr5_ctrl_data.TRC=14 -Pgddr5_ctrl_data.TRP=4 -Pgddr5_ctrl_data.TRTP=2 -Pgddr5_ctrl_data.TW2PRE=6 -Pgddr5_ctrl_data.TRFCPB=10 -Pgddr5_ctrl_data.TRRDS=2 -Pgddr5_ctrl_data.TRRDL=3 -Pgddr5_ctrl_data.TFAW=10 -Pgddr5_ctrl_data.T32AW=100 -Pgddr5_ctrl_data.TCCDS=2 -Pgddr5_ctrl_data.TCCDL=4 -Pgddr5_ctrl_data.TPPD=2 -Pgddr5_ctrl_data.TW2RS=6 -Pgddr5_ctrl_data.TW2RL=8 -Pgddr5_ctrl_data.TRTW=7 -Pgddr5_ctrl_data.DATA_WL=3 -Pgddr5_ctrl_data.DATA_CL=6 -Pgddr5_ctrl_data.FIFO_DEPTH=4 -Pgddr5_ctrl_data.MAP_XOR=1 -Pgddr5_ctrl_data.AUTO_PRECHARGE=1
 UVMDATA_R := $(DATA_A) -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=400 -Pgddr5_ctrl_data.TRFC=40
+# with DBI and CRC: E = A (CRCWL 8, CRCRL 3), DC = D at the ends of the latency ranges (7, 0),
+# RC = R with the other ends (14, 4).
+UVMDATA_E := $(DATA_E)
+DBICRC := -Pgddr5_ctrl_data.DATA_WDBI=1 -Pgddr5_ctrl_data.DATA_RDBI=1 -Pgddr5_ctrl_data.DATA_CRC_W=1 -Pgddr5_ctrl_data.DATA_CRC_R=1
+UVMDATA_DC := $(UVMDATA_D) $(DBICRC) -Pgddr5_ctrl_data.DATA_CRCWL=7 -Pgddr5_ctrl_data.DATA_CRCRL=0
+UVMDATA_NC := $(filter-out -Pgddr5_ctrl_data.TW2RS=6 -Pgddr5_ctrl_data.TW2RL=8,$(UVMDATA_D)) -Pgddr5_ctrl_data.DATA_CRC_W=1 -Pgddr5_ctrl_data.DATA_CRC_R=1 -Pgddr5_ctrl_data.DATA_CRCWL=10 -Pgddr5_ctrl_data.DATA_CRCRL=2 -Pgddr5_ctrl_data.TW2RS=8 -Pgddr5_ctrl_data.TW2RL=10
+UVMDATA_RC := $(UVMDATA_R) $(DBICRC) -Pgddr5_ctrl_data.DATA_CRCWL=14 -Pgddr5_ctrl_data.DATA_CRCRL=4
 
 
 
@@ -150,7 +165,11 @@ pyuvm-data:
 	for t in data_raw data_pattern data_run data_mix data_closure; do \
 	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_A PARAMS="$(DATA_A)" || exit 1; \
 	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_D PARAMS="$(UVMDATA_D)" || exit 1; \
-	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_R PARAMS="$(UVMDATA_R)" || exit 1; done
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_R PARAMS="$(UVMDATA_R)" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_E PARAMS="$(UVMDATA_E)" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_DC PARAMS="$(UVMDATA_DC)" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_NC PARAMS="$(UVMDATA_NC)" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_RC PARAMS="$(UVMDATA_RC)" || exit 1; done
 
 # Mutation check of the pyuvm environment (about 40 minutes with the lifecycle runs).
 pyuvm-mutate:
@@ -203,6 +222,12 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=data TAG=_a PARAMS="$(DATA_A)"
 	$(MAKE) -C tests_cocotb DUT=data TAG=_b PARAMS="$(DATA_B)"
 	$(MAKE) -C tests_cocotb DUT=data TAG=_c PARAMS="$(DATA_C)"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_d PARAMS="$(DATA_D)"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_e PARAMS="$(DATA_E)"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_f PARAMS="$(DATA_F)"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_g PARAMS="$(DATA_G)"
+	$(MAKE) -C tests_cocotb DUT=datapath TAG=_a PARAMS="-Pgddr5_datapath.WL=3 -Pgddr5_datapath.CL=6 -Pgddr5_datapath.CRC_W=1 -Pgddr5_datapath.CRC_R=1 -Pgddr5_datapath.CRCWL=14 -Pgddr5_datapath.CRCRL=0"
+	$(MAKE) -C tests_cocotb DUT=datapath TAG=_b PARAMS="-Pgddr5_datapath.CRC_W=1 -Pgddr5_datapath.CRC_R=1 -Pgddr5_datapath.CRCWL=14 -Pgddr5_datapath.CRCRL=4"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_m0 PARAMS="-Pgddr5_ctrl_top.MAP_MODE=0"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_xap PARAMS="-Pgddr5_ctrl_top.MAP_XOR=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"

@@ -5,7 +5,7 @@ write_halves_swapped @@ hd <= wd[WL][DW-1:HALF]; @@ hd <= wd[WL][HALF-1:0]; @@ 1
 write_hi_first @@ assign dq_wdata  = hv ? hd : wd[WL][HALF-1:0]; @@ assign dq_wdata  = hv ? hd : wd[WL][DW-1:HALF]; @@ 1
 write_second_half_missing @@ assign dq_wvalid = wv[WL] || hv; @@ assign dq_wvalid = wv[WL]; @@ 1
 read_window_late @@ wire first_win  = rp[CL];\n    wire second_win = rp[CL+1]; @@ wire first_win  = rp[CL+1];\n    wire second_win = rp[CL+1]; @@ 1
-read_assembly_swapped @@ r_data <= {dq_rdata, r_lo}; @@ r_data <= {r_lo, dq_rdata}; @@ 1
+read_assembly_swapped @@ wire [DW-1:0] r_bus = {dq_rdata, r_lo}; @@ wire [DW-1:0] r_bus = {r_lo, dq_rdata}; @@ 1
 read_no_rda @@ ((cmd == 5'd4) || (cmd == 5'd5)) @@ (cmd == 5'd4) @@ 1
 write_no_woma @@ (cmd >= 5'd6) && (cmd <= 5'd11) @@ (cmd == 5'd6) || (cmd >= 5'd8 && cmd <= 5'd11) @@ 1
 r_valid_early @@ r_valid <= second_win && dq_rvalid; @@ r_valid <= first_win && dq_rvalid; @@ 1

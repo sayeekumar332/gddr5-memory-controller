@@ -18,7 +18,8 @@ from dram_model import DramModel, UNWRITTEN
 from test_ctrl_top import addrs, core_params, geometry
 
 ERR_FLAGS = ("err_bank", "err_timing", "err_enc", "err_wunderflow", "err_woverflow",
-             "err_rmissing", "err_runexpected")
+             "err_rmissing", "err_runexpected", "err_edc_clash")
+CRC_FLAGS = ("crc_werr", "crc_rerr")
 
 
 async def start(dut):
@@ -26,6 +27,8 @@ async def start(dut):
     for n in ("h_valid", "h_write", "h_addr", "h_wdata", "hold", "abi_enable", "cke_n_in",
               "init_start", "pd_req", "sr_req", "train_done", "train_req", "dq_rvalid", "dq_rdata"):
         getattr(dut, n).value = 0
+    dut.dq_rdbi.value = 0xFFFF
+    dut.edc.value = 0xFFFF
     dut.edc01_early.value = 1
     dut.edc23_early.value = 1
     dut.rst_n.value = 0
@@ -40,7 +43,12 @@ class Env:
         p = core_params(dut)
         self.dut = dut
         self.wl, self.cl = int(dut.DATA_WL.value), int(dut.DATA_CL.value)
-        self.dram = DramModel(dut, self.wl, self.cl)
+        opt = {k: int(getattr(dut, "DATA_" + k.upper()).value)
+               for k in ("wdbi", "rdbi", "crc_w", "crc_r", "crcwl", "crcrl")}
+        self.opt = opt
+        self.dram = DramModel(dut, self.wl, self.cl, **opt)
+        self.crc_pulses = {f: 0 for f in CRC_FLAGS}
+        self.expect_crc = False        # a test that injects faults sets this
         self.host = {}                 # flat address -> last word written, in request order
         self.expect = []               # (address, word) per read, in request order
         self.got = []
@@ -56,6 +64,11 @@ class Env:
             for f in ERR_FLAGS:
                 if int(getattr(d, f).value):
                     self.errors.append(f"cycle {self.cycle}: {f}")
+            for f in CRC_FLAGS:
+                if int(getattr(d, f).value):
+                    self.crc_pulses[f] += 1
+                    if not self.expect_crc:
+                        self.errors.append(f"cycle {self.cycle}: {f}")
             if int(d.r_valid.value):
                 self.got.append(int(d.r_data.value))
 
@@ -87,7 +100,7 @@ class Env:
                     await RisingEdge(self.dut.clk)
             await self.send(write, addr, rng.getrandbits(256))
 
-    async def finish(self):
+    async def finish(self, check_data=True):
         d = self.dut
         for _ in range(4000):
             if len(self.got) >= len(self.expect) and not int(d.busy.value):
@@ -99,8 +112,9 @@ class Env:
         assert not self.dram.errors, "\n".join(self.dram.errors[:10])
         assert len(self.got) == len(self.expect), \
             f"{len(self.got)} words returned for {len(self.expect)} reads"
-        for i, ((addr, want), got) in enumerate(zip(self.expect, self.got)):
-            assert got == want, f"read {i} of address {addr:#x}: got {got:#x}, expected {want:#x}"
+        if check_data:
+            for i, ((addr, want), got) in enumerate(zip(self.expect, self.got)):
+                assert got == want, f"read {i} of address {addr:#x}: got {got:#x}, expected {want:#x}"
         assert self.dram.reads == len(self.expect), \
             f"device saw {self.dram.reads} reads, host sent {len(self.expect)}"
 
@@ -163,3 +177,59 @@ async def write_burst_then_read_burst(dut):
         await env.traffic([(1, base + i) for i in range(24)], rng)
         await env.traffic([(0, base + i) for i in range(24)], rng)
     await env.finish()
+
+
+# Words that exercise the DBI decision: bytes with 3, 4, 5 and 8 zeros, all zeros, all ones, and
+# a word that mixes them so that some bytes are inverted and some are not.
+def dbi_words(rng):
+    def rep(b):
+        return int.from_bytes(bytes([b] * 32), "little")
+    words = [0, (1 << 256) - 1, rep(0x0F), rep(0xF0), rep(0x1F), rep(0xE0), rep(0x07), rep(0xF8),
+             rep(0x7F), rep(0x01), rep(0x80), rep(0xAA), rep(0x55), rep(0xFE)]
+    for _ in range(40):
+        # each byte has a random number of zeros between 0 and 8
+        w = 0
+        for i in range(32):
+            zeros = rng.randint(0, 8)
+            bits = rng.sample(range(8), zeros)
+            w |= (0xFF & ~sum(1 << b for b in bits)) << (8 * i)
+        words.append(w)
+    return words
+
+
+@cocotb.test(timeout_time=1_000_000, timeout_unit="ns")
+async def dbi_patterns(dut):
+    """Write words that sit on both sides of the DBI threshold and read them back in reverse."""
+    env = await setup(dut)
+    rng = random.Random(54)
+    words = dbi_words(rng)
+    base = 0x1000
+    for i, w in enumerate(words):
+        await env.send(1, base + i, w)
+    for i in reversed(range(len(words))):
+        await env.send(0, base + i)
+    await env.finish()
+    for i, w in enumerate(reversed(words)):
+        assert env.got[i] == w
+
+
+@cocotb.test(timeout_time=1_000_000, timeout_unit="ns")
+async def crc_faults(dut):
+    """Errors on the way: a flipped bit in a write word, in a read word, in a write EDC and in a
+    read EDC each give exactly one CRC error pulse of the right kind. Skipped when CRC is off."""
+    env = await setup(dut)
+    if not (env.opt["crc_w"] and env.opt["crc_r"]):
+        dut._log.info("CRC off in this configuration: nothing to check")
+        return
+    env.expect_crc = True
+    rng = random.Random(55)
+    words = dbi_words(rng)[:24]
+    env.dram.faults = {"wdata": {3: 77, 10: 255}, "wedc": {5: 12}, "rdata": {4: 130}, "redc": {7: 3, 8: 31}}
+    base = 0x2000
+    for i, w in enumerate(words):
+        await env.send(1, base + i, w)
+    for i in range(len(words)):
+        await env.send(0, base + i)
+    await env.finish(check_data=False)
+    assert env.crc_pulses["crc_werr"] == 3, env.crc_pulses     # two corrupted words, one corrupted EDC
+    assert env.crc_pulses["crc_rerr"] == 3 + 0, env.crc_pulses  # one corrupted word, two corrupted EDCs

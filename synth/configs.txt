@@ -4,3 +4,4 @@ top_xor_ap  | gddr5_ctrl_top | MAP_XOR=1 AUTO_PRECHARGE=1 FIFO_DEPTH=4
 hynix_full  | gddr5_h5gq2h24afr | INIT_EN=1 POWER_EN=1 WCK_TRAIN_EN=1 PM_TRAIN_EN=1 PM_TRAIN_PD=1
 core_default | gddr5_ctrl_core |
 data_small  | gddr5_ctrl_data | FIFO_DEPTH=4 DATA_DEPTH=8
+data_dbi_crc | gddr5_ctrl_data | FIFO_DEPTH=4 DATA_DEPTH=8 DATA_WDBI=1 DATA_RDBI=1 DATA_CRC_W=1 DATA_CRC_R=1 DATA_CRCWL=7 DATA_CRCRL=0
