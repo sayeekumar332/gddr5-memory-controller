@@ -7,7 +7,7 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 ## Summary
 
 - 58 requirements in 11 areas.
-- Linked to: cocotb 58, directed TB 26, formal 58, pyuvm 13.
+- Linked to: cocotb 58, directed TB 26, formal 58, pyuvm 28.
 - Two or more methods: 58. One method only: 0.
 
 ## Known gaps
@@ -99,31 +99,31 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 
 | ID | Requirement | Source | RTL | Verification |
 |---|---|---|---|---|
-| INIT-01 | RESET# low for tRESET, CKE# set for tATS, RESET# high, CKE# low after tATH | datasheet 1.1 steps 5 to 9 and Table 1 | `gddr5_init.v` | cocotb: test_init.py :: start_immediately<br>directed TB: tb_gddr5_init.v<br>formal: init proof |
-| INIT-02 | Wait tPWR, NOPs, PRECHARGE ALL, then tRP | datasheet 1.1 steps 10 to 12 | `gddr5_init.v` | cocotb: test_init.py :: start_late<br>directed TB: tb_gddr5_init.v<br>formal: init proof |
-| INIT-03 | Mode-register writes in groups A and B with tMRD each and a WCK wait between | datasheet 1.1 steps 13 to 18 and Table 44 | `gddr5_init.v` | cocotb: test_init.py :: start_held_and_repeated, test_hynix_mr.py :: mode_register_table<br>directed TB: tb_gddr5_h5gq2h24afr.v<br>formal: init proof |
-| INIT-04 | Two REFRESH commands, each followed by tRFC, then the controller accepts requests | datasheet 1.1 step 19 | `gddr5_init.v` | cocotb: test_top_init.py :: requests_during_init<br>formal: init proof, ctrl_top proof |
-| INIT-05 | No ACTIVE, READ, WRITE or PRECHARGE before initialization is done | datasheet 1.1 | `gddr5_ctrl_top.v` | cocotb: test_top_init.py :: requests_during_init, test_top_init.py :: no_requests<br>formal: ctrl_top proof |
+| INIT-01 | RESET# low for tRESET, CKE# set for tATS, RESET# high, CKE# low after tATH | datasheet 1.1 steps 5 to 9 and Table 1 | `gddr5_init.v` | cocotb: test_init.py :: start_immediately<br>directed TB: tb_gddr5_init.v<br>formal: init proof<br>pyuvm: test_top_uvm.py |
+| INIT-02 | Wait tPWR, NOPs, PRECHARGE ALL, then tRP | datasheet 1.1 steps 10 to 12 | `gddr5_init.v` | cocotb: test_init.py :: start_late<br>directed TB: tb_gddr5_init.v<br>formal: init proof<br>pyuvm: test_top_uvm.py |
+| INIT-03 | Mode-register writes in groups A and B with tMRD each and a WCK wait between | datasheet 1.1 steps 13 to 18 and Table 44 | `gddr5_init.v` | cocotb: test_init.py :: start_held_and_repeated, test_hynix_mr.py :: mode_register_table<br>directed TB: tb_gddr5_h5gq2h24afr.v<br>formal: init proof<br>pyuvm: test_top_uvm.py |
+| INIT-04 | Two REFRESH commands, each followed by tRFC, then the controller accepts requests | datasheet 1.1 step 19 | `gddr5_init.v` | cocotb: test_top_init.py :: requests_during_init<br>formal: init proof, ctrl_top proof<br>pyuvm: test_top_uvm.py |
+| INIT-05 | No ACTIVE, READ, WRITE or PRECHARGE before initialization is done | datasheet 1.1 | `gddr5_ctrl_top.v` | cocotb: test_top_init.py :: requests_during_init, test_top_init.py :: no_requests<br>formal: ctrl_top proof<br>pyuvm: test_top_uvm.py |
 
 ## Power-down and self-refresh
 
 | ID | Requirement | Source | RTL | Verification |
 |---|---|---|---|---|
-| PWR-01 | CKE# goes high only after a quiet bus: banks idle, nothing in flight, tRDSRE and tWRSRE elapsed | datasheet 5.16 and 5.17 | `gddr5_power.v` | cocotb: test_power.py :: random_traffic<br>formal: power proof, ctrl_top proof |
-| PWR-02 | Minimum time in power-down (tPD, tCKE) and self-refresh (tCKSRE + tCKSRX) | datasheet 5.16 and 5.17, Tables 27 to 29 | `gddr5_power.v` | cocotb: test_power.py :: mostly_sr<br>formal: power proof |
-| PWR-03 | Exit waits tXPN (power-down) or tXSNRW (self-refresh); REFRESH after self-refresh exit | datasheet 5.16, 5.17 and Figure 74 | `gddr5_power.v` | cocotb: test_top_power.py :: long_self_refresh, test_top_power.py :: wrapper_times<br>formal: power proof |
-| PWR-04 | Power-down ends in time for a due refresh; self-refresh covers refresh itself | datasheet 5.15 to 5.17 | `gddr5_power.v` | cocotb: test_top_power.py :: mostly_power_down<br>formal: power proof |
-| PWR-05 | The bus carries only DESELECT while CKE# is high (tCPDED) | datasheet 5.16 | `gddr5_power.v` | cocotb: test_top_power.py :: random_requests<br>formal: power proof, ctrl_top proof |
+| PWR-01 | CKE# goes high only after a quiet bus: banks idle, nothing in flight, tRDSRE and tWRSRE elapsed | datasheet 5.16 and 5.17 | `gddr5_power.v` | cocotb: test_power.py :: random_traffic<br>formal: power proof, ctrl_top proof<br>pyuvm: test_top_uvm.py |
+| PWR-02 | Minimum time in power-down (tPD, tCKE) and self-refresh (tCKSRE + tCKSRX) | datasheet 5.16 and 5.17, Tables 27 to 29 | `gddr5_power.v` | cocotb: test_power.py :: mostly_sr<br>formal: power proof<br>pyuvm: test_top_uvm.py |
+| PWR-03 | Exit waits tXPN (power-down) or tXSNRW (self-refresh); REFRESH after self-refresh exit | datasheet 5.16, 5.17 and Figure 74 | `gddr5_power.v` | cocotb: test_top_power.py :: long_self_refresh, test_top_power.py :: wrapper_times<br>formal: power proof<br>pyuvm: test_top_uvm.py |
+| PWR-04 | Power-down ends in time for a due refresh; self-refresh covers refresh itself | datasheet 5.15 to 5.17 | `gddr5_power.v` | cocotb: test_top_power.py :: mostly_power_down<br>formal: power proof<br>pyuvm: test_top_uvm.py |
+| PWR-05 | The bus carries only DESELECT while CKE# is high (tCPDED) | datasheet 5.16 | `gddr5_power.v` | cocotb: test_top_power.py :: random_requests<br>formal: power proof, ctrl_top proof<br>pyuvm: test_top_uvm.py |
 
 ## WCK2CK training
 
 | ID | Requirement | Source | RTL | Verification |
 |---|---|---|---|---|
-| TRN-01 | Enter training with MRS to MR3 (A4 set), sweep the WCK delay until late, back off, exit with MRS | datasheet 3.3 Figures 10 to 12 | `gddr5_wck_train.v` | cocotb: test_wck_train.py :: aligned_runs<br>formal: wck_train proof, ctrl_top proof |
-| TRN-02 | A run that cannot align fails after MAX_STEPS and still exits training mode | datasheet 3.3 | `gddr5_wck_train.v` | cocotb: test_wck_train.py :: never_aligns, test_top_train.py :: never_aligns<br>formal: wck_train proof |
-| TRN-03 | Early/late readings are confirmed over consecutive samples; opposite divider phase is corrected | datasheet 3.3 Table 11 and Example 1 | `gddr5_wck_train.v` | cocotb: test_wck_train.py :: unresolved_reading, test_wck_train.py :: mixed_unresolved<br>formal: wck_train proof |
-| TRN-04 | No host command, PRECHARGE ALL or REFRESH during a run; no power-down or self-refresh during a run | datasheet 3.3 | `gddr5_ctrl_top.v` | cocotb: test_top_train.py :: power_interplay<br>formal: ctrl_top proof |
-| TRN-05 | Training is repeated after self-refresh before READ or WRITE | datasheet 3.3 and 5.17 | `gddr5_power.v` | cocotb: test_top_train.py :: retrain_after_self_refresh<br>formal: power proof |
+| TRN-01 | Enter training with MRS to MR3 (A4 set), sweep the WCK delay until late, back off, exit with MRS | datasheet 3.3 Figures 10 to 12 | `gddr5_wck_train.v` | cocotb: test_wck_train.py :: aligned_runs<br>formal: wck_train proof, ctrl_top proof<br>pyuvm: test_top_uvm.py |
+| TRN-02 | A run that cannot align fails after MAX_STEPS and still exits training mode | datasheet 3.3 | `gddr5_wck_train.v` | cocotb: test_wck_train.py :: never_aligns, test_top_train.py :: never_aligns<br>formal: wck_train proof<br>pyuvm: test_top_uvm.py |
+| TRN-03 | Early/late readings are confirmed over consecutive samples; opposite divider phase is corrected | datasheet 3.3 Table 11 and Example 1 | `gddr5_wck_train.v` | cocotb: test_wck_train.py :: unresolved_reading, test_wck_train.py :: mixed_unresolved<br>formal: wck_train proof<br>pyuvm: test_top_uvm.py |
+| TRN-04 | No host command, PRECHARGE ALL or REFRESH during a run; no power-down or self-refresh during a run | datasheet 3.3 | `gddr5_ctrl_top.v` | cocotb: test_top_train.py :: power_interplay<br>formal: ctrl_top proof<br>pyuvm: test_top_uvm.py |
+| TRN-05 | Training is repeated after self-refresh before READ or WRITE | datasheet 3.3 and 5.17 | `gddr5_power.v` | cocotb: test_top_train.py :: retrain_after_self_refresh<br>formal: power proof<br>pyuvm: test_top_uvm.py |
 
 ## Top level
 

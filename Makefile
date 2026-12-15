@@ -18,7 +18,7 @@ CORE_W32   := -Pgddr5_ctrl_core.TRCDRD=2 -Pgddr5_ctrl_core.TRCDWR=2 -Pgddr5_ctrl
 
 TOP_SMALL := -Pgddr5_ctrl_top.TRCDRD=4 -Pgddr5_ctrl_top.TRCDWR=3 -Pgddr5_ctrl_top.TRAS=8 -Pgddr5_ctrl_top.TRC=14 -Pgddr5_ctrl_top.TRP=4 -Pgddr5_ctrl_top.TRTP=2 -Pgddr5_ctrl_top.TW2PRE=6 -Pgddr5_ctrl_top.TRFCPB=10 -Pgddr5_ctrl_top.TRRDS=2 -Pgddr5_ctrl_top.TRRDL=3 -Pgddr5_ctrl_top.TFAW=10 -Pgddr5_ctrl_top.T32AW=100 -Pgddr5_ctrl_top.TCCDS=2 -Pgddr5_ctrl_top.TCCDL=4 -Pgddr5_ctrl_top.TW2RS=6 -Pgddr5_ctrl_top.TW2RL=8 -Pgddr5_ctrl_top.TRTW=5 -Pgddr5_ctrl_top.TPPD=2
 
-.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-mutate trace trace-check synth synth-map gatesim
+.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-life pyuvm-mutate trace trace-check synth synth-map gatesim
 
 all: check-timeouts lint sim cocotb
 
@@ -124,7 +124,15 @@ pyuvm:
 	$(MAKE) -C tests_pyuvm TEST=closure TAG=_d1 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1"
 	$(MAKE) -C tests_pyuvm TEST=closure TAG=_d3 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=3 -Pgddr5_ctrl_top.MAP_MODE=0"
 
-# Mutation check of the pyuvm environment (about 15 minutes).
+# pyuvm lifecycle tests: init, power-down/self-refresh and training on the cocotb configs
+# (tests_pyuvm/life_configs.txt). Not part of `make pyuvm`; about 2 minutes.
+pyuvm-life:
+	for c in init_a init_b power_a power_b train_a train_b; do tests_pyuvm/run_life.sh $$c life_closure || exit 1; done
+	for t in init; do tests_pyuvm/run_life.sh init_a $$t || exit 1; done
+	for t in power power_pd power_sr power_idle; do tests_pyuvm/run_life.sh power_a $$t || exit 1; done
+	for t in train train_fail train_idle train_power train_retrain; do tests_pyuvm/run_life.sh train_a $$t || exit 1; done
+
+# Mutation check of the pyuvm environment (about 40 minutes with the lifecycle runs).
 pyuvm-mutate:
 	python3 tests_pyuvm/mutate.py
 
