@@ -9,7 +9,7 @@ synth/gatesim.sh <cfg>   run the pyuvm closure test on both netlists
 make synth | synth-map | gatesim     all configurations in synth/configs.txt
 ```
 
-Configurations (`synth/configs.txt`; names starting with `data_` are checked for synthesis and equivalence only, not mapped or gate-simulated, because the pyuvm closure drives `gddr5_ctrl_top`): `top_default` (default parameters), `top_xor_ap` (XOR bank map, auto-precharge, FIFO depth 4), `hynix_full` (Hynix wrapper with init, power-down, self-refresh and training enabled), `core_default` (command core alone).
+Configurations (`synth/configs.txt`; names starting with `data_` are checked for synthesis and equivalence only, not mapped or gate-simulated, because the pyuvm closure drives `gddr5_ctrl_top`): `top_default` (default parameters), `top_xor_ap` (XOR bank map, auto-precharge, FIFO depth 4), `hynix_full` (Hynix wrapper with init, power-down, self-refresh and training enabled), `core_default` (command core alone), `data_small` (data path with a power-of-two queue), `data_dbi_crc` (the same with DBI both ways and CRC on, CRCWL 7, CRCRL 0).
 
 ## What `synth.sh` checks
 1. Elaboration of the top with `-DSYNTHESIS`, `synth -nofsm -flatten`.

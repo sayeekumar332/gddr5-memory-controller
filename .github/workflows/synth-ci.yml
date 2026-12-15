@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cfg: [top_default, top_xor_ap, hynix_full, core_default, data_small]
+        cfg: [top_default, top_xor_ap, hynix_full, core_default, data_small, data_dbi_crc]
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
