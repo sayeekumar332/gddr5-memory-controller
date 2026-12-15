@@ -23,7 +23,7 @@ Top: `rtl/gddr5_ctrl_top.v` (host request interface, address map, request FIFO, 
 |---|---|---|
 | Verilog testbenches (Icarus) | `tb/` | `make sim` |
 | cocotb with independent Python models | `tests_cocotb/` | `make cocotb` |
-| pyuvm: scoreboard, functional coverage, mutation check | `tests_pyuvm/` | `make pyuvm`, `make pyuvm-mutate` |
+| pyuvm: scoreboard, functional coverage, mutation check | `tests_pyuvm/` | `make pyuvm`, `make pyuvm-data`, `make pyuvm-mutate` |
 | Formal proofs (SymbiYosys), bounded, plus mutation checks | `formal/` | `make formal-fast`, `make formal` |
 | Requirement-to-test traceability (61 requirements, links checked) | `traceability/`, `docs/traceability.md` | `make trace-check` |
 | Verilator lint | `rtl/` | `make lint` |
@@ -33,7 +33,7 @@ CI runs structure, lint and simulation, branch-name, the fast formal proofs and 
 
 ## Not done yet
 
-Data paths, PHY and DRAM behavioural model, timing at a realistic clock and place and route, the unbounded formal proofs, pyuvm stimulus for init, power and training.
+Data path phase 2 (write masks, DBI, CRC/EDC), PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
 
 ## Reference
 
