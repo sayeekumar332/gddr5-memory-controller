@@ -9,7 +9,7 @@ when any of the given test runs fails (scoreboard error, assertion or simulator 
 Usage: mutate.py [mutants.txt]      (default ../formal/ctrl_top/mutants.txt)
 Runs, in this order, until one fails: closure with the default parameters, closure with FIFO
 depth 1 + small timings, then the lifecycle closure (life_closure) on the init, power-down and
-training configurations of life_configs.txt (init_a, power_a, train_a, train_b).
+training configurations of life_configs.txt (init_a, power_a, train_a, train_b) and the init_quiet test (power-up with no host request).
 """
 import os, re, shutil, subprocess, sys, tempfile
 
@@ -31,7 +31,8 @@ def life_runs():
     for line in open(os.path.join(HERE, "life_configs.txt")):
         name, params = line.rstrip("\n").split("|", 1)
         cfg[name] = params
-    return [("life_closure", "_" + n, cfg[n]) for n in LIFE_RUNS]
+    return ([("life_closure", "_" + n, cfg[n]) for n in LIFE_RUNS]
+            + [("init_quiet", "_init_a", cfg["init_a"])])
 
 def main():
     mutfile = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "formal", "ctrl_top", "mutants.txt")

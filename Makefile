@@ -128,9 +128,9 @@ pyuvm:
 # (tests_pyuvm/life_configs.txt). Not part of `make pyuvm`; about 2 minutes.
 pyuvm-life:
 	for c in init_a init_b power_a power_b train_a train_b; do tests_pyuvm/run_life.sh $$c life_closure || exit 1; done
-	for t in init; do tests_pyuvm/run_life.sh init_a $$t || exit 1; done
+	for t in init init_quiet; do tests_pyuvm/run_life.sh init_a $$t || exit 1; done
 	for t in power power_pd power_sr power_idle; do tests_pyuvm/run_life.sh power_a $$t || exit 1; done
-	for t in train train_fail train_idle train_power train_retrain; do tests_pyuvm/run_life.sh train_a $$t || exit 1; done
+	for t in train train_busy train_fail train_idle train_power train_power_req train_retrain; do tests_pyuvm/run_life.sh train_a $$t || exit 1; done
 
 # Mutation check of the pyuvm environment (about 40 minutes with the lifecycle runs).
 pyuvm-mutate:
