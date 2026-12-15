@@ -14,7 +14,7 @@ from uvm_bfm import TopBfm
 from cocotb_coverage.coverage import coverage_db
 from uvm_coverage import percent, report
 from uvm_env import TopEnv
-from uvm_life import InitSeq, PowerSeq, TrainSeq
+from uvm_life import InitSeq, PowerSeq, TrainSeq, TrainThenPowerSeq
 from uvm_seqs import (BankSweepSeq, BurstSeq, ConflictSeq, LinearSeq, RandomSeq, SparseSeq)
 
 DRAIN_CYCLES = 200000
@@ -151,6 +151,11 @@ class LifeBase(BaseTest):
         await self.cycles(450)          # refresh runs after the sequence
         self.bfm.p_hold_start = 0.0
 
+    async def init_quiet(self):
+        """Power-up with no host request, so only the sequencer keeps busy high."""
+        await self.together(None, InitSeq("init_quiet", start=4))
+        await self.cycles(450)
+
     # ---- low power
     async def power(self, cycles=12000, mean=50, bias_sr=0.4, n=2500, seed=1, max_gap=2):
         await self.together(self.hostseq("power_req", n, seed, 0.5 if max_gap == 2 else 1.0, max_gap),
@@ -180,6 +185,16 @@ class LifeBase(BaseTest):
         await self.drain()
         assert len(self.runs()) - before == 5, f"{len(self.runs()) - before} runs for 5 requests"
 
+    async def train_busy(self):
+        """Training requests against back-to-back host traffic: the run must still start."""
+        self.bfm.set_phy([5, 3], [0, 1], seed=7)
+        before = len(self.runs())
+        await self.together(self.hostseq("tb_req", 1500, 8, 0.1, 1),
+                            TrainSeq("tb", at=[400, 1400, 2400]))
+        await self.drain()
+        n = len(self.runs()) - before
+        assert n == 3, f"{n} runs for 3 requests"
+
     async def train_fail(self):
         self.bfm.set_phy([self.par("WT_MAX_STEPS") + 4, 3], [0, 0], seed=2)
         before = len(self.runs())
@@ -198,6 +213,16 @@ class LifeBase(BaseTest):
         await self.together(self.hostseq("tp_req", 400, 5, 1.0, 12), life)
         await self.drain()
         assert len(self.runs()) - before >= 4, f"{len(self.runs()) - before} runs"
+
+    async def train_power_req(self):
+        """pd and sr requests that arrive just after a training request, so they meet a run that is
+        waiting for the scheduler or already active."""
+        self.bfm.set_phy([4, 6], [1, 0], seed=6)
+        before = len(self.runs())
+        await self.together(self.hostseq("tpr_req", 300, 7, 1.0, 40), TrainThenPowerSeq("tpr"))
+        await self.drain()
+        n = len(self.runs()) - before
+        assert n >= 8, f"{n} runs for 8 training requests"
 
     async def train_retrain(self):
         """Every self-refresh exit is followed by a run, and no READ or WRITE comes before it ends."""
@@ -239,6 +264,13 @@ class InitTest(LifeBase):
         return [self.init]
 
 
+class InitQuietTest(LifeBase):
+    """Separate test: the controller starts power-up once, so this cannot follow another scenario."""
+
+    def scenarios(self):
+        return [self.init_quiet]
+
+
 class PowerTest(LifeBase):
     def scenarios(self):
         return [self.power]
@@ -264,6 +296,11 @@ class TrainTest(LifeBase):
         return [self.train]
 
 
+class TrainBusyTest(LifeBase):
+    def scenarios(self):
+        return [self.train_busy]
+
+
 class TrainFailTest(LifeBase):
     def scenarios(self):
         return [self.train_fail]
@@ -272,6 +309,11 @@ class TrainFailTest(LifeBase):
 class TrainPowerTest(LifeBase):
     def scenarios(self):
         return [self.train_power]
+
+
+class TrainPowerReqTest(LifeBase):
+    def scenarios(self):
+        return [self.train_power_req]
 
 
 class TrainRetrainTest(LifeBase):
@@ -295,9 +337,9 @@ class LifeClosureTest(LifeBase):
         if self.par("POWER_EN"):
             s += [self.power, self.power_pd, self.power_sr, self.power_idle]
         if self.par("WCK_TRAIN_EN"):
-            s += [self.train, self.train_fail, self.train_idle]
+            s += [self.train, self.train_busy, self.train_fail, self.train_idle]
             if self.par("POWER_EN"):
-                s.append(self.train_power)
+                s += [self.train_power, self.train_power_req]
                 if self.par("PM_TRAIN_EN"):
                     s.append(self.train_retrain)
         return s
@@ -312,9 +354,9 @@ class LifeClosureTest(LifeBase):
 TESTS = {"smoke": "SmokeTest", "random": "RandomTest", "linear": "LinearTest",
          "bank_sweep": "BankSweepTest", "conflict": "ConflictTest", "burst": "BurstTest",
          "sparse": "SparseTest", "closure": "ClosureTest",
-         "init": "InitTest", "power": "PowerTest", "power_pd": "PowerPdTest", "power_sr": "PowerSrTest",
-         "power_idle": "PowerIdleTest", "train": "TrainTest", "train_fail": "TrainFailTest",
-         "train_power": "TrainPowerTest", "train_retrain": "TrainRetrainTest",
+         "init": "InitTest", "init_quiet": "InitQuietTest", "power": "PowerTest", "power_pd": "PowerPdTest", "power_sr": "PowerSrTest",
+         "power_idle": "PowerIdleTest", "train": "TrainTest", "train_fail": "TrainFailTest", "train_busy": "TrainBusyTest",
+         "train_power": "TrainPowerTest", "train_power_req": "TrainPowerReqTest", "train_retrain": "TrainRetrainTest",
          "train_idle": "TrainIdleTest", "life_closure": "LifeClosureTest"}
 
 
