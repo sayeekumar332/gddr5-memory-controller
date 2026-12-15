@@ -22,8 +22,8 @@ class HostSeq(uvm_sequence):
     def addr(self, bank, row, col):
         return encode(self.mode, self.xor, bank, row, col, self.col_w)
 
-    async def put(self, write, addr, gap=0):
-        item = HostItem("req", write, addr, gap)
+    async def put(self, write, addr, gap=0, data=None):
+        item = HostItem("req", write, addr, gap, data)
         await self.start_item(item)
         await self.finish_item(item)
 

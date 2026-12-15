@@ -53,6 +53,14 @@ class CycleTxn:
     ref_debt: int = 0
     req_done: int = 0
     err_refresh: int = 0
+    # Data path (gddr5_ctrl_data only); see uvm_data.py.
+    wdata: int = 0                 # h_wdata as driven
+    r_valid: int = 0
+    r_data: int = 0
+    dq_w: tuple = (0, 0)           # (dq_wvalid, dq_wdata)
+    dq_r: tuple = (0, 0)           # (dq_rvalid, dq_rdata) as driven by the device model
+    wlevel: int = 0
+    derrs: tuple = (0, 0, 0, 0)    # err_wunderflow, err_woverflow, err_rmissing, err_runexpected
 
     @property
     def accepted(self):
@@ -93,6 +101,9 @@ class TopBfm:
         self.p_train_done = 0.3
         self.phy = None              # WCK2CK phase-detector model, see set_phy()
         self.mr3 = None
+        self.has_data = hasattr(dut, "dq_wvalid")      # gddr5_ctrl_data: data path present
+        self.device = None                             # DramCore, see uvm_device.py
+        self.data_rng = random.Random(77)
 
     @staticmethod
     def _params_module(dut):
@@ -130,6 +141,9 @@ class TopBfm:
         for s in ("h_valid", "h_write", "h_addr", "hold", "abi_enable", "cke_n_in", "init_start",
                   "pd_req", "sr_req", "train_done", "train_req"):
             getattr(d, s).value = 0
+        if self.has_data:
+            for s in ("h_wdata", "dq_rvalid", "dq_rdata"):
+                getattr(d, s).value = 0
         d.edc01_early.value = 1
         d.edc23_early.value = 1
         d.rst_n.value = 0
@@ -170,6 +184,16 @@ class TopBfm:
             if item is not None:
                 d.h_write.value = item.write
                 d.h_addr.value = item.addr
+                if self.has_data:
+                    if item.write and item.data is None:
+                        item.data = self.data_rng.getrandbits(256)
+                    d.h_wdata.value = item.data or 0
+            dq_r = (0, 0)
+            if self.has_data:
+                if self.device is not None:
+                    dq_r = self.device.drive_for(self.cycle)
+                d.dq_rvalid.value = dq_r[0]
+                d.dq_rdata.value = dq_r[1]
             await Timer(1, unit="ns")
             txn = CycleTxn(
                 cycle=self.cycle, hold=hold, abi=abi,
@@ -192,6 +216,8 @@ class TopBfm:
                 wck_ok=int(d.wck_ok.value), wck_fail=int(d.wck_fail.value),
                 bank_idle=int(d.bank_idle.value), ref_debt=int(d.ref_debt.value),
                 req_done=int(d.req_done.value), err_refresh=int(d.err_refresh.value))
+            if self.has_data:
+                self._sample_data(txn, item, dq_r)
             if self.phy is not None:
                 self._update_phy(txn)
             for fn in self.listeners:
@@ -201,6 +227,20 @@ class TopBfm:
                 self.accepted.set()
             self.cycle += 1
             await FallingEdge(d.clk)
+
+    def _sample_data(self, t, item, dq_r):
+        d = self.dut
+        t.wdata = (item.data or 0) if (item is not None and item.write) else 0
+        t.r_valid = int(d.r_valid.value)
+        t.r_data = int(d.r_data.value) if t.r_valid else 0
+        wv = int(d.dq_wvalid.value)
+        t.dq_w = (wv, int(d.dq_wdata.value) if wv else 0)
+        t.dq_r = dq_r
+        t.wlevel = int(d.wlevel.value)
+        t.derrs = (int(d.err_wunderflow.value), int(d.err_woverflow.value),
+                   int(d.err_rmissing.value), int(d.err_runexpected.value))
+        if self.device is not None:
+            self.device.step(t.cycle, t.pins, *t.dq_w)
 
     def _update_phy(self, t):
         """Move the delay lines as the controller asks and note the MR3 inversion it writes."""

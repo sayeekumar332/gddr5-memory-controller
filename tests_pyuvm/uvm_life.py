@@ -563,11 +563,13 @@ class LifeCoverage(uvm_subscriber):
             points.append(CoverPoint("top.life.train", xf=lambda e: e[1] if e[0] == "train" else None,
                                      bins=bins))
 
-        @coverage_section(*points)
-        def sample(e):
-            pass
-
-        self._sample = sample
+        if points:
+            @coverage_section(*points)
+            def sample(e):
+                pass
+            self._sample = sample
+        else:
+            self._sample = lambda e: None       # refresh only: no lifecycle bins
 
     def write(self, e):
         self._sample(e)
