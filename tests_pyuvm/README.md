@@ -28,7 +28,7 @@ tests_pyuvm/run_life.sh train_a life_closure   # one lifecycle test on one confi
 - All tests pass with 0 scoreboard errors on the default and four other parameter sets.
 - `closure` reaches 100 % of the listed bins (only those bins).
 - Lifecycle tests (`init`, `power*`, `train*`, `life_closure`) pass with 0 checker errors on the six cocotb configs; `life_closure` reaches 100 % of the lifecycle bins (`top.life.*`, only the bins listed in `uvm_life.py`).
-- Mutation check: 32 of 36 mutants killed (15 by the request-level runs, 17 by the lifecycle runs). Survivors: `busy_no_init`, `drain_no_train`, `power_req_ignores_train`, `power_sr_ignores_train`. They were not analysed for equivalence. The last three need a pd or sr request while a training run is active, which the scenarios do not produce; `busy_no_init` and `drain_no_train` are not yet explained.
+- Mutation check: all 36 wiring mutants killed (15 by the request-level runs, 21 by the lifecycle runs and the `init_quiet` test). Four of them needed extra scenarios: pd/sr requests during a training run (`train_power_req`), training under dense traffic with a bound on how long commands continue after a request (`train_busy`, `DRAIN_LATENCY`), and power-up with no host request (`init_quiet`). A killed mutant shows the tests would catch that fault; it does not prove the absence of other faults.
 
 ## Limits
 
