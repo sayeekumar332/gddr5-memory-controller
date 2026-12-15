@@ -7,11 +7,16 @@ and `abi_enable`, waits 1 ns for the outputs to settle, samples them, and publis
 
 import os, re
 import random
+import sys
+from pathlib import Path
 from dataclasses import dataclass
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import Event, FallingEdge, RisingEdge, Timer
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests_cocotb"))
+MRS_CODE = 2
 
 
 @dataclass
@@ -31,6 +36,23 @@ class CycleTxn:
     addr: int
     pins: tuple
     errs: tuple          # (err_bank, err_timing, err_enc)
+    # Lifecycle observation and control (init, low power, training); see uvm_life.py.
+    ctl: tuple = (0, 0, 0, 0, 0)   # init_start, pd_req, sr_req, train_req, train_done as driven
+    edc: tuple = (1, 1)            # edc01_early, edc23_early as driven
+    init_done: int = 0
+    reset_dev_n: int = 1
+    cke_n: int = 0
+    in_pd: int = 0
+    in_sr: int = 0
+    need_train: int = 0
+    wck_zero: int = 0
+    wck_steps: tuple = ((0, 0), (0, 0))   # (step, inc) of channel 01 and 23
+    wck_ok: int = 0
+    wck_fail: int = 0
+    bank_idle: int = 0
+    ref_debt: int = 0
+    req_done: int = 0
+    err_refresh: int = 0
 
     @property
     def accepted(self):
@@ -66,6 +88,11 @@ class TopBfm:
         self.hold_len = 8
         self.cycle = 0
         self.running = False
+        # Lifecycle controls, set by the life driver; the BFM drives them every cycle.
+        self.ctl = dict(init_start=0, pd_req=0, sr_req=0, train_req=0)
+        self.p_train_done = 0.3
+        self.phy = None              # WCK2CK phase-detector model, see set_phy()
+        self.mr3 = None
 
     @staticmethod
     def _params_module(dut):
@@ -86,6 +113,14 @@ class TopBfm:
         self.p_hold_start = p_hold_start
         self.hold_len = hold_len
 
+    def set_phy(self, f, phase, seed=0):
+        """Attach a delay-line / phase-detector model: lock points f and phase, per channel."""
+        from test_wck_train import Phy
+        self.phy = Phy(list(f), list(phase), False, random.Random(seed))
+        enter = [0x110 + i for i in range(4)]       # MR3 values of the top's enter and exit forms,
+        exit_ = [0x200 + i for i in range(4)]       # as in tests_cocotb/test_top_train.py
+        self.mr3 = (enter, exit_)
+
     def subscribe(self, fn):
         self.listeners.append(fn)
 
@@ -93,8 +128,10 @@ class TopBfm:
         d = self.dut
         cocotb.start_soon(Clock(d.clk, 10, unit="ns").start())
         for s in ("h_valid", "h_write", "h_addr", "hold", "abi_enable", "cke_n_in", "init_start",
-                  "pd_req", "sr_req", "train_done"):
+                  "pd_req", "sr_req", "train_done", "train_req"):
             getattr(d, s).value = 0
+        d.edc01_early.value = 1
+        d.edc23_early.value = 1
         d.rst_n.value = 0
         for _ in range(3):
             await RisingEdge(d.clk)
@@ -118,6 +155,16 @@ class TopBfm:
             abi = self.rng.getrandbits(1)
             d.hold.value = hold
             d.abi_enable.value = abi
+            c = self.ctl
+            tdone = int(self.rng.random() < self.p_train_done)
+            d.init_start.value = c["init_start"]
+            d.pd_req.value = c["pd_req"]
+            d.sr_req.value = c["sr_req"]
+            d.train_req.value = c["train_req"]
+            d.train_done.value = tdone
+            edc = (self.phy.read(0, self.cycle), self.phy.read(1, self.cycle)) if self.phy else (1, 1)
+            d.edc01_early.value = edc[0]
+            d.edc23_early.value = edc[1]
             item = self.pending
             d.h_valid.value = int(item is not None)
             if item is not None:
@@ -135,7 +182,18 @@ class TopBfm:
                 pins=(int(d.cs_n.value), int(d.ras_n.value), int(d.cas_n.value),
                       int(d.we_n.value), int(d.addr_ph1.value), int(d.addr_ph2.value),
                       int(d.abi_n_ph1.value), int(d.abi_n_ph2.value)),
-                errs=(int(d.err_bank.value), int(d.err_timing.value), int(d.err_enc.value)))
+                errs=(int(d.err_bank.value), int(d.err_timing.value), int(d.err_enc.value)),
+                ctl=(c["init_start"], c["pd_req"], c["sr_req"], c["train_req"], tdone), edc=edc,
+                init_done=int(d.init_done.value), reset_dev_n=int(d.reset_dev_n.value),
+                cke_n=int(d.cke_n.value), in_pd=int(d.in_pd.value), in_sr=int(d.in_sr.value),
+                need_train=int(d.need_train.value), wck_zero=int(d.wck_zero.value),
+                wck_steps=((int(d.wck01_step.value), int(d.wck01_inc.value)),
+                           (int(d.wck23_step.value), int(d.wck23_inc.value))),
+                wck_ok=int(d.wck_ok.value), wck_fail=int(d.wck_fail.value),
+                bank_idle=int(d.bank_idle.value), ref_debt=int(d.ref_debt.value),
+                req_done=int(d.req_done.value), err_refresh=int(d.err_refresh.value))
+            if self.phy is not None:
+                self._update_phy(txn)
             for fn in self.listeners:
                 fn(txn)
             if txn.accepted:
@@ -143,6 +201,18 @@ class TopBfm:
                 self.accepted.set()
             self.cycle += 1
             await FallingEdge(d.clk)
+
+    def _update_phy(self, t):
+        """Move the delay lines as the controller asks and note the MR3 inversion it writes."""
+        phy = self.phy
+        if t.wck_zero:
+            phy.d = [0, 0]
+        for ch, (step, inc) in enumerate(t.wck_steps):
+            if step:
+                phy.d[ch] += 1 if inc else -1
+        if t.valid and t.code == MRS_CODE and t.bank == 3 and t.addr in sum(self.mr3, []):
+            k = sum(self.mr3, []).index(t.addr) % 4
+            phy.inv = [k & 1, (k >> 1) & 1]
 
     async def send(self, item):
         """Present `item` to the controller and return once it has been accepted."""

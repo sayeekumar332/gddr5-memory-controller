@@ -89,4 +89,6 @@ def report(log):
         item = coverage_db[name]
         if "." in name[len("top."):]:                 # points and crosses, not the groups
             log("  %-26s %3d / %-3d", name, item.coverage, item.size)
+            if item.coverage < item.size and hasattr(item, "detailed_coverage"):
+                log("    not hit: %s", [b for b, n in item.detailed_coverage.items() if not n])
     return percent()
