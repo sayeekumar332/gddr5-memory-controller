@@ -2,7 +2,7 @@
 
 A GDDR5 SGRAM memory controller written in Verilog-2005, built to the JEDEC standard **JESD212C.01** and verified with a Verilog testbench, cocotb, pyuvm and assertion-based checks. Everything is simulated; there is no silicon or FPGA board validation.
 
-> **Status:** RTL for the command path, host-facing top, refresh, power-up, power-down/self-refresh and WCK2CK training is written and checked in simulation and with bounded formal proofs. The data path has a first phase (write queue, DQ timing, read return, `gddr5_ctrl_data`) checked in cocotb against a Python device model; DBI and CRC/EDC checking are in the data path too; there is no write mask or PHY yet, and the design is synthesised and timed only against an open 45 nm library at an arbitrary clock (`synth/README.md`). Everything is simulation or formal only; nothing has run on silicon or an FPGA.
+> **Status:** RTL for the command path, host-facing top, refresh, power-up, power-down/self-refresh and WCK2CK training is written and checked in simulation and with bounded formal proofs. The data path (write queue, DQ timing, read return, DBI, CRC/EDC checking; `gddr5_ctrl_data`) is checked in cocotb and pyuvm against a Python device model with fault injection; there is no write mask or PHY yet, and the design is synthesised and timed only against an open 45 nm library at an arbitrary clock (`synth/README.md`). Everything is simulation or formal only; nothing has run on silicon or an FPGA.
 
 ## What exists
 
@@ -25,15 +25,15 @@ Top: `rtl/gddr5_ctrl_top.v` (host request interface, address map, request FIFO, 
 | cocotb with independent Python models | `tests_cocotb/` | `make cocotb` |
 | pyuvm: scoreboard, functional coverage, mutation check | `tests_pyuvm/` | `make pyuvm`, `make pyuvm-data`, `make pyuvm-mutate` |
 | Formal proofs (SymbiYosys), bounded, plus mutation checks | `formal/` | `make formal-fast`, `make formal` |
-| Requirement-to-test traceability (61 requirements, links checked) | `traceability/`, `docs/traceability.md` | `make trace-check` |
+| Requirement-to-test traceability (66 requirements, links checked) | `traceability/`, `docs/traceability.md` | `make trace-check` |
 | Verilator lint | `rtl/` | `make lint` |
 | Synthesis (Yosys), netlist equivalence, Nangate45 mapping, OpenSTA, gate-level simulation | `synth/` | `make synth`, `make synth-map`, `make gatesim` |
 
-CI runs structure, lint and simulation, branch-name, the fast formal proofs and the synthesis checks (no timing) on every pull request. The pyuvm environment and its mutation check run locally (`make pyuvm`), not in CI; OpenSTA timing is local too. The formal proofs are bounded and use small parameters; `formal/README.md` lists what each proof covers and which mutants it does not kill. The pyuvm environment kills all 36 top-level wiring mutants (a killed mutant shows the tests would catch that fault, not that no other fault exists; `docs/verification-log.md`, section 20).
+CI runs structure, lint and simulation, branch-name, the fast formal proofs and the synthesis checks (no timing) on every pull request. The pyuvm environment and its mutation check run locally (`make pyuvm`), not in CI; OpenSTA timing is local too. The formal proofs are bounded and use small parameters; `formal/README.md` lists what each proof covers and which mutants it does not kill. The pyuvm environment kills all 36 top-level wiring mutants and, on the data path, all 31 DBI/CRC mutants and all 13 earlier datapath mutants; one wrapper mutant survives and is argued equivalent (a killed mutant shows the tests would catch that fault, not that no other fault exists; `docs/verification-log.md`, sections 20, 24 and 25). Data-path configurations are synthesised and checked for netlist equivalence (`data_small`, `data_dbi_crc`), not mapped or timed.
 
 ## Not done yet
 
-Write masks (WSM/WDM) and the scheduler change they need, PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
+Write masks (WSM/WDM) and the scheduler change they need, the EDC hold pattern check and AC DBI, PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
 
 ## Reference
 
