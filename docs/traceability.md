@@ -6,9 +6,13 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 
 ## Summary
 
-- 61 requirements in 12 areas.
-- Linked to: cocotb 61, directed TB 26, formal 58, pyuvm 31.
-- Two or more methods: 61. One method only: 0.
+- 66 requirements in 12 areas.
+- Linked to: cocotb 66, directed TB 26, formal 58, pyuvm 35.
+- Two or more methods: 65. One method only: 1.
+
+Requirements with a single method:
+
+- DATA-08 (Data path): cocotb only
 
 ## Known gaps
 
@@ -139,4 +143,9 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 | DATA-01 | Write data of an accepted write leaves on DQ WL cycles after its write command, low half first | gddr5_datapath README (cycle-level convention) | `gddr5_datapath.v` | cocotb: test_data.py :: write_then_read, test_data.py :: fill_then_read<br>pyuvm: uvm_data.py |
 | DATA-02 | Write words are held in request order from acceptance until their column command | gddr5_datapath README | `gddr5_datapath.v` | cocotb: test_data.py :: write_burst_then_read_burst, test_data.py :: random_mix<br>pyuvm: uvm_data.py |
 | DATA-03 | Read data returns in request order, assembled from two halves, and equals what the host last wrote to that address | gddr5_datapath README | `gddr5_datapath.v` | cocotb: test_data.py :: random_mix, test_data.py :: fill_then_read<br>pyuvm: uvm_data.py |
+| DATA-04 | Write data is DBI-encoded per byte (more than four zeros: inverted, DBI_n low) and dq_wdbi carries the DBI_n bits in the same cycle | JESD212C.01 7.11 | `gddr5_datapath.v` | cocotb: test_data.py :: dbi_patterns<br>pyuvm: uvm_data.py |
+| DATA-05 | Read data is decoded per byte from DBI_n and equals the host word | JESD212C.01 7.11 | `gddr5_datapath.v` | cocotb: test_data.py :: dbi_patterns<br>pyuvm: uvm_data.py |
+| DATA-06 | The write CRC (CRC-8 over 72 bits per lane) is compared with the device's EDC WL+CRCWL cycles after the command; a mismatch raises crc_werr in the next cycle | JESD212C.01 7.12, Table 26 | `gddr5_datapath.v` | cocotb: test_data.py :: crc_faults<br>pyuvm: uvm_data.py |
+| DATA-07 | The read CRC is compared with the device's EDC CL+CRCRL cycles after the command; a mismatch raises crc_rerr in the next cycle | JESD212C.01 7.12, Table 26 | `gddr5_datapath.v` | cocotb: test_data.py :: crc_faults<br>pyuvm: uvm_data.py |
+| DATA-08 | A write and a read EDC burst in the same cycle raise err_edc_clash | gddr5_datapath README (design limit) | `gddr5_datapath.v` | cocotb: test_datapath_unit.py :: edc_clash |
 
