@@ -18,6 +18,13 @@ CORE_W32   := -Pgddr5_ctrl_core.TRCDRD=2 -Pgddr5_ctrl_core.TRCDWR=2 -Pgddr5_ctrl
 
 TOP_SMALL := -Pgddr5_ctrl_top.TRCDRD=4 -Pgddr5_ctrl_top.TRCDWR=3 -Pgddr5_ctrl_top.TRAS=8 -Pgddr5_ctrl_top.TRC=14 -Pgddr5_ctrl_top.TRP=4 -Pgddr5_ctrl_top.TRTP=2 -Pgddr5_ctrl_top.TW2PRE=6 -Pgddr5_ctrl_top.TRFCPB=10 -Pgddr5_ctrl_top.TRRDS=2 -Pgddr5_ctrl_top.TRRDL=3 -Pgddr5_ctrl_top.TFAW=10 -Pgddr5_ctrl_top.T32AW=100 -Pgddr5_ctrl_top.TCCDS=2 -Pgddr5_ctrl_top.TCCDL=4 -Pgddr5_ctrl_top.TW2RS=6 -Pgddr5_ctrl_top.TW2RL=8 -Pgddr5_ctrl_top.TRTW=5 -Pgddr5_ctrl_top.TPPD=2
 
+# Data path: timing parameters consistent with WL and CL (tWTR 1, tCCD >= 2): TRTW = CL + 4 - WL,
+# TW2R = WL + 2 + tWTR (+ 2 for the same group).
+DATA_A := -Pgddr5_ctrl_data.TRTW=16 -Pgddr5_ctrl_data.TW2RS=8 -Pgddr5_ctrl_data.TW2RL=10
+DATA_B := -Pgddr5_ctrl_data.TRCDRD=4 -Pgddr5_ctrl_data.TRCDWR=3 -Pgddr5_ctrl_data.TRAS=8 -Pgddr5_ctrl_data.TRC=14 -Pgddr5_ctrl_data.TRP=4 -Pgddr5_ctrl_data.TRTP=2 -Pgddr5_ctrl_data.TW2PRE=6 -Pgddr5_ctrl_data.TRFCPB=10 -Pgddr5_ctrl_data.TRRDS=2 -Pgddr5_ctrl_data.TRRDL=3 -Pgddr5_ctrl_data.TFAW=10 -Pgddr5_ctrl_data.T32AW=100 -Pgddr5_ctrl_data.TCCDS=2 -Pgddr5_ctrl_data.TCCDL=4 -Pgddr5_ctrl_data.TPPD=2 -Pgddr5_ctrl_data.TW2RS=6 -Pgddr5_ctrl_data.TW2RL=8 -Pgddr5_ctrl_data.TRTW=7 -Pgddr5_ctrl_data.DATA_WL=3 -Pgddr5_ctrl_data.DATA_CL=6 -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=60 -Pgddr5_ctrl_data.TRFC=14
+DATA_C := $(DATA_A) -Pgddr5_ctrl_data.FIFO_DEPTH=1 -Pgddr5_ctrl_data.MAP_XOR=1 -Pgddr5_ctrl_data.AUTO_PRECHARGE=1 -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=400 -Pgddr5_ctrl_data.TRFC=40
+
+
 .PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-life pyuvm-mutate trace trace-check synth synth-map gatesim
 
 all: check-timeouts lint sim cocotb
@@ -147,9 +154,9 @@ SYNTH_CFGS := $(shell grep -v '^\#' synth/configs.txt | cut -d'|' -f1 | tr -d ' 
 synth:
 	for c in $(SYNTH_CFGS); do synth/synth.sh $$c || exit 1; done
 synth-map:
-	for c in $(SYNTH_CFGS); do synth/map.sh $$c || exit 1; done
+	for c in $(filter-out data_%,$(SYNTH_CFGS)); do synth/map.sh $$c || exit 1; done
 gatesim:
-	for c in $(SYNTH_CFGS); do synth/gatesim.sh $$c || exit 1; done
+	for c in $(filter-out data_%,$(SYNTH_CFGS)); do synth/gatesim.sh $$c || exit 1; done
 
 cocotb:
 	$(MAKE) -C tests_cocotb DUT=cmd_enc
@@ -180,6 +187,9 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_b PARAMS="-Pgddr5_refresh_ab.TREFI=25 -Pgddr5_refresh_ab.TRFC=20 -Pgddr5_refresh_ab.TRP=3 -Pgddr5_refresh_ab.MAX_DEBT=4 -Pgddr5_refresh_ab.URGENT_DEBT=2"
 	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_c PARAMS="-Pgddr5_refresh_ab.TREFI=200 -Pgddr5_refresh_ab.TRFC=1 -Pgddr5_refresh_ab.TRP=1 -Pgddr5_refresh_ab.MAX_DEBT=8 -Pgddr5_refresh_ab.URGENT_DEBT=7"
 	$(MAKE) -C tests_cocotb DUT=refresh_ab TAG=_d PARAMS="-Pgddr5_refresh_ab.TREFI=7 -Pgddr5_refresh_ab.TRFC=0 -Pgddr5_refresh_ab.TRP=0 -Pgddr5_refresh_ab.MAX_DEBT=2 -Pgddr5_refresh_ab.URGENT_DEBT=1"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_a PARAMS="$(DATA_A)"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_b PARAMS="$(DATA_B)"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_c PARAMS="$(DATA_C)"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_m0 PARAMS="-Pgddr5_ctrl_top.MAP_MODE=0"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_xap PARAMS="-Pgddr5_ctrl_top.MAP_XOR=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"
