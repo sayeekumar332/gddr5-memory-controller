@@ -134,10 +134,30 @@ class TrainSeq(LifeSeq):
             now += n
 
 
+class TrainThenPowerSeq(LifeSeq):
+    """A training request, then a pd or sr request `offset` cycles later (while the run is waiting
+    for the scheduler to drain or is active), held for 300 cycles; one case per (offset, kind)."""
+
+    def __init__(self, name="train_then_power", offsets=(2, 10, 25, 45), gap=700):
+        super().__init__(name)
+        self.offsets, self.gap = offsets, gap
+
+    async def body(self):
+        kinds = ("pd", "sr")
+        for k, off in enumerate(self.offsets):
+            for kind in kinds:
+                await self.put("idle", 200)
+                await self.put("train", 3)
+                await self.put("idle", off)
+                await self.put(kind, 300)
+                await self.put("idle", self.gap)
+
+
 # ---- checker --------------------------------------------------------------------------
 
 class LifeChecker(uvm_subscriber):
     MAX_MESSAGES = 20
+    DRAIN_LATENCY = 4          # cycles from a training request until the scheduler stops issuing
 
     def build_phase(self):
         bfm = ConfigDB().get(self, "", "bfm")
@@ -190,6 +210,8 @@ class LifeChecker(uvm_subscriber):
             self.in_sr_prev = 0
             self.sr_exits, self.data_times, self.busy_hist = [], [], []
             self.train_req_prev = 0
+            self.pending_since = None     # cycle of a training request that has not started yet
+            self.max_wait_cmds = 0
 
     # -- helpers
     def error(self, cycle, text):
@@ -379,6 +401,20 @@ class LifeChecker(uvm_subscriber):
             if phy.d[ch] < 0:
                 self.error(now, f"channel {ch} below zero")
         cur = self.cur
+        # A training request drains the scheduler: no new ACTIVE, READ or WRITE a few cycles later,
+        # while the run waits for the banks to close.
+        req = t.ctl[3]
+        if req and not self.train_req_prev and cur is None and self.pending_since is None:
+            self.pending_since = now
+        self.train_req_prev = req
+        if self.pending_since is not None:
+            late = now - self.pending_since
+            if valid and code == MRS and bank == 3:
+                self.pending_since = None
+            elif valid and (code == 3 or code in RD + WR):
+                self.max_wait_cmds = max(self.max_wait_cmds, late)
+                if late > self.DRAIN_LATENCY:
+                    self.error(now, f"{NAMES.get(code, code)} issued {late} cycles after the training request")
         if valid and code == MRS and bank == 3:
             if addr in enter_ops and cur is not None:
                 if not (len(cur["mrs"]) == 1 and "exit" not in cur):
