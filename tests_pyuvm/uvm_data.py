@@ -9,7 +9,12 @@ command is on `cmd`; see rtl/gddr5_datapath_README.md):
   write: dq_wvalid with the low 128 bits of the host word in T+1+WL and the high 128 bits in T+2+WL
   read:  r_valid with the host word in T+3+CL (the halves arrive in T+1+CL and T+2+CL and the
          assembled word is registered once)
-and it checks that no data appears in any other cycle, that the write queue level equals the number
+With DBI on (DATA_WDBI) the write halves are the DBI-encoded bytes and dq_wdbi carries the DBI_n
+bits of the same cycle (all ones otherwise). With both CRCs on, the device model may inject
+errors (`device.faults`); the scoreboard then expects the matching CRC error pulse at its exact
+cycle (write: T+4+WL+CRCWL, read: T+4+CL+CRCRL), and no pulse otherwise; a flipped read bit
+changes the returned word as the DBI decode maps it.
+It also checks that no data appears in any other cycle, that the write queue level equals the number
 of accepted writes whose column command has not issued, that no data-path error flag rises, and
 (at the end) that every word the host wrote sits in the device model at the (bank, row, column) the
 address map gives for it.
@@ -21,6 +26,7 @@ from cocotb_coverage.coverage import CoverPoint, coverage_section
 from pyuvm import ConfigDB, uvm_analysis_port, uvm_subscriber
 
 from dram_model import HALF, HALF_MASK, UNWRITTEN
+from gddr5_edc import ALL_ONES_DBI, dbi_decode, dbi_encode
 from uvm_items import decode
 from uvm_seqs import HostSeq
 
@@ -40,6 +46,13 @@ class DataScoreboard(uvm_subscriber):
         self.mode, self.xor = bfm.param("MAP_MODE"), bfm.param("MAP_XOR")
         self.col_w = bfm.param("DEV_COL_W")
         self.depth = bfm.param("FIFO_DEPTH")
+        self.wdbi, self.rdbi = int(bfm.dut.DATA_WDBI.value), int(bfm.dut.DATA_RDBI.value)
+        self.crc_w, self.crc_r = int(bfm.dut.DATA_CRC_W.value), int(bfm.dut.DATA_CRC_R.value)
+        self.crcwl, self.crcrl = int(bfm.dut.DATA_CRCWL.value), int(bfm.dut.DATA_CRCRL.value)
+        self.bfm = bfm
+        self.exp_wdbi = {}             # cycle -> expected DBI_n of the write half
+        self.exp_cw, self.exp_cr = set(), set()    # cycles with an expected CRC error pulse
+        self.nw = self.nr = 0          # column commands seen so far, by kind
         self.ev_ap = uvm_analysis_port("ev_ap", self)
         self.host = {}                 # flat address -> last word written
         self.pending = deque()         # accepted, column command not yet seen
@@ -59,7 +72,7 @@ class DataScoreboard(uvm_subscriber):
             self.logger.error("cycle %d: %s", cycle, text)
 
     def idle(self):
-        return not self.pending and not self.exp_r and not self.exp_w
+        return not self.pending and not self.exp_r and not self.exp_w and not self.exp_cw and not self.exp_cr
 
     def write(self, t):
         now = t.cycle
@@ -67,6 +80,16 @@ class DataScoreboard(uvm_subscriber):
                            t.derrs):
             if v:
                 self.error(now, f"{name} high")
+        if t.crc[2]:
+            self.error(now, "err_edc_clash high")
+        if bool(t.crc[0]) != (now in self.exp_cw):
+            self.error(now, "crc_werr high with no write fault" if t.crc[0]
+                       else "crc_werr missing for an injected write EDC fault")
+        if bool(t.crc[1]) != (now in self.exp_cr):
+            self.error(now, "crc_rerr high with no read fault" if t.crc[1]
+                       else "crc_rerr missing for an injected read fault")
+        self.exp_cw.discard(now)
+        self.exp_cr.discard(now)
         if t.wlevel != self.level:
             self.error(now, f"wlevel {t.wlevel}, expected {self.level}")
 
@@ -103,19 +126,47 @@ class DataScoreboard(uvm_subscriber):
                                     f"{'write' if req.write else 'read'} request")
                 elif is_write:
                     self.level -= 1
-                    self.exp_w[now + 1 + self.wl] = req.word & HALF_MASK
-                    self.exp_w[now + 2 + self.wl] = req.word >> HALF
+                    bus, dbi = dbi_encode(req.word) if self.wdbi else (req.word, ALL_ONES_DBI)
+                    self.exp_w[now + 1 + self.wl] = bus & HALF_MASK
+                    self.exp_w[now + 2 + self.wl] = bus >> HALF
+                    self.exp_wdbi[now + 1 + self.wl] = dbi & 0xFFFF
+                    self.exp_wdbi[now + 2 + self.wl] = dbi >> 16
+                    dev = self.bfm.device
+                    fl = dev.faults if dev is not None else {}
+                    if self.nw in fl.get("wdata", {}):
+                        self.error(now, "write data faults are not supported by this scoreboard")
+                    if self.crc_w and self.nw in fl.get("wedc", {}):
+                        self.exp_cw.add(now + 4 + self.wl + self.crcwl)
+                        self.ev_ap.write(("fault", "wedc"))
+                    self.nw += 1
                 else:
-                    self.exp_r[now + 3 + self.cl] = (req.addr, req.word)
+                    word = req.word
+                    dev = self.bfm.device
+                    fl = dev.faults if dev is not None else {}
+                    if self.nr in fl.get("rdata", {}):
+                        bus, dbi = dbi_encode(word) if self.rdbi else (word, ALL_ONES_DBI)
+                        bus ^= 1 << fl["rdata"][self.nr]
+                        word = dbi_decode(bus, dbi) if self.rdbi else bus
+                        if self.crc_r:
+                            self.exp_cr.add(now + 4 + self.cl + self.crcrl)
+                        self.ev_ap.write(("fault", "rdata"))
+                    if self.crc_r and self.nr in fl.get("redc", {}):
+                        self.exp_cr.add(now + 4 + self.cl + self.crcrl)
+                        self.ev_ap.write(("fault", "redc"))
+                    self.nr += 1
+                    self.exp_r[now + 3 + self.cl] = (req.addr, word)
 
         # data cycles
         wv, wd = t.dq_w
+        wdbi_want = self.exp_wdbi.pop(now, None)
         if now in self.exp_w:
             want = self.exp_w.pop(now)
             if not wv:
                 self.error(now, "dq_wvalid low in a write data cycle")
             elif wd != want:
                 self.error(now, f"dq_wdata {wd:#x}, expected {want:#x}")
+            elif t.dq_wdbi != wdbi_want:
+                self.error(now, f"dq_wdbi {t.dq_wdbi:#06x}, expected {wdbi_want:#06x}")
         elif wv:
             self.error(now, "dq_wvalid outside a write data window")
         if now in self.exp_r:
@@ -178,7 +229,29 @@ class DataCoverage(uvm_subscriber):
         def raw(e):
             return e[0] == "read" and self.written.get(e[1], 0) > 0
 
+        def dbi_inv(e):
+            if e[0] != "write":
+                return None
+            n = sum(1 for i in range(32) if bin((e[2] >> (8 * i)) & 0xFF).count("1") < 4)
+            return "none" if n == 0 else "all" if n == 32 else "some"
+
+        def has_zeros(k):
+            def f(e):
+                if e[0] != "write":
+                    return None
+                return True if any(bin((e[2] >> (8 * i)) & 0xFF).count("1") == 8 - k
+                                   for i in range(32)) else None
+            return f
+
+        crc_on = bool(int(bfm.dut.DATA_CRC_W.value) and int(bfm.dut.DATA_CRC_R.value))
+        extra = [CoverPoint("top.data.fault", xf=lambda e: e[1] if e[0] == "fault" else None,
+                            bins=["rdata", "wedc", "redc"])] if crc_on else []
+
         @coverage_section(
+            CoverPoint("top.data.dbi_inv", xf=dbi_inv, bins=["none", "some", "all"]),
+            CoverPoint("top.data.dbi_four_zeros", xf=has_zeros(4), bins=[True]),
+            CoverPoint("top.data.dbi_five_zeros", xf=has_zeros(5), bins=[True]),
+            *extra,
             CoverPoint("top.data.bank_w", xf=lambda e: bank(e) if e[0] == "write" else None,
                        bins=list(range(16))),
             CoverPoint("top.data.bank_r", xf=lambda e: bank(e) if e[0] == "read" else None,
@@ -270,6 +343,29 @@ class PatternSeq(DataSeq):
             await self.put(1, self.a(bank=i % 16, row=2 + i // 16, col=i % 4), data=w)
         for i in range(len(words)):
             await self.put(0, self.a(bank=i % 16, row=2 + i // 16, col=i % 4))
+
+
+class DbiSeq(DataSeq):
+    """Words on both sides of the DBI threshold: bytes with 3, 4 and 5 zeros, all zeros and all
+    ones, and words that mix inverted and plain bytes."""
+
+    async def body(self):
+        self.geometry()
+
+        def rep(b):
+            return int.from_bytes(bytes([b] * 32), "little")
+
+        words = [rep(0x0F), rep(0xF0), rep(0x1F), rep(0xE0), rep(0x07), rep(0x7F), rep(0xFE), rep(0x00)]
+        for _ in range(12):
+            w = 0
+            for i in range(32):
+                bits = self.rng.sample(range(8), self.rng.randint(0, 8))
+                w |= (0xFF & ~sum(1 << b for b in bits)) << (8 * i)
+            words.append(w)
+        for i, w in enumerate(words):
+            await self.put(1, self.a(bank=i % 8, row=6 + i // 16, col=i % 4), data=w)
+        for i in range(len(words)):
+            await self.put(0, self.a(bank=i % 8, row=6 + i // 16, col=i % 4))
 
 
 class BankDataSeq(DataSeq):

@@ -61,6 +61,8 @@ class CycleTxn:
     dq_r: tuple = (0, 0)           # (dq_rvalid, dq_rdata) as driven by the device model
     wlevel: int = 0
     derrs: tuple = (0, 0, 0, 0)    # err_wunderflow, err_woverflow, err_rmissing, err_runexpected
+    dq_wdbi: int = 0xFFFF          # DBI_n of the write half
+    crc: tuple = (0, 0, 0)         # crc_werr, crc_rerr, err_edc_clash
 
     @property
     def accepted(self):
@@ -144,6 +146,8 @@ class TopBfm:
         if self.has_data:
             for s in ("h_wdata", "dq_rvalid", "dq_rdata"):
                 getattr(d, s).value = 0
+            d.dq_rdbi.value = 0xFFFF
+            d.edc.value = 0xFFFF
         d.edc01_early.value = 1
         d.edc23_early.value = 1
         d.rst_n.value = 0
@@ -188,12 +192,16 @@ class TopBfm:
                     if item.write and item.data is None:
                         item.data = self.data_rng.getrandbits(256)
                     d.h_wdata.value = item.data or 0
-            dq_r = (0, 0)
+            dq_r = (0, 0, 0xFFFF)
             if self.has_data:
+                edc = 0xFFFF
                 if self.device is not None:
                     dq_r = self.device.drive_for(self.cycle)
+                    edc = self.device.edc_for(self.cycle)
                 d.dq_rvalid.value = dq_r[0]
                 d.dq_rdata.value = dq_r[1]
+                d.dq_rdbi.value = dq_r[2]
+                d.edc.value = edc
             await Timer(1, unit="ns")
             txn = CycleTxn(
                 cycle=self.cycle, hold=hold, abi=abi,
@@ -235,12 +243,14 @@ class TopBfm:
         t.r_data = int(d.r_data.value) if t.r_valid else 0
         wv = int(d.dq_wvalid.value)
         t.dq_w = (wv, int(d.dq_wdata.value) if wv else 0)
+        t.dq_wdbi = int(d.dq_wdbi.value) if wv else 0xFFFF
         t.dq_r = dq_r
+        t.crc = (int(d.crc_werr.value), int(d.crc_rerr.value), int(d.err_edc_clash.value))
         t.wlevel = int(d.wlevel.value)
         t.derrs = (int(d.err_wunderflow.value), int(d.err_woverflow.value),
                    int(d.err_rmissing.value), int(d.err_runexpected.value))
         if self.device is not None:
-            self.device.step(t.cycle, t.pins, *t.dq_w)
+            self.device.step(t.cycle, t.pins, *t.dq_w, t.dq_wdbi)
 
     def _update_phy(self, t):
         """Move the delay lines as the controller asks and note the MR3 inversion it writes."""

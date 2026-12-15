@@ -14,12 +14,19 @@ from uvm_bfm import TopBfm
 from cocotb_coverage.coverage import coverage_db
 from uvm_coverage import percent, report
 from uvm_env import TopEnv
-from uvm_data import (BankDataSeq, MixDataSeq, PatternSeq, RawSeq, RunDataSeq, UnwrittenSeq,
+from uvm_data import (BankDataSeq, DbiSeq, MixDataSeq, PatternSeq, RawSeq, RunDataSeq, UnwrittenSeq,
                       WawSeq)
 from uvm_life import InitSeq, PowerSeq, TrainSeq, TrainThenPowerSeq
 from uvm_seqs import (BankSweepSeq, BurstSeq, ConflictSeq, LinearSeq, RandomSeq, SparseSeq)
 
 DRAIN_CYCLES = 200000
+
+# Errors injected by the device model when write and read CRC are both on (the scoreboard expects
+# exactly the resulting CRC error pulses and read words). Numbers count bursts from 0: a bit
+# flipped in a read word, in a write EDC and in a read EDC. Corrupted write words are not
+# injected here (the cocotb test crc_faults does that); the end-of-test memory check needs the
+# host's last word to be what the device stores.
+FAULTS = {"rdata": {5: 77, 21: 0}, "wedc": {3: 9, 30: 31}, "redc": {8: 20, 40: 0}}
 
 
 class BaseTest(uvm_test):
@@ -112,7 +119,7 @@ class DataBase(BaseTest):
 
     @staticmethod
     def all_data():
-        return [RawSeq("raw"), WawSeq("waw"), UnwrittenSeq("unwritten"), PatternSeq("pattern"),
+        return [RawSeq("raw"), WawSeq("waw"), UnwrittenSeq("unwritten"), PatternSeq("pattern"), DbiSeq("dbi"),
                 BankDataSeq("bank_data"), RunDataSeq("run_data"), MixDataSeq("mix_data", seed=3)]
 
 
@@ -123,7 +130,7 @@ class DataRawTest(DataBase):
 
 class DataPatternTest(DataBase):
     def sequences(self):
-        return [PatternSeq("pattern"), BankDataSeq("bank_data")]
+        return [PatternSeq("pattern"), DbiSeq("dbi"), BankDataSeq("bank_data")]
 
 
 class DataRunTest(DataBase):
@@ -411,7 +418,11 @@ async def run_uvm_test(dut):
     bfm = TopBfm(dut)
     if bfm.has_data:
         from dram_model import DramCore
-        bfm.device = DramCore(int(dut.DATA_WL.value), int(dut.DATA_CL.value))
+        opt = {k: int(getattr(dut, "DATA_" + k.upper()).value)
+               for k in ("wdbi", "rdbi", "crc_w", "crc_r", "crcwl", "crcrl")}
+        bfm.device = DramCore(int(dut.DATA_WL.value), int(dut.DATA_CL.value), **opt)
+        if opt["crc_w"] and opt["crc_r"] and not os.environ.get("NO_FAULTS"):
+            bfm.device.faults = FAULTS
     await bfm.reset()
     ConfigDB().set(None, "uvm_test_top", "bfm", bfm)
     ConfigDB().set(None, "uvm_test_top.*", "bfm", bfm)
