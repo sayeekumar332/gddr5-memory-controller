@@ -1,0 +1,15 @@
+# file: gddr5_datapath.v
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+write_one_early @@ assign dq_wvalid = wv[WL] || hv;\n    assign dq_wdata  = hv ? hd : wd[WL][HALF-1:0]; @@ assign dq_wvalid = wv[WL-1] || hv;\n    assign dq_wdata  = hv ? hd : wd[WL-1][HALF-1:0]; @@ 1
+write_halves_swapped @@ hd <= wd[WL][DW-1:HALF]; @@ hd <= wd[WL][HALF-1:0]; @@ 1
+write_hi_first @@ assign dq_wdata  = hv ? hd : wd[WL][HALF-1:0]; @@ assign dq_wdata  = hv ? hd : wd[WL][DW-1:HALF]; @@ 1
+write_second_half_missing @@ assign dq_wvalid = wv[WL] || hv; @@ assign dq_wvalid = wv[WL]; @@ 1
+read_window_late @@ wire first_win  = rp[CL];\n    wire second_win = rp[CL+1]; @@ wire first_win  = rp[CL+1];\n    wire second_win = rp[CL+1]; @@ 1
+read_assembly_swapped @@ r_data <= {dq_rdata, r_lo}; @@ r_data <= {r_lo, dq_rdata}; @@ 1
+read_no_rda @@ ((cmd == 5'd4) || (cmd == 5'd5)) @@ (cmd == 5'd4) @@ 1
+write_no_woma @@ (cmd >= 5'd6) && (cmd <= 5'd11) @@ (cmd == 5'd6) || (cmd >= 5'd8 && cmd <= 5'd11) @@ 1
+r_valid_early @@ r_valid <= second_win && dq_rvalid; @@ r_valid <= first_win && dq_rvalid; @@ 1
+queue_one_short @@ .DEPTH(DEPTH) @@ .DEPTH(DEPTH-1) @@ 1
+wlevel_zero @@ .level(wlevel)); @@ .level());\n    assign wlevel = 16'd0; @@ 1
+write_pop_ignores_valid @@ wire is_write = cmd_valid && @@ wire is_write = @@ 1
+read_ignores_valid @@ wire is_read  = cmd_valid && @@ wire is_read  = @@ 1

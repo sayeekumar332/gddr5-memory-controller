@@ -24,8 +24,14 @@ DATA_A := -Pgddr5_ctrl_data.TRTW=16 -Pgddr5_ctrl_data.TW2RS=8 -Pgddr5_ctrl_data.
 DATA_B := -Pgddr5_ctrl_data.TRCDRD=4 -Pgddr5_ctrl_data.TRCDWR=3 -Pgddr5_ctrl_data.TRAS=8 -Pgddr5_ctrl_data.TRC=14 -Pgddr5_ctrl_data.TRP=4 -Pgddr5_ctrl_data.TRTP=2 -Pgddr5_ctrl_data.TW2PRE=6 -Pgddr5_ctrl_data.TRFCPB=10 -Pgddr5_ctrl_data.TRRDS=2 -Pgddr5_ctrl_data.TRRDL=3 -Pgddr5_ctrl_data.TFAW=10 -Pgddr5_ctrl_data.T32AW=100 -Pgddr5_ctrl_data.TCCDS=2 -Pgddr5_ctrl_data.TCCDL=4 -Pgddr5_ctrl_data.TPPD=2 -Pgddr5_ctrl_data.TW2RS=6 -Pgddr5_ctrl_data.TW2RL=8 -Pgddr5_ctrl_data.TRTW=7 -Pgddr5_ctrl_data.DATA_WL=3 -Pgddr5_ctrl_data.DATA_CL=6 -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=60 -Pgddr5_ctrl_data.TRFC=14
 DATA_C := $(DATA_A) -Pgddr5_ctrl_data.FIFO_DEPTH=1 -Pgddr5_ctrl_data.MAP_XOR=1 -Pgddr5_ctrl_data.AUTO_PRECHARGE=1 -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=400 -Pgddr5_ctrl_data.TRFC=40
 
+# pyuvm on the data path: A = defaults with WL 5 / CL 17; D = small timings, WL 3 / CL 6, FIFO depth 4,
+# XOR map and auto-precharge; R = A with refresh (lifecycle checker instead of the request plan).
+UVMDATA_D := -Pgddr5_ctrl_data.TRCDRD=4 -Pgddr5_ctrl_data.TRCDWR=3 -Pgddr5_ctrl_data.TRAS=8 -Pgddr5_ctrl_data.TRC=14 -Pgddr5_ctrl_data.TRP=4 -Pgddr5_ctrl_data.TRTP=2 -Pgddr5_ctrl_data.TW2PRE=6 -Pgddr5_ctrl_data.TRFCPB=10 -Pgddr5_ctrl_data.TRRDS=2 -Pgddr5_ctrl_data.TRRDL=3 -Pgddr5_ctrl_data.TFAW=10 -Pgddr5_ctrl_data.T32AW=100 -Pgddr5_ctrl_data.TCCDS=2 -Pgddr5_ctrl_data.TCCDL=4 -Pgddr5_ctrl_data.TPPD=2 -Pgddr5_ctrl_data.TW2RS=6 -Pgddr5_ctrl_data.TW2RL=8 -Pgddr5_ctrl_data.TRTW=7 -Pgddr5_ctrl_data.DATA_WL=3 -Pgddr5_ctrl_data.DATA_CL=6 -Pgddr5_ctrl_data.FIFO_DEPTH=4 -Pgddr5_ctrl_data.MAP_XOR=1 -Pgddr5_ctrl_data.AUTO_PRECHARGE=1
+UVMDATA_R := $(DATA_A) -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=400 -Pgddr5_ctrl_data.TRFC=40
 
-.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-life pyuvm-mutate trace trace-check synth synth-map gatesim
+
+
+.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-life pyuvm-data pyuvm-mutate trace trace-check synth synth-map gatesim
 
 all: check-timeouts lint sim cocotb
 
@@ -138,6 +144,13 @@ pyuvm-life:
 	for t in init init_quiet; do tests_pyuvm/run_life.sh init_a $$t || exit 1; done
 	for t in power power_pd power_sr power_idle; do tests_pyuvm/run_life.sh power_a $$t || exit 1; done
 	for t in train train_busy train_fail train_idle train_power train_power_req train_retrain; do tests_pyuvm/run_life.sh train_a $$t || exit 1; done
+
+# pyuvm data-path tests on gddr5_ctrl_data: A = DATA_A, D = small timings, R = A with refresh.
+pyuvm-data:
+	for t in data_raw data_pattern data_run data_mix data_closure; do \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_A PARAMS="$(DATA_A)" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_D PARAMS="$(UVMDATA_D)" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_R PARAMS="$(UVMDATA_R)" || exit 1; done
 
 # Mutation check of the pyuvm environment (about 40 minutes with the lifecycle runs).
 pyuvm-mutate:

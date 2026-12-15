@@ -32,4 +32,8 @@ tests_pyuvm/run_life.sh train_a life_closure   # one lifecycle test on one confi
 
 ## Limits
 
-One host agent; in configurations with init, power or training enabled the request-level plan scoreboard and the request/cycle coverage are not used (refresh, mode-register and power commands interleave with requests and there is no independent plan model for that), so per-command bank and timing legality is not checked there; no data path or DRAM model; training uses a delay-line model of the phase detectors only.
+One host agent; in configurations with init, power or training enabled the request-level plan scoreboard and the request/cycle coverage are not used (refresh, mode-register and power commands interleave with requests and there is no independent plan model for that), so per-command bank and timing legality is not checked there; the data path is checked only in the `DUT=data` runs below; training uses a delay-line model of the phase detectors only.
+
+## Data path (`DUT=data`)
+
+`make pyuvm-data` (or `make -C tests_pyuvm DUT=data TEST=data_closure PARAMS="..."`) drives `gddr5_ctrl_data`. The BFM drives a 256-bit word with each write request and the DQ read bus from the device model (`DramCore`, shared with `tests_cocotb`); `uvm_data.py` holds the scoreboard (exact-cycle data windows, `wlevel`, device memory against the last host word) and the coverage (`top.data.*`). Tests: `data_raw`, `data_pattern`, `data_run`, `data_mix`, `data_closure`. Configs: `DATA_A`, `UVMDATA_D`, `UVMDATA_R` in the root Makefile. Mutation: `python3 tests_pyuvm/mutate.py tests_pyuvm/data_mutants.txt` (and `data_wrapper_mutants.txt`); a first line `# file: <rtl file>` selects the mutated file. Results and the three equivalent survivors: `docs/verification-log.md`, section 24.

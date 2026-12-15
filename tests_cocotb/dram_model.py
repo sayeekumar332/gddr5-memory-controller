@@ -67,22 +67,27 @@ def decode_pins(cs, ras, cas, we, ph1, ph2, abin1, abin2):
     return None
 
 
-class DramModel:
-    def __init__(self, dut, wl, cl):
-        self.dut, self.wl, self.cl = dut, wl, cl
+class DramCore:
+    """The device state machine, with no simulator access: `step` takes the pins and the DQ write
+    bus of one cycle, `drive_for` gives the read data to put on the DQ bus in a cycle. The cocotb
+    wrapper `DramModel` below and the pyuvm environment (tests_pyuvm/uvm_device.py) both use it."""
+
+    def __init__(self, wl, cl):
+        self.wl, self.cl = wl, cl
         self.mem = {}                 # (bank, row, col) -> 256-bit word
         self.open = {}                # bank -> row
         self.errors = []
-        self.edge = 0                 # number of rising edges seen
-        self.drive = {}               # edge -> (valid, data) to drive right after that edge
-        self.wr_first = {}            # cycle -> (bank, row, col) of the write whose first half is due
-        self.wr_second = {}           # cycle -> (key, low half)
+        self.drive = {}               # cycle -> (valid, data) to drive in that cycle
+        self.wr_first = {}            # cycle -> key of the write whose first half is due
+        self.wr_second = {}           # cycle -> key of the write whose second half is due
+        self.low = {}                 # key -> first half, while the second half is awaited
         self.reads = self.writes = 0
         self.last_bus = {}            # cycle -> "r" or "w" (for the one-transfer-per-cycle check)
+        self.cycle = 0
 
     def err(self, text):
         if len(self.errors) < 20:
-            self.errors.append(f"cycle {self.edge - 1}: {text}")
+            self.errors.append(f"cycle {self.cycle}: {text}")
 
     def word(self, key):
         return self.mem.get(key, UNWRITTEN)
@@ -116,7 +121,6 @@ class DramModel:
                 for k in (0, 1):
                     cycle = c + self.cl + k
                     self.bus(cycle, "r")
-                    # drive right after the edge that ends cycle-1
                     self.drive[cycle] = (1, (word >> (HALF * k)) & HALF_MASK)
             else:
                 self.writes += 1
@@ -127,37 +131,55 @@ class DramModel:
             if name.endswith("A"):
                 self.open.pop(bank, None)
 
+    def step(self, c, pins, wvalid, wdata):
+        """One cycle c: `pins` is the 8-tuple (cs, ras, cas, we, ph1, ph2, abi_n1, abi_n2) on the
+        device in that cycle, wvalid/wdata the DQ write bus in the same cycle."""
+        self.cycle = c
+        cmd = decode_pins(*pins)
+        if cmd is None:
+            self.err("unknown command pins")
+        else:
+            self.command(c, *cmd)
+        if c in self.wr_first:
+            key = self.wr_first.pop(c)
+            if not wvalid:
+                self.err("write data missing in the first cycle")
+                self.low[key] = 0
+            else:
+                self.low[key] = wdata
+        elif c in self.wr_second:
+            key = self.wr_second.pop(c)
+            if not wvalid:
+                self.err("write data missing in the second cycle")
+            else:
+                self.mem[key] = (wdata << HALF) | self.low.pop(key, 0)
+        elif wvalid:
+            self.err("write data outside a write window")
+
+    def drive_for(self, cycle):
+        return self.drive.pop(cycle, (0, 0))
+
+
+class DramModel(DramCore):
+    """cocotb wrapper: reads the pins at each rising edge (the values of the cycle that just
+    ended) and drives the read data right after it."""
+
+    def __init__(self, dut, wl, cl):
+        super().__init__(wl, cl)
+        self.dut = dut
+        self.edge = 0
+
     async def run(self):
         d = self.dut
-        low = {}                      # key -> low half while the second half is awaited
         while True:
             await RisingEdge(d.clk)
             self.edge += 1
-            c = self.edge - 1          # the cycle that just ended
-            pins = decode_pins(int(d.cs_n.value), int(d.ras_n.value), int(d.cas_n.value),
-                               int(d.we_n.value), int(d.addr_ph1.value), int(d.addr_ph2.value),
-                               int(d.abi_n_ph1.value), int(d.abi_n_ph2.value))
-            if pins is None:
-                self.err("unknown command pins")
-            else:
-                self.command(c, *pins)
+            c = self.edge - 1
+            pins = (int(d.cs_n.value), int(d.ras_n.value), int(d.cas_n.value), int(d.we_n.value),
+                    int(d.addr_ph1.value), int(d.addr_ph2.value),
+                    int(d.abi_n_ph1.value), int(d.abi_n_ph2.value))
             wvalid = int(d.dq_wvalid.value)
-            if c in self.wr_first:
-                key = self.wr_first.pop(c)
-                if not wvalid:
-                    self.err("write data missing in the first cycle")
-                    low[key] = 0
-                else:
-                    low[key] = int(d.dq_wdata.value)
-            elif c in self.wr_second:
-                key = self.wr_second.pop(c)
-                if not wvalid:
-                    self.err("write data missing in the second cycle")
-                else:
-                    self.mem[key] = (int(d.dq_wdata.value) << HALF) | low.pop(key, 0)
-            elif wvalid:
-                self.err("write data outside a write window")
-            # drive the read data for the cycle that starts now
-            valid, data = self.drive.pop(self.edge, (0, 0))
+            self.step(c, pins, wvalid, int(d.dq_wdata.value) if wvalid else 0)
+            valid, data = self.drive_for(self.edge)
             d.dq_rvalid.value = valid
             d.dq_rdata.value = data
