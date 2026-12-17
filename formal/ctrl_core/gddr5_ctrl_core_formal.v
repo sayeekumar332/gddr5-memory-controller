@@ -28,12 +28,18 @@
 //   requests: when `req_done`, the command is the right kind, bank and column, and the
 //     row that was asked for is the one open in that bank
 //   the refresh pause (`ref_sync`) keeps the debt at zero
+//   write masks (WMASK_EN = 1, JESD212C.01 7.8): the write command is WOM, WDM or WSM from the
+//     request's mask, by the rules in docs/write-mask-design.md; mask_busy is high exactly in the
+//     one (WDM) or two (WSM) cycles after such a command, no command (the external one included)
+//     is on the bus then, and the pins in those cycles are NOP pins carrying the mask bytes of
+//     the request that issued the command, read back from the de-inverted pins
 //   the three error outputs (bank, timing, encoder) never rise; `all_idle` implies the
 //     monitor's idle conditions; the pins one cycle later match the command.
 // Verilog-2005.   REACH = K: see the end of the file.
 // -----------------------------------------------------------------------------
 module gddr5_ctrl_core_formal #(
     parameter AUTO_PRECHARGE = 0,
+    parameter WMASK_EN = 0, parameter MASK_FORCE_WSM = 0,
     parameter TRCDRD = 3, parameter TRCDWR = 2, parameter TRAS = 5, parameter TRC = 8,
     parameter TRP = 3, parameter TRTP = 2, parameter TW2PRE = 4, parameter TRFCPB = 4,
     parameter REFRESH_EN = 0, parameter TREFI = 20, parameter MAX_DEBT = 4,
@@ -56,6 +62,7 @@ module gddr5_ctrl_core_formal #(
     input wire [3:0]   req_bank,
     input wire [13:0]  req_row,
     input wire [6:0]   req_col,
+    input wire [31:0]  req_wmask,
     input wire         hold,
     input wire         ext_valid,
     input wire [4:0]   ext_cmd,
@@ -66,6 +73,7 @@ module gddr5_ctrl_core_formal #(
     input wire         abi_enable,
     input wire         cke_n_in
 );
+    wire        mask_busy;
     wire        req_ready, cke_n, cs_n, ras_n, cas_n, we_n, abi_n_ph1, abi_n_ph2;
     wire [8:0]  addr_ph1, addr_ph2;
     wire        cmd_valid, busy, req_done, all_idle, err_bank, err_timing, err_enc, err_refresh;
@@ -75,7 +83,7 @@ module gddr5_ctrl_core_formal #(
     wire [15:0] bank_idle;
 
     gddr5_ctrl_core #(
-        .AUTO_PRECHARGE(AUTO_PRECHARGE), .TRCDRD(TRCDRD), .TRCDWR(TRCDWR), .TRAS(TRAS),
+        .AUTO_PRECHARGE(AUTO_PRECHARGE), .WMASK_EN(WMASK_EN), .MASK_FORCE_WSM(MASK_FORCE_WSM), .TRCDRD(TRCDRD), .TRCDWR(TRCDWR), .TRAS(TRAS),
         .TRC(TRC), .TRP(TRP), .TRTP(TRTP), .TW2PRE(TW2PRE), .TRFCPB(TRFCPB),
         .REFRESH_EN(REFRESH_EN), .TREFI(TREFI), .MAX_DEBT(MAX_DEBT),
         .URGENT_DEBT(URGENT_DEBT), .TRFC(TRFC), .BG_ENABLE(BG_ENABLE),
@@ -84,7 +92,7 @@ module gddr5_ctrl_core_formal #(
         .TPPD(TPPD)
     ) dut (
         .clk(clk), .rst_n(rst_n), .req_valid(req_valid), .req_ready(req_ready),
-        .req_write(req_write), .req_bank(req_bank), .req_row(req_row), .req_col(req_col),
+        .req_write(req_write), .req_bank(req_bank), .req_row(req_row), .req_col(req_col), .req_wmask(req_wmask),
         .hold(hold), .ext_valid(ext_valid), .ext_cmd(ext_cmd), .ext_bank(ext_bank),
         .ext_addr(ext_addr), .drain(drain), .ref_sync(ref_sync), .abi_enable(abi_enable),
         .cke_n_in(cke_n_in), .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n),
@@ -92,7 +100,7 @@ module gddr5_ctrl_core_formal #(
         .abi_n_ph2(abi_n_ph2), .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank),
         .cmd_addr(cmd_addr), .busy(busy), .req_done(req_done), .bank_idle(bank_idle),
         .all_idle(all_idle), .err_bank(err_bank), .err_timing(err_timing),
-        .err_enc(err_enc), .ref_debt(ref_debt), .err_refresh(err_refresh));
+        .err_enc(err_enc), .ref_debt(ref_debt), .err_refresh(err_refresh), .mask_busy(mask_busy));
 
     reg p_drain, p_sync;
     reg f_valid = 1'b0;
@@ -125,7 +133,7 @@ module gddr5_ctrl_core_formal #(
         .cke_n(x_cke_n), .cs_n(x_cs_n), .ras_n(x_ras_n), .cas_n(x_cas_n), .we_n(x_we_n),
         .addr_ph1(x_a1), .addr_ph2(x_a2), .abi_n_ph1(x_abi1), .abi_n_ph2(x_abi2), .cmd_err(x_err));
     always @(posedge clk) if (f_valid) begin
-        assert (cke_n == x_cke_n && cs_n == x_cs_n && ras_n == x_ras_n && cas_n == x_cas_n &&
+        if (!q_busy) assert (cke_n == x_cke_n && cs_n == x_cs_n && ras_n == x_ras_n && cas_n == x_cas_n &&
                 we_n == x_we_n && addr_ph1 == x_a1 && addr_ph2 == x_a2 &&
                 abi_n_ph1 == x_abi1 && abi_n_ph2 == x_abi2 && err_enc == x_err);
     end
@@ -137,8 +145,11 @@ module gddr5_ctrl_core_formal #(
 
     wire c_act  = cmd_valid && !ext_valid && cmd == `GDDR5_CMD_ACT;
     wire c_rd   = cmd_valid && !ext_valid && (cmd == `GDDR5_CMD_RD  || cmd == `GDDR5_CMD_RDA);
-    wire c_wr   = cmd_valid && !ext_valid && (cmd == `GDDR5_CMD_WOM || cmd == `GDDR5_CMD_WOMA);
-    wire c_ap   = cmd_valid && !ext_valid && (cmd == `GDDR5_CMD_RDA || cmd == `GDDR5_CMD_WOMA);
+    wire c_wsm  = cmd_valid && !ext_valid && (cmd == `GDDR5_CMD_WSM || cmd == `GDDR5_CMD_WSMA);
+    wire c_wdm  = cmd_valid && !ext_valid && (cmd == `GDDR5_CMD_WDM || cmd == `GDDR5_CMD_WDMA);
+    wire c_wr   = cmd_valid && !ext_valid && (cmd == `GDDR5_CMD_WOM || cmd == `GDDR5_CMD_WOMA) || c_wsm || c_wdm;
+    wire c_ap   = cmd_valid && !ext_valid && (cmd == `GDDR5_CMD_RDA || cmd == `GDDR5_CMD_WOMA ||
+                                              cmd == `GDDR5_CMD_WSMA || cmd == `GDDR5_CMD_WDMA);
     wire c_pre  = cmd_valid && !ext_valid && cmd == `GDDR5_CMD_PRE;
     wire c_pall = cmd_valid && !ext_valid && cmd == `GDDR5_CMD_PREALL;
     wire c_ref  = cmd_valid && !ext_valid && cmd == `GDDR5_CMD_REF;
@@ -240,10 +251,12 @@ module gddr5_ctrl_core_formal #(
     reg [3:0]  r_bank;
     reg [13:0] r_row;
     reg [6:0]  r_col;
+    reg [31:0] r_mask;
     always @(posedge clk) begin
         if (!rst_n) r_have <= 1'b0;
         else if (req_valid && req_ready) begin
             r_have <= 1'b1; r_wr <= req_write; r_bank <= req_bank; r_row <= req_row; r_col <= req_col;
+            r_mask <= (WMASK_EN != 0) ? req_wmask : 32'd0;
         end else if (req_done) r_have <= 1'b0;
     end
 
@@ -259,6 +272,40 @@ module gddr5_ctrl_core_formal #(
         else if (stall != 6'd63) stall <= stall + 6'd1;
     end
 
+    wire r_pairs = (((r_mask ^ (r_mask >> 1)) & 32'h11111111) == 32'd0) &&
+                   ((((r_mask >> 2) ^ (r_mask >> 3)) & 32'h11111111) == 32'd0);
+
+    // ---- mask cycles ------------------------------------------------------------------
+    // The mask of the request that issued a WDM / WSM is kept for the cycles that follow.
+    reg        q_busy, q_first, q_wsm_cmd;         // previous cycle: a mask cycle, the first of them; a WSM issued
+    reg [31:0] q_mask;
+    reg        i1, i2w;                            // a mask command issued 1 cycle ago; a WSM issued 2 cycles ago
+    reg [31:0] i_mask;
+    always @(posedge clk) begin
+        if (!rst_n) begin i1 <= 1'b0; i2w <= 1'b0; q_busy <= 1'b0; q_wsm_cmd <= 1'b0; end
+        else begin
+            i2w <= i1 && q_wsm_cmd;
+            i1 <= (c_wsm || c_wdm) && (WMASK_EN != 0);
+            q_wsm_cmd <= c_wsm;
+            if (c_wsm || c_wdm) i_mask <= r_mask;
+            q_busy <= mask_busy;
+        end
+    end
+    wire exp_busy = i1 || i2w;
+    function [7:0] bytev; input [31:0] m; input integer n; integer b;
+        begin for (b = 0; b < 8; b = b + 1) bytev[b] = m[b*4 + n]; end endfunction
+
+    wire [8:0] m_raw1 = addr_ph1 ^ {9{~abi_n_ph1}};
+    wire [8:0] m_raw2 = addr_ph2 ^ {9{~abi_n_ph2}};
+    wire [3:0] m_ba   = m_raw1[8:5];
+    wire [13:0] m_a   = {m_raw2[4], m_raw1[4], m_raw1[3], m_raw1[2], m_raw1[1], m_raw1[0],
+                         m_raw2[0], m_raw2[3], m_raw2[6], m_raw2[7], m_raw2[8], m_raw2[5],
+                         m_raw2[1], m_raw2[2]};
+    always @(posedge clk) begin
+        q_first <= i1;                   // the cycle after a command is the first mask cycle
+        if (i1) q_mask <= i_mask;
+    end
+
     reg        p_rst_n, p_valid;
     reg [4:0]  p_cmd;
     always @(posedge clk) begin p_rst_n <= rst_n; p_valid <= cmd_valid; p_cmd <= cmd; end
@@ -268,8 +315,14 @@ module gddr5_ctrl_core_formal #(
 
         if (c_any) assert (cmd == `GDDR5_CMD_ACT || cmd == `GDDR5_CMD_RD || cmd == `GDDR5_CMD_RDA ||
                            cmd == `GDDR5_CMD_WOM || cmd == `GDDR5_CMD_WOMA || cmd == `GDDR5_CMD_PRE ||
-                           cmd == `GDDR5_CMD_PREALL || cmd == `GDDR5_CMD_REF);
+                           cmd == `GDDR5_CMD_PREALL || cmd == `GDDR5_CMD_REF ||
+                           (WMASK_EN != 0 && (c_wsm || c_wdm)));
         if (c_rd || c_wr) assert ((AUTO_PRECHARGE != 0) == c_ap);
+
+        // mask cycles: exactly after a WDM (one) or WSM (two), nothing else on the bus
+        assert (mask_busy == exp_busy);
+        if (mask_busy) assert (!cmd_valid);
+        if (WMASK_EN == 0) assert (!mask_busy);
 
         // another sequencer owns the bus (`hold`) or the controller is draining
         if (hold && !ext_valid) assert (!cmd_valid);
@@ -303,6 +356,12 @@ module gddr5_ctrl_core_formal #(
         if (req_done) begin
             assert (r_have && cmd_valid && cmd_bank == r_bank && cmd_addr[6:0] == r_col);
             assert (r_wr ? c_wr : c_rd);
+            // the write command class follows the mask (XORs of neighbouring mask bits)
+            if (r_wr) begin
+                if (WMASK_EN == 0 || r_mask == 32'd0)  assert (cmd == `GDDR5_CMD_WOM || cmd == `GDDR5_CMD_WOMA);
+                else if (r_pairs && MASK_FORCE_WSM == 0) assert (c_wdm);
+                else                                   assert (c_wsm);
+            end
             if (r_bank == B) assert (m_open && m_row == r_row);
         end
         if (c_rd || c_wr) assert (req_done);
@@ -312,7 +371,7 @@ module gddr5_ctrl_core_formal #(
         if (all_idle && rst_n) assert (!m_open && !m_ap && sp >= TRP && sa >= TRC && after_ref);
 
         // pins, one cycle after the command
-        if (p_rst_n) begin
+        if (p_rst_n && !q_busy) begin
             if (!p_valid) assert (cs_n);
             if (p_valid && p_cmd == `GDDR5_CMD_ACT)   assert (!cs_n && !ras_n &&  cas_n &&  we_n);
             if (p_valid && (p_cmd == `GDDR5_CMD_RD || p_cmd == `GDDR5_CMD_RDA))
@@ -322,6 +381,19 @@ module gddr5_ctrl_core_formal #(
             if (p_valid && (p_cmd == `GDDR5_CMD_PRE || p_cmd == `GDDR5_CMD_PREALL))
                                                       assert (!cs_n && !ras_n &&  cas_n && !we_n);
             if (p_valid && p_cmd == `GDDR5_CMD_REF)   assert (!cs_n && !ras_n && !cas_n &&  we_n);
+        end
+
+        // pins of a mask cycle (the cycle after mask_busy): NOP, the mask bytes on the table pins
+        if (p_rst_n && q_busy) begin
+            assert (!cs_n && ras_n && cas_n && we_n);
+            // first mask cycle: bytes 0 and 2 (WDM: byte pairs 0/1 and 2/3); second (WSM): bytes 1 and 3
+            if (q_first) begin
+                assert ({m_a[3], m_a[2], m_a[1], m_a[0], m_ba[3], m_ba[0], m_a[9], m_a[10]} == bytev(q_mask, 0));
+                assert ({m_a[7], m_a[6], m_a[5], m_a[4], m_a[8], m_a[11], m_ba[1], m_ba[2]} == bytev(q_mask, 2));
+            end else begin
+                assert ({m_a[3], m_a[2], m_a[1], m_a[0], m_ba[3], m_ba[0], m_a[9], m_a[10]} == bytev(q_mask, 1));
+                assert ({m_a[7], m_a[6], m_a[5], m_a[4], m_a[8], m_a[11], m_ba[1], m_ba[2]} == bytev(q_mask, 3));
+            end
         end
 
         if (PROG != 0) assert (stall < WLIM);
@@ -341,7 +413,8 @@ module gddr5_ctrl_core_formal #(
     // ---- reachability ----------------------------------------------------------------
     //   1: ACTIVE   2: READ   3: WRITE   4: PRECHARGE   5: PRECHARGE ALL   6: REFRESH
     //   7: a row hit (READ right after a previous READ of the same row)   8: external command
-    wire [9:0] reach_cond;
+//   9: auto-precharge   10: WDM / WDMA   11: WSM / WSMA
+    wire [11:0] reach_cond;
     assign reach_cond[0] = 1'b0;
     assign reach_cond[1] = c_act;
     assign reach_cond[2] = c_rd;
@@ -352,5 +425,7 @@ module gddr5_ctrl_core_formal #(
     assign reach_cond[7] = c_rd && sr < 5'd8 && sa < 5'd8;
     assign reach_cond[8] = ext_valid && cmd_valid;
     assign reach_cond[9] = c_ap;
-    always @(posedge clk) if (f_valid && REACH != 0 && REACH < 10) assert (!reach_cond[REACH]);
+    assign reach_cond[10] = c_wdm;
+    assign reach_cond[11] = c_wsm;
+    always @(posedge clk) if (f_valid && REACH != 0 && REACH < 12) assert (!reach_cond[REACH]);
 endmodule

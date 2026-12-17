@@ -67,9 +67,9 @@ FORMAL_REFRESH_PB_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a reach
 FORMAL_WCK_TRAIN_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_f $(addprefix reach_,1 2 3 4 5 6 7)
 FORMAL_POWER_TASKS := prove_a prove_b prove_c prove_d prove_e prove_f $(addprefix reach_,1 2 3 4 5 6 7)
 FORMAL_INIT_TASKS := prove_a prove_b prove_c prove_d prove_e $(addprefix reach_,1 2 3 4 5)
-FORMAL_SCHED_TASKS := prove_a prove_b $(addprefix reach_,1 2 3 4 5 6)
-FORMAL_CTRL_TOP_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_f bmc_g bmc_h bmc_i $(addprefix reach_,1 2 3 4 5 6 7 8 9)
-FORMAL_CTRL_CORE_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_p bmc_q bmc_r bmc_s bmc_t bmc_u bmc_v bmc_w bmc_x bmc_y bmc_z $(addprefix reach_,1 2 3 4 5 6 7 8 9)
+FORMAL_SCHED_TASKS := prove_a prove_b prove_c prove_d prove_e $(addprefix reach_,1 2 3 4 5 6 7 8)
+FORMAL_CTRL_TOP_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_f bmc_g bmc_h bmc_i bmc_j bmc_k bmc_l bmc_m $(addprefix reach_,1 2 3 4 5 6 7 8 9 10 11)
+FORMAL_CTRL_CORE_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_p bmc_q bmc_r bmc_s bmc_t bmc_u bmc_v bmc_w bmc_x bmc_y bmc_z bmc_k bmc_l bmc_m bmc_n $(addprefix reach_,1 2 3 4 5 6 7 8 9 10 11)
 FORMAL_TIMING_TASKS := bmc_a prove_a bmc_b prove_b bmc_c prove_c bmc_d prove_d bmc_e prove_e bmc_f $(addprefix reach_,1 2 3 4 5 6 7 8 9 10 11)
 formal:
 	cd formal/refresh_ab && for t in $(FORMAL_REFRESH_TASKS); do sby -f refresh_ab.sby $$t || exit 1; done
@@ -101,7 +101,7 @@ formal-mutate:
 	python3 formal/mutate.py formal/wck_train rtl/gddr5_wck_train.v formal/wck_train/wck_train.sby formal/wck_train/gddr5_wck_train_formal.v bmc_c,bmc_e,bmc_a,bmc_f,bmc_b,bmc_d formal/wck_train/mutants.txt
 	python3 formal/mutate.py formal/power rtl/gddr5_power.v formal/power/power.sby formal/power/gddr5_power_formal.v prove_a,prove_b,prove_c,prove_d,prove_e,prove_f formal/power/mutants.txt
 	python3 formal/mutate.py formal/init rtl/gddr5_init.v formal/init/init.sby formal/init/gddr5_init_formal.v prove_a,prove_c,prove_d,prove_b,prove_e formal/init/mutants.txt
-	python3 formal/mutate.py formal/sched rtl/gddr5_sched.v formal/sched/sched.sby formal/sched/gddr5_sched_formal.v prove_a,prove_b formal/sched/mutants.txt
+	python3 formal/mutate.py formal/sched rtl/gddr5_sched.v formal/sched/sched.sby formal/sched/gddr5_sched_formal.v prove_a,prove_b,prove_c,prove_d,prove_e formal/sched/mutants.txt
 	python3 formal/mutate.py formal/ctrl_core rtl/gddr5_ctrl_core.v formal/ctrl_core/ctrl_core.sby formal/ctrl_core/gddr5_ctrl_core_formal.v bmc_b,bmc_r,bmc_x,bmc_z,bmc_u,bmc_v,bmc_w,bmc_y,bmc_q,bmc_t,bmc_s,bmc_c,bmc_a,bmc_d,bmc_p formal/ctrl_core/mutants.txt
 	python3 formal/mutate.py formal/ctrl_top rtl/gddr5_ctrl_top.v formal/ctrl_top/ctrl_top.sby formal/ctrl_top/gddr5_ctrl_top_formal.v bmc_a,bmc_c,bmc_d,bmc_f,bmc_e,bmc_h,bmc_g,bmc_i,bmc_b formal/ctrl_top/mutants.txt
 
@@ -188,7 +188,7 @@ synth:
 synth-map:
 	for c in $(filter-out data_%,$(SYNTH_CFGS)); do synth/map.sh $$c || exit 1; done
 gatesim:
-	for c in $(filter-out data_%,$(SYNTH_CFGS)); do synth/gatesim.sh $$c || exit 1; done
+	for c in $(filter-out data_% mask_%,$(SYNTH_CFGS)); do synth/gatesim.sh $$c || exit 1; done
 
 # Tables of the cocotb and synthesis results already on disk (reads only; see scripts/report.pl).
 report:
@@ -237,6 +237,8 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_xap PARAMS="-Pgddr5_ctrl_top.MAP_XOR=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_d1 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_d3 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=3 -Pgddr5_ctrl_top.MAP_MODE=0"
+	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_wm1 PARAMS="-Pgddr5_ctrl_top.WMASK_EN=1"
+	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_wm2 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.WMASK_EN=1 -Pgddr5_ctrl_top.MASK_FORCE_WSM=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1 -Pgddr5_ctrl_top.FIFO_DEPTH=3"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_a PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_b PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=800 -Pgddr5_h5gq2h24afr.BG_ENABLE=0 -Pgddr5_h5gq2h24afr.MAP_MODE=0"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_c PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=1000 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.WL=4 -Pgddr5_h5gq2h24afr.CL=15 -Pgddr5_h5gq2h24afr.MAP_XOR=1"

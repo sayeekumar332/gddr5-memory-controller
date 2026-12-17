@@ -14,7 +14,7 @@ pre_when_row_empty @@ wire go_pre  = go &&  rv && !hit @@ wire go_pre  = go && !
 act_ignores_bank @@ bank_can_act[q_bank] && t_act_ok[q_bank]; @@ t_act_ok[q_bank]; @@ 1
 act_ignores_timing @@ bank_can_act[q_bank] && t_act_ok[q_bank]; @@ bank_can_act[q_bank]; @@ 1
 act_when_row_open @@ wire go_act  = go && !rv && @@ wire go_act  = go && @@ 1
-auto_codes_swapped @@ if (q_write) cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WOMA : `GDDR5_CMD_WOM; @@ if (q_write) cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WOM : `GDDR5_CMD_WOMA; @@ 1
+auto_codes_swapped @@ cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WOMA : `GDDR5_CMD_WOM; @@ cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WOM : `GDDR5_CMD_WOMA; @@ 1
 read_auto_swapped @@ else         cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_RDA  : `GDDR5_CMD_RD; @@ else         cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_RD  : `GDDR5_CMD_RDA; @@ 1
 act_addr_is_col @@ cmd_addr = q_row; @@ cmd_addr = {7'd0, q_col}; @@ 1
 col_addr_offset @@ cmd_addr = {7'd0, q_col};\n            if (q_write) @@ cmd_addr = {7'd1, q_col};\n            if (q_write) @@ 1
@@ -34,3 +34,11 @@ open_row_index @@ wire [13:0] open_row = bank_open_row[14*q_bank +: 14]; @@ wire
 valid_index @@ wire        rv       = bank_row_valid[q_bank]; @@ wire        rv       = bank_row_valid[req_bank]; @@ 1
 cmd_bank_from_request @@ assign cmd_bank  = q_bank; @@ assign cmd_bank  = req_bank; @@ 1
 act_ok_index @@ bank_can_act[q_bank] && t_act_ok[q_bank]; @@ bank_can_act[q_bank] && t_act_ok[req_bank]; @@ 1
+mask_any_ignored @@ wire use_mask = (WMASK_EN != 0) && q_write && (q_wmask != 32'd0); @@ wire use_mask = (WMASK_EN != 0) && q_write; @@ 1
+pairs_only_first_pair @@ if (m[b*4] != m[b*4+1] || m[b*4+2] != m[b*4+3]) pairs_equal = 1'b0; @@ if (m[b*4] != m[b*4+1]) pairs_equal = 1'b0; @@ 1
+pairs_wrong_second_pair @@ if (m[b*4] != m[b*4+1] || m[b*4+2] != m[b*4+3]) pairs_equal = 1'b0; @@ if (m[b*4] != m[b*4+1] || m[b*4+1] != m[b*4+3]) pairs_equal = 1'b0; @@ 1
+pairs_last_beat_skipped @@ for (b = 0; b < 8; b = b + 1)\n                if (m[b*4] @@ for (b = 0; b < 7; b = b + 1)\n                if (m[b*4] @@ 1
+force_wsm_ignored @@ wire use_wdm  = use_mask && pairs_equal(q_wmask) && (MASK_FORCE_WSM == 0); @@ wire use_wdm  = use_mask && pairs_equal(q_wmask); @@ 1
+wdm_ap_swapped @@ if (use_wdm)       cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WDMA : `GDDR5_CMD_WDM; @@ if (use_wdm)       cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WDM : `GDDR5_CMD_WDMA; @@ 1
+wsm_ap_missing @@ else if (use_mask) cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WSMA : `GDDR5_CMD_WSM; @@ else if (use_mask) cmd = `GDDR5_CMD_WSM; @@ 1
+mask_not_latched @@ q_wmask  <= (WMASK_EN != 0) ? req_wmask : 32'd0; @@ q_wmask  <= 32'd0; @@ 1

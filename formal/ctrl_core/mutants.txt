@@ -1,18 +1,18 @@
 # name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
-sched_hold_no_drain @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = hold || ext_valid || ref_cmd || ref_urgent; @@ 1
-sched_hold_no_urgent @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = hold || drain || ext_valid || ref_cmd; @@ 1
-sched_hold_no_refcmd @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = hold || drain || ext_valid || ref_urgent; @@ 1
+sched_hold_no_drain @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent || mask_busy; @@ wire sched_hold = hold || ext_valid || ref_cmd || ref_urgent || mask_busy; @@ 1
+sched_hold_no_urgent @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent || mask_busy; @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || mask_busy; @@ 1
+sched_hold_no_refcmd @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent || mask_busy; @@ wire sched_hold = hold || drain || ext_valid || ref_urgent || mask_busy; @@ 1
 # equivalent under the contract: ext_valid comes only with hold high, and hold already holds the scheduler
-# sched_hold_no_ext @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = hold || drain || ref_cmd || ref_urgent; @@ 1
-sched_hold_no_hold @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ wire sched_hold = drain || ext_valid || ref_cmd || ref_urgent; @@ 1
-ref_ignores_hold @@ assign ref_issue = ref_valid && !hold && !ext_valid; @@ assign ref_issue = ref_valid && !ext_valid; @@ 1
+# sched_hold_no_ext @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent || mask_busy; @@ wire sched_hold = hold || drain || ref_cmd || ref_urgent || mask_busy; @@ 1
+sched_hold_no_hold @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent || mask_busy; @@ wire sched_hold = drain || ext_valid || ref_cmd || ref_urgent || mask_busy; @@ 1
+ref_ignores_hold @@ assign ref_issue = ref_valid && !hold && !ext_valid && !mask_busy; @@ assign ref_issue = ref_valid && !ext_valid && !mask_busy; @@ 1
 # equivalent under the contract: ext_valid comes only with hold high, and ref_issue already needs !hold
-# ref_ignores_ext @@ assign ref_issue = ref_valid && !hold && !ext_valid; @@ assign ref_issue = ref_valid && !hold; @@ 1
-pre_ignores_hold @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid; @@ assign pre_issue = pre_want && pre_legal && !ref_issue && !ext_valid; @@ 1
+# ref_ignores_ext @@ assign ref_issue = ref_valid && !hold && !ext_valid && !mask_busy; @@ assign ref_issue = ref_valid && !hold && !mask_busy; @@ 1
+pre_ignores_hold @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid && !mask_busy; @@ assign pre_issue = pre_want && pre_legal && !ref_issue && !ext_valid && !mask_busy; @@ 1
 # equivalent: when REFRESH can issue every bank is idle, so no row is open and PRECHARGE ALL is not legal
-# pre_ignores_ref @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid; @@ assign pre_issue = pre_want && pre_legal && !hold && !ext_valid; @@ 1
+# pre_ignores_ref @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid && !mask_busy; @@ assign pre_issue = pre_want && pre_legal && !hold && !ext_valid && !mask_busy; @@ 1
 # equivalent under the contract: ext_valid comes only with hold high, and pre_issue already needs !hold
-# pre_ignores_ext @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid; @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue; @@ 1
+# pre_ignores_ext @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid && !mask_busy; @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !mask_busy; @@ 1
 pre_legal_no_timing @@ ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok; @@ ((b_row_valid & ~b_can_pre) == 16'd0); @@ 1
 pre_legal_no_banks @@ ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok; @@ t_pre_ok; @@ 1
 pre_legal_any_bank @@ ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok; @@ ((b_row_valid & ~b_can_pre) != 16'hFFFF) && t_pre_ok; @@ 1

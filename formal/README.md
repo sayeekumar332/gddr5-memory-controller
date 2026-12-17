@@ -488,7 +488,15 @@ for PRECHARGE, closed for ACTIVE).
 | `prove_a` | abc pdr (unbounded) | 0 | pass |
 | `prove_b` | abc pdr (unbounded) | 1 | pass |
 | `reach_1`..`reach_6` | abc pdr, expected to fail | 0 | reached: ACTIVE, PRECHARGE, READ, WRITE, a request accepted in the cycle the held one finishes, `hold` stopping a command that would issue |
+| `prove_c` | abc pdr (unbounded) | 0, `WMASK_EN` 1 | pass |
+| `prove_d` | abc pdr (unbounded) | 1, `WMASK_EN` 1 | pass |
+| `prove_e` | abc pdr (unbounded) | 0, `WMASK_EN` 1, `MASK_FORCE_WSM` 1 | pass |
+| `reach_7`, `reach_8` | abc pdr, expected to fail | `WMASK_EN` 1 | reached: a WDM / WDMA, a WSM / WSMA |
 
+With `WMASK_EN` the model also holds the request's 32-bit mask and checks the write command:
+a zero mask gives WOM (WOMA), a non-zero mask gives WDM (WDMA) when byte 0 equals byte 1 and
+byte 2 equals byte 3 in every beat (written as XORs of neighbouring mask bits, not as the
+RTL's loop) and `MASK_FORCE_WSM` is 0, otherwise WSM (WSMA); `cmd_wmask` equals the held mask.
 Each task finishes in 2 to 4 s. The scheduler has no counters, so these proofs hold for the
 full port widths, with no reduced parameters.
 
@@ -515,9 +523,14 @@ headers, and checks every command the core issues:
   WRITE or single-bank PRECHARGE while `drain` is high; only the defined command codes;
 - requests: when `req_done` rises the command is the right kind, bank and column, and the
   requested row is the one open in that bank; `busy` follows the held request;
+- write masks (`WMASK_EN` 1): the write command is WOM, WDM or WSM from the request's mask
+  (XORs of neighbouring mask bits); `mask_busy` is high exactly in the one (WDM) or two (WSM)
+  cycles after such a command and no command, the external one included, is on the bus then;
+  the pins in those cycles are NOP pins carrying the mask bytes of the request that issued the
+  command (bytes 0 and 2, then 1 and 3 for a WSM), read back from the de-inverted pins;
 - the three error outputs never rise; `all_idle` implies the monitor's idle conditions; the
   pins one cycle later match the command, and a second encoder fed from the observation
-  ports gives identical pins (the encoder itself is proved in `cmd_enc`);
+  ports gives identical pins outside mask cycles (the encoder itself is proved in `cmd_enc`);
 - in some configs: a request is served within a bound when nothing blocks the bus
   (`PROG`), refresh is never overdue (`REFOK`), and once `drain` stays high every bank is idle
   within a bound (`DRP`).
@@ -545,7 +558,11 @@ reaches ACTIVE, READ, PRECHARGE and REFRESH.
 | `bmc_y` | tRRD and tFAW long, other timings 1 |
 | `bmc_z` | drain must empty the banks in 8 cycles |
 | `bmc_x` | external command port free |
-| `reach_1`..`reach_9` | expected to fail: ACTIVE, READ, WRITE, PRECHARGE, PRECHARGE ALL, REFRESH, a READ close to its ACTIVE, an external command, auto-precharge |
+| `bmc_k` | write masks, open page |
+| `bmc_l` | write masks, auto-precharge, refresh with its deadline asserted |
+| `bmc_m` | write masks, external command port free (no command may collide with a mask cycle) |
+| `bmc_n` | write masks, every masked write forced to WSM, every timing at 1 |
+| `reach_1`..`reach_11` | expected to fail: ACTIVE, READ, WRITE, PRECHARGE, PRECHARGE ALL, REFRESH, a READ close to its ACTIVE, an external command, auto-precharge, a WDM / WDMA, a WSM / WSMA |
 
 The `reach` tasks assert that the condition never happens and are expected to fail; each
 finishes in about 15 s. The bound limits how deep a request sequence can go: nothing deeper
@@ -566,7 +583,9 @@ Checked at the top:
 - the three error outputs stay low; the FIFO never holds more than its depth and `h_ready`
   is `fifo_level != DEPTH`;
 - when `req_done` rises the command matches the oldest accepted request: bank, column, read or
-  write, auto-precharge, and the open row in that bank is the requested row;
+  write, auto-precharge, and the open row in that bank is the requested row; with `WMASK_EN`
+  the write command class follows the request's mask, and no command of any source is on the
+  bus in a mask cycle (`mask_busy`), also with power-down, training and init sequences on;
 - `busy` follows the queue, and holds during init; no ACTIVE, READ, WRITE, PRECHARGE or
   `req_done` before init is done; no host command while `hold` is high;
 - refresh debt stays zero until init is done and during self-refresh;

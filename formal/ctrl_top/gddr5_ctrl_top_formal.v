@@ -30,6 +30,8 @@ module gddr5_ctrl_top_formal #(
     parameter MAP_MODE   = 1,
     parameter MAP_XOR    = 0,
     parameter AUTO_PRECHARGE = 0,
+    parameter WMASK_EN = 0,
+    parameter MASK_FORCE_WSM = 0,
     parameter REFRESH_EN = 0,
     parameter TREFI = 6, parameter MAX_DEBT = 8, parameter URGENT_DEBT = 2, parameter TRFC = 3,
     parameter INIT_EN = 0,
@@ -46,6 +48,7 @@ module gddr5_ctrl_top_formal #(
     input wire         h_valid,
     input wire         h_write,
     input wire [24:0]  h_addr,
+    input wire [31:0]  h_wmask,
     input wire         hold,
     input wire         abi_enable,
     input wire         cke_n_in,
@@ -57,6 +60,7 @@ module gddr5_ctrl_top_formal #(
     input wire         edc01_early,
     input wire         edc23_early
 );
+    wire        mask_busy;
     wire        h_ready, init_done, reset_dev_n, in_pd, in_sr, need_train;
     wire        wck_zero, wck01_step, wck01_inc, wck23_step, wck23_inc, wck_ok, wck_fail;
     wire        cke_n, cs_n, ras_n, cas_n, we_n, abi_n_ph1, abi_n_ph2;
@@ -69,7 +73,7 @@ module gddr5_ctrl_top_formal #(
 
     gddr5_ctrl_top #(
         .FIFO_DEPTH(FIFO_DEPTH), .MAP_MODE(MAP_MODE), .MAP_XOR(MAP_XOR),
-        .AUTO_PRECHARGE(AUTO_PRECHARGE),
+        .AUTO_PRECHARGE(AUTO_PRECHARGE), .WMASK_EN(WMASK_EN), .MASK_FORCE_WSM(MASK_FORCE_WSM),
         .TRCDRD(2), .TRCDWR(1), .TRAS(3), .TRC(5), .TRP(2), .TRTP(1), .TW2PRE(2), .TRFCPB(3),
         .REFRESH_EN(REFRESH_EN), .TREFI(TREFI), .MAX_DEBT(MAX_DEBT),
         .URGENT_DEBT(URGENT_DEBT), .TRFC(TRFC),
@@ -83,7 +87,7 @@ module gddr5_ctrl_top_formal #(
         .WT_CONFIRM(2), .WT_MAX_STEPS(4), .WT_ENTER_OPS(ENT_OPS)
     ) dut (
         .clk(clk), .rst_n(rst_n), .h_valid(h_valid), .h_ready(h_ready), .h_write(h_write),
-        .h_addr(h_addr), .hold(hold), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
+        .h_addr(h_addr), .h_wmask(h_wmask), .hold(hold), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
         .init_start(init_start), .init_done(init_done), .reset_dev_n(reset_dev_n),
         .pd_req(pd_req), .sr_req(sr_req), .train_done(train_done), .in_pd(in_pd),
         .in_sr(in_sr), .need_train(need_train), .train_req(train_req),
@@ -95,7 +99,7 @@ module gddr5_ctrl_top_formal #(
         .abi_n_ph2(abi_n_ph2), .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank),
         .cmd_addr(cmd_addr), .busy(busy), .req_done(req_done), .fifo_level(fifo_level),
         .bank_idle(bank_idle), .err_bank(err_bank), .err_timing(err_timing),
-        .err_enc(err_enc), .ref_debt(ref_debt), .err_refresh(err_refresh));
+        .err_enc(err_enc), .ref_debt(ref_debt), .err_refresh(err_refresh), .mask_busy(mask_busy));
 
     reg f_valid = 1'b0;
     always @(posedge clk) f_valid <= 1'b1;
@@ -151,18 +155,20 @@ module gddr5_ctrl_top_formal #(
     // ---- model: queue of accepted, not yet completed requests -----------------------------
     localparam CAPN = FIFO_DEPTH + 1;
     reg [25:0] q [0:CAPN-1];
+    reg [31:0] qm [0:CAPN-1];       // the host mask of each queued request (zero when WMASK_EN = 0)
     reg [3:0]  cnt;
     wire       acc = h_valid && h_ready;
     wire [25:0] in_word = {h_write, a_bank, a_row, a_col};
+    wire [31:0] in_mask = (WMASK_EN != 0) ? h_wmask : 32'd0;
     integer qi;
     always @(posedge clk) begin
         if (!rst_n) cnt <= 4'd0;
         else begin
             if (req_done) begin
-                for (qi = 0; qi < CAPN - 1; qi = qi + 1) q[qi] <= q[qi + 1];
+                for (qi = 0; qi < CAPN - 1; qi = qi + 1) begin q[qi] <= q[qi + 1]; qm[qi] <= qm[qi + 1]; end
             end
-            if (acc && req_done) begin q[cnt - 4'd1] <= in_word; end
-            else if (acc)        begin q[cnt] <= in_word; cnt <= cnt + 4'd1; end
+            if (acc && req_done) begin q[cnt - 4'd1] <= in_word; qm[cnt - 4'd1] <= in_mask; end
+            else if (acc)        begin q[cnt] <= in_word; qm[cnt] <= in_mask; cnt <= cnt + 4'd1; end
             else if (req_done)   begin cnt <= cnt - 4'd1; end
         end
     end
@@ -170,6 +176,9 @@ module gddr5_ctrl_top_formal #(
     wire [3:0]  h_bk  = q[0][24:21];
     wire [13:0] h_rw  = q[0][20:7];
     wire [6:0]  h_cl  = q[0][6:0];
+    wire [31:0] h_mk  = qm[0];
+    wire h_pairs = (((h_mk ^ (h_mk >> 1)) & 32'h11111111) == 32'd0) &&
+                   ((((h_mk >> 2) ^ (h_mk >> 3)) & 32'h11111111) == 32'd0);
 
     // ---- the row open in bank B, from the commands on the bus -------------------------------
     (* anyconst *) wire [3:0] B;
@@ -178,9 +187,12 @@ module gddr5_ctrl_top_formal #(
     wire c_act  = cmd_valid && cmd == `GDDR5_CMD_ACT;
     wire c_pre  = cmd_valid && cmd == `GDDR5_CMD_PRE;
     wire c_pall = cmd_valid && cmd == `GDDR5_CMD_PREALL;
-    wire c_ap   = cmd_valid && (cmd == `GDDR5_CMD_RDA || cmd == `GDDR5_CMD_WOMA);
+    wire c_wsm  = cmd_valid && (cmd == `GDDR5_CMD_WSM || cmd == `GDDR5_CMD_WSMA);
+    wire c_wdm  = cmd_valid && (cmd == `GDDR5_CMD_WDM || cmd == `GDDR5_CMD_WDMA);
+    wire c_ap   = cmd_valid && (cmd == `GDDR5_CMD_RDA || cmd == `GDDR5_CMD_WOMA ||
+                                cmd == `GDDR5_CMD_WSMA || cmd == `GDDR5_CMD_WDMA);
     wire c_rd   = cmd_valid && (cmd == `GDDR5_CMD_RD  || cmd == `GDDR5_CMD_RDA);
-    wire c_wr   = cmd_valid && (cmd == `GDDR5_CMD_WOM || cmd == `GDDR5_CMD_WOMA);
+    wire c_wr   = cmd_valid && (cmd == `GDDR5_CMD_WOM || cmd == `GDDR5_CMD_WOMA) || c_wsm || c_wdm;
     always @(posedge clk) begin
         if (!rst_n) m_open <= 1'b0;
         else begin
@@ -201,6 +213,10 @@ module gddr5_ctrl_top_formal #(
         assert (!err_bank && !err_timing && !err_enc);
         if (REFRESH_EN == 0) assert (!err_refresh);
 
+        // write-mask cycles: no command of any source (host, init, power, trainer, refresh) in them
+        if (mask_busy) assert (!cmd_valid);
+        if (WMASK_EN == 0) assert (!mask_busy);
+
         // the request path
         assert (cnt <= CAPN);
         assert (fifo_level <= FIFO_DEPTH);
@@ -210,6 +226,12 @@ module gddr5_ctrl_top_formal #(
             assert (cnt != 0);
             assert (cmd_valid && cmd_bank == h_bk && cmd_addr[6:0] == h_cl);
             assert (h_wr ? c_wr : c_rd);
+            // the write command class follows the host mask
+            if (h_wr) begin
+                if (WMASK_EN == 0 || h_mk == 32'd0)       assert (cmd == `GDDR5_CMD_WOM || cmd == `GDDR5_CMD_WOMA);
+                else if (h_pairs && MASK_FORCE_WSM == 0)  assert (c_wdm);
+                else                                      assert (c_wsm);
+            end
             assert ((AUTO_PRECHARGE != 0) == c_ap);
             if (h_bk == B) assert (m_open && m_row == h_rw);
         end
@@ -264,7 +286,7 @@ module gddr5_ctrl_top_formal #(
 //   7: with the init sequence on, a request completes after it
 //   1: a request completes   2: the FIFO is full   3: two requests queued, one completes
     //   4: a WRITE completes     5: ACTIVE   6: a request waits behind another bank's
-    wire [9:0] reach_cond;
+    wire [11:0] reach_cond;
     assign reach_cond[0] = 1'b0;
     assign reach_cond[1] = req_done;
     assign reach_cond[2] = h_valid && !h_ready;
@@ -275,5 +297,7 @@ module gddr5_ctrl_top_formal #(
     assign reach_cond[7] = init_done && INIT_EN != 0 && req_done;
     assign reach_cond[8] = POWER_EN != 0 && (in_pd || in_sr);
     assign reach_cond[9] = WCK_TRAIN_EN != 0 && cmd_valid && cmd == `GDDR5_CMD_MRS;
-    always @(posedge clk) if (f_valid && REACH != 0 && REACH < 10) assert (!reach_cond[REACH]);
+    assign reach_cond[10] = c_wdm;
+    assign reach_cond[11] = c_wsm;
+    always @(posedge clk) if (f_valid && REACH != 0 && REACH < 12) assert (!reach_cond[REACH]);
 endmodule

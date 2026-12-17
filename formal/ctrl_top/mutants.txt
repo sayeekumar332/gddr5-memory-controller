@@ -1,6 +1,6 @@
 # name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
-fifo_data_write_dropped @@ in_data({h_write, m_bank, m_row14, m_col7}) @@ in_data({1'b0, m_bank, m_row14, m_col7}) @@ 1
-fifo_data_bank_row_swapped_bits @@ in_data({h_write, m_bank, m_row14, m_col7}) @@ in_data({h_write, m_bank, m_row14, {m_col7[5:0], m_col7[6]}}) @@ 1
+fifo_data_write_dropped @@ assign f_in = {h_write, m_bank, m_row14, m_col7}; @@ assign f_in = {1'b0, m_bank, m_row14, m_col7}; @@ 1
+fifo_data_bank_row_swapped_bits @@ assign f_in = {h_write, m_bank, m_row14, m_col7}; @@ assign f_in = {h_write, m_bank, m_row14, {m_col7[5:0], m_col7[6]}}; @@ 1
 fifo_in_valid_ungated @@ in_valid(h_valid) @@ in_valid(h_valid && !hold) @@ 1
 h_ready_from_core @@ assign h_ready = f_in_ready; @@ assign h_ready = f_in_ready && !c_busy; @@ 1
 h_ready_always @@ assign h_ready = f_in_ready; @@ assign h_ready = 1'b1; @@ 1

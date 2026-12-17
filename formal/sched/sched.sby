@@ -7,6 +7,11 @@ reach_3   reach cfga reachk3
 reach_4   reach cfga reachk4
 reach_5   reach cfga reachk5
 reach_6   reach cfga reachk6
+prove_c   prove cfgc
+prove_d   prove cfgd
+prove_e   prove cfge
+reach_7   reach cfgc reachk7
+reach_8   reach cfgc reachk8
 
 [options]
 prove: mode prove
@@ -25,12 +30,18 @@ read_verilog -formal gddr5_sched_formal.v
 # cfgb: auto-precharge (RDA, WOMA)
 cfga: chparam -set AUTO_PRECHARGE 0 gddr5_sched_formal
 cfgb: chparam -set AUTO_PRECHARGE 1 gddr5_sched_formal
+# cfgc: masks on, open page; cfgd: masks on, auto-precharge; cfge: masks on, WSM only
+cfgc: chparam -set WMASK_EN 1 gddr5_sched_formal
+cfgd: chparam -set WMASK_EN 1 -set AUTO_PRECHARGE 1 gddr5_sched_formal
+cfge: chparam -set WMASK_EN 1 -set MASK_FORCE_WSM 1 gddr5_sched_formal
 reachk1: chparam -set REACH 1 gddr5_sched_formal
 reachk2: chparam -set REACH 2 gddr5_sched_formal
 reachk3: chparam -set REACH 3 gddr5_sched_formal
 reachk4: chparam -set REACH 4 gddr5_sched_formal
 reachk5: chparam -set REACH 5 gddr5_sched_formal
 reachk6: chparam -set REACH 6 gddr5_sched_formal
+reachk7: chparam -set REACH 7 gddr5_sched_formal
+reachk8: chparam -set REACH 8 gddr5_sched_formal
 prep -top gddr5_sched_formal
 
 [files]

@@ -8,6 +8,10 @@ bmc_f   bmc cfgf
 bmc_g   bmc cfgg
 bmc_h   bmc cfgh
 bmc_i   bmc cfgi
+bmc_j   bmc cfgj
+bmc_k   bmc cfgk
+bmc_l   bmc cfgl
+bmc_m   bmc cfgm
 reach_1 reach cfga reachk1
 reach_2 reach cfga reachk2
 reach_3 reach cfga reachk3
@@ -17,6 +21,8 @@ reach_6 reach cfga reachk6
 reach_7 reach cfgc reachk7
 reach_8 reach cfgd reachk8
 reach_9 reach cfge reachk9
+reach_10 reach cfgj reachk10
+reach_11 reach cfgj reachk11
 
 [options]
 bmc: mode bmc
@@ -57,6 +63,12 @@ cfgf: chparam -set POWER_EN 1 -set PDP 1 gddr5_ctrl_top_formal
 cfgg: chparam -set WCK_TRAIN_EN 1 -set REFRESH_EN 0 -set TRP 1 gddr5_ctrl_top_formal
 cfgh: chparam -set POWER_EN 1 -set WCK_TRAIN_EN 1 -set REFRESH_EN 0 -set ENT_OPS 48'h010010010010 gddr5_ctrl_top_formal
 cfgi: chparam -set INIT_EN 1 -set POWER_EN 1 -set REFRESH_EN 0 gddr5_ctrl_top_formal
+# write masks: cfgj plain; cfgk with power-down / self-refresh and refresh; cfgl with training and
+# refresh; cfgm with the init sequence and refresh
+cfgj: chparam -set WMASK_EN 1 -set REFRESH_EN 0 gddr5_ctrl_top_formal
+cfgk: chparam -set WMASK_EN 1 -set POWER_EN 1 -set REFRESH_EN 1 gddr5_ctrl_top_formal
+cfgl: chparam -set WMASK_EN 1 -set WCK_TRAIN_EN 1 -set REFRESH_EN 1 -set ENT_OPS 48'h010010010010 gddr5_ctrl_top_formal
+cfgm: chparam -set WMASK_EN 1 -set INIT_EN 1 -set REFRESH_EN 1 gddr5_ctrl_top_formal
 cfge: chparam -set WCK_TRAIN_EN 1 -set REFRESH_EN 1 -set ENT_OPS 48'h010010010010 gddr5_ctrl_top_formal
 reachk1: chparam -set REACH 1 gddr5_ctrl_top_formal
 reachk2: chparam -set REACH 2 gddr5_ctrl_top_formal
@@ -67,6 +79,8 @@ reachk6: chparam -set REACH 6 gddr5_ctrl_top_formal
 reachk7: chparam -set REACH 7 gddr5_ctrl_top_formal
 reachk8: chparam -set REACH 8 gddr5_ctrl_top_formal
 reachk9: chparam -set REACH 9 gddr5_ctrl_top_formal
+reachk10: chparam -set REACH 10 gddr5_ctrl_top_formal
+reachk11: chparam -set REACH 11 gddr5_ctrl_top_formal
 prep -top gddr5_ctrl_top_formal
 
 [files]
