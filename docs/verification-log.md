@@ -212,6 +212,16 @@ The top was checked with a separate address map, a model queue of accepted reque
 - 25.6 Synthesis: new configuration `data_dbi_crc` (DBI both ways, CRC on, CRCWL 7, CRCRL 0; `FIFO_DEPTH=4`): 0 check problems, no latches, netlist equivalent to the RTL (about 18 minutes). The first run left two unproven cells: top bits of two issue-marker shift registers that nothing used (a dangling tail, **RTL**); the registers are now sized to the bits used, and `data_small` was re-run with the same result.
 - 25.7 Limits: the EDC bit order (`X(i)` = CRC bit `i`, `X0` first) is an interpretation of Figure 72; the hold pattern is not checked; DC DBI only; no retry on a CRC error; corrupted write words are injected in cocotb only; no formal proof of the data path; the CRC and DBI logic is combinational over 256 bits and was not timed.
 
+## 26. Write masks, step 1: encoder mask cycles (2026-12-17)
+
+`gddr5_cmd_enc.v` gets two inputs, `mask_valid` and `mask[15:0]`. A cycle with `mask_valid` is a NOP whose address pins carry write-mask bits (JESD212C.01 7.8, Tables 19 and 22); `mask_valid` together with `cmd_valid` gives DESELECT and `cmd_err`. Nothing issues mask cycles yet: the core ties both inputs low, so existing behaviour is unchanged. Design note: `docs/write-mask-design.md`.
+
+- 26.1 Mapping: `mask` bit `g*8 + b` is group `g`, beat `b` (1 = inhibit). Group 0 is on A10 A9 BA0 BA3 (beats 0..3) and A0..A3 (beats 4..7); group 1 on BA2 BA1 A11 A8 and A4..A7. Which bytes form a group in which cycle (WDM: two byte pairs; WSM: byte 0 and 2, then 1 and 3) is the scheduler's job in a later step. ABI applies as to any address cycle (JESD212C.01 4.2; datasheet 2.2).
+- 26.2 Checks: cocotb `mask_cycles` (a reference written from the pin lists of the tables, 308 masks, each with ABI off and on, and each mask bit alone) and `mask_with_command_is_error`; formal `cmd_enc` (four configurations, mask-cycle pins and the error case, two new covers); `make sim` and the encoder testbench unchanged and passing.
+- 26.3 Mutation check: 9 new mutants of the mask code (swapped or misplaced pin assignments, command pins, missing error); all 41 mutants of `gddr5_cmd_enc.v` killed.
+- 26.4 Also run after the change: `ctrl_core` and `ctrl_top` formal `bmc_a` pass and `reach_1` is reached as expected; cocotb `ctrl_top` 4/4 and `hynix_a` 4/4 (after removing a stale `sim_build_hynix_a`). The remaining `ctrl_core`/`ctrl_top` tasks were not re-run for this step because the encoder instances there tie the new inputs low; they must be re-run when the scheduler changes (step 2).
+- 26.5 Limits: no scheduler, FIFO or host port yet; no device model support for masks; the encoder is checked at the pin level only.
+
 ## 22. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.

@@ -222,6 +222,11 @@ SK hynix datasheet (Table 16):
   high no phase has more than `ABI_MAX_LOW` pins low, and a phase is inverted
   exactly when the un-inverted phase would have more than `ABI_MAX_LOW` low pins;
 - after a reset cycle every pin is high, `abi_n` is high and `cmd_err` is low.
+- mask cycles (`mask_valid`, JESD212C.01 7.8, Tables 19 and 22): NOP pins, the 16
+  `mask` bits on the address pins those tables list (the wrapper reads them back
+  from the de-inverted pins), `A12`/`A13` high, and DESELECT with `cmd_err` when
+  `mask_valid` and `cmd_valid` are both high. `mask_valid` and `mask` are free
+  inputs. Nothing issues mask cycles yet (the core ties them low).
 
 Pins the table marks "don't care" are not checked. REFPB is not in the SK hynix
 table; it is checked as the REFRESH pins with `A8` low and a bank address, which is

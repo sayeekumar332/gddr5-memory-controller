@@ -31,3 +31,12 @@ mask_counts_shared_pin @@ localparam [8:0] PIN_MASK = (HAS_A12A13 != 0) ? 9'b1_1
 cke_inverted @@ cke_n     <= cke_n_in; @@ cke_n     <= ~cke_n_in; @@ 1
 reset_cs_low @@ cs_n      <= 1'b1;\n            ras_n     <= 1'b1; @@ cs_n      <= 1'b0;\n            ras_n     <= 1'b1; @@ 1
 reset_abi_low @@ abi_n_ph1 <= 1'b1;\n            abi_n_ph2 <= 1'b1;\n            cmd_err   <= 1'b0; @@ abi_n_ph1 <= 1'b0;\n            abi_n_ph2 <= 1'b1;\n            cmd_err   <= 1'b0; @@ 1
+mask_g0_beat0_pin_swapped @@ a_l[10] = mask[0];  a_l[9] = mask[1]; @@ a_l[10] = mask[1];  a_l[9] = mask[0]; @@ 1
+mask_g0_ba3_beat3_wrong @@ ba_l[3] = mask[3]; @@ ba_l[3] = mask[2]; @@ 1
+mask_g1_a8_beat3_wrong @@ a_l[8]  = mask[11]; @@ a_l[8]  = mask[10]; @@ 1
+mask_g1_a11_beat2_wrong @@ a_l[11] = mask[10]; @@ a_l[11] = mask[11]; @@ 1
+mask_second_phase_groups_swapped @@ a_l[4]  = mask[12]; a_l[5] = mask[13]; a_l[6]  = mask[14]; a_l[7]  = mask[15]; @@ a_l[4]  = mask[15]; a_l[5] = mask[14]; a_l[6]  = mask[13]; a_l[7]  = mask[12]; @@ 1
+mask_a0_beat4_wrong @@ a_l[0]  = mask[4];  a_l[1] = mask[5]; @@ a_l[0]  = mask[5];  a_l[1] = mask[4]; @@ 1
+mask_group_bytes_swapped @@ ba_l[2] = mask[8];  ba_l[1] = mask[9]; @@ ba_l[2] = mask[9];  ba_l[1] = mask[8]; @@ 1
+mask_cs_high @@ c_cs_n = 1'b0;\n            a_l[10] = mask[0]; @@ c_cs_n = 1'b1;\n            a_l[10] = mask[0]; @@ 1
+mask_with_cmd_no_error @@ err_c = 1'b1;                             // two uses of one cycle @@ err_c = 1'b0;                             // two uses of one cycle @@ 1

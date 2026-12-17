@@ -258,6 +258,7 @@ module gddr5_ctrl_core #(
     gddr5_cmd_enc #(.HAS_A12A13(HAS_A12A13), .ABI_MAX_LOW(ABI_MAX_LOW)) u_enc (
         .clk(clk), .rst_n(rst_n),
         .cmd_valid(cmd_valid), .cmd(cmd), .bank(cmd_bank), .addr(cmd_addr),
+        .mask_valid(1'b0), .mask(16'd0),
         .abi_enable(abi_enable), .cke_n_in(cke_n_in),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
