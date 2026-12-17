@@ -46,7 +46,7 @@ UVMDATA_RC := $(UVMDATA_R) $(DBICRC) -Pgddr5_ctrl_data.DATA_CRCWL=14 -Pgddr5_ctr
 
 
 
-.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-life pyuvm-data pyuvm-mutate trace trace-check synth synth-map gatesim
+.PHONY: all lint sim cocotb clean check-timeouts formal formal-mutate pyuvm pyuvm-life pyuvm-data pyuvm-mutate trace trace-check synth synth-map gatesim report
 
 all: check-timeouts lint sim cocotb
 
@@ -189,6 +189,10 @@ synth-map:
 	for c in $(filter-out data_%,$(SYNTH_CFGS)); do synth/map.sh $$c || exit 1; done
 gatesim:
 	for c in $(filter-out data_%,$(SYNTH_CFGS)); do synth/gatesim.sh $$c || exit 1; done
+
+# Tables of the cocotb and synthesis results already on disk (reads only; see scripts/report.pl).
+report:
+	perl scripts/report.pl
 
 cocotb:
 	$(MAKE) -C tests_cocotb DUT=cmd_enc
