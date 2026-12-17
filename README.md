@@ -50,7 +50,7 @@ The JEDEC standard is not included in this repository. Download JESD212C.01 (*GD
 | `tests_cocotb/` | cocotb unit and block tests |
 | `tests_pyuvm/` | pyuvm environment (constrained-random, scoreboard, coverage) |
 | `sva/` | Reserved for simulation-only assertion packages (empty) |
-| `scripts/` | Helper scripts |
+| `scripts/` | Helper scripts (`report.pl`, run by `make report`, prints the cocotb and synthesis results found on disk as Markdown tables) |
 
 ## Toolchain (all open source)
 
