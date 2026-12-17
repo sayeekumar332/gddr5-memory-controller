@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cfg: [top_default, top_xor_ap, hynix_full, core_default, data_small, data_dbi_crc]
+        cfg: [top_default, top_xor_ap, hynix_full, core_default, data_small, data_dbi_crc, mask_small]
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
@@ -30,7 +30,7 @@ jobs:
         if: ${{ !startsWith(matrix.cfg, 'data_') }}
         run: synth/map.sh ${{ matrix.cfg }}
       - name: Gate-level simulation (pyuvm closure on both netlists)
-        if: ${{ !startsWith(matrix.cfg, 'data_') }}
+        if: ${{ !startsWith(matrix.cfg, 'data_') && !startsWith(matrix.cfg, 'mask_') }}
         run: synth/gatesim.sh ${{ matrix.cfg }}
       - name: Upload reports
         if: always()
