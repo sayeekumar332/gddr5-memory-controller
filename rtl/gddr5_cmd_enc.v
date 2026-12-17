@@ -8,7 +8,14 @@
 //
 // Operation:
 //   One command per clock. Outputs are registered (1-cycle latency). When
-//   cmd_valid is low, DESELECT is driven. Command pins CS_n/RAS_n/CAS_n/WE_n
+//   cmd_valid is low, DESELECT is driven.
+//   Mask cycle (section 7.8): with mask_valid high (and cmd_valid low) the cycle
+//   is a NOP whose address pins carry write-mask bits, as in the cycle(s) after
+//   a WDM/WSM command. mask[15:0] is two groups of eight bits, bit g*8 + b =
+//   group g, beat b (1 = write inhibit); the mapping of those bits to address
+//   pins is Tables 19 and 22. Which bytes form a group in which cycle is the
+//   caller's job. ABI applies as to any address cycle. mask_valid with
+//   cmd_valid is an error (cmd_err, DESELECT). Command pins CS_n/RAS_n/CAS_n/WE_n
 //   and the first address phase (sampled by the device on rising CK_t) are
 //   presented together; the second address phase is sampled on the next
 //   rising CK_c. The PHY places phase 2 half a CK cycle after phase 1.
@@ -44,6 +51,8 @@ module gddr5_cmd_enc #(
     input  wire [3:0]  bank,         // bank (or mode-register address for MRS)
     input  wire [13:0] addr,         // row (ACT), opcode (MRS, bits 11:0),
                                      // column in bits 7:0 (RD/WR variants)
+    input  wire        mask_valid,   // this cycle is a mask cycle (cmd_valid must be low)
+    input  wire [15:0] mask,         // {group 1 beats 7..0, group 0 beats 7..0}
     input  wire        abi_enable,   // 1: Address Bus Inversion in use
     input  wire        cke_n_in,
 
@@ -77,7 +86,17 @@ module gddr5_cmd_enc #(
         a_l     = 14'h3FFF;
         err_c   = 1'b0;
 
-        if (cmd_valid) begin
+        if (mask_valid && cmd_valid) begin
+            err_c = 1'b1;                             // two uses of one cycle
+        end else if (mask_valid) begin
+            // NOP pins; group 0 on A10 A9 BA0 BA3 (beats 0..3, CK_t) and A0..A3 (beats 4..7, CK_c);
+            // group 1 on BA2 BA1 A11 A8 (beats 0..3) and A4..A7 (beats 4..7). A12, A13 stay high.
+            c_cs_n = 1'b0;
+            a_l[10] = mask[0];  a_l[9] = mask[1];  ba_l[0] = mask[2];  ba_l[3] = mask[3];
+            a_l[0]  = mask[4];  a_l[1] = mask[5];  a_l[2]  = mask[6];  a_l[3]  = mask[7];
+            ba_l[2] = mask[8];  ba_l[1] = mask[9]; a_l[11] = mask[10]; a_l[8]  = mask[11];
+            a_l[4]  = mask[12]; a_l[5] = mask[13]; a_l[6]  = mask[14]; a_l[7]  = mask[15];
+        end else if (cmd_valid) begin
             case (cmd)
                 `GDDR5_CMD_DES: begin
                     // defaults

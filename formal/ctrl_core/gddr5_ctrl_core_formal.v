@@ -121,7 +121,7 @@ module gddr5_ctrl_core_formal #(
     wire [8:0]  x_a1, x_a2;
     gddr5_cmd_enc #(.HAS_A12A13(1), .ABI_MAX_LOW(5)) ref_enc (
         .clk(clk), .rst_n(rst_n), .cmd_valid(cmd_valid), .cmd(cmd), .bank(cmd_bank),
-        .addr(cmd_addr), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
+        .addr(cmd_addr), .mask_valid(1'b0), .mask(16'd0), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
         .cke_n(x_cke_n), .cs_n(x_cs_n), .ras_n(x_ras_n), .cas_n(x_cas_n), .we_n(x_we_n),
         .addr_ph1(x_a1), .addr_ph2(x_a2), .abi_n_ph1(x_abi1), .abi_n_ph2(x_abi2), .cmd_err(x_err));
     always @(posedge clk) if (f_valid) begin

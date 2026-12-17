@@ -112,6 +112,8 @@ def expected(name, bank, addr, abi, has_a12a13=1, abi_max_low=5):
 async def reset(dut):
     dut.rst_n.value = 0
     dut.cmd_valid.value = 0
+    dut.mask_valid.value = 0
+    dut.mask.value = 0
     dut.cmd.value = 0
     dut.bank.value = 0
     dut.addr.value = 0
@@ -123,8 +125,10 @@ async def reset(dut):
     dut.rst_n.value = 1
 
 
-async def apply_and_read(dut, code, bank, addr, abi, valid=1):
+async def apply_and_read(dut, code, bank, addr, abi, valid=1, mask_valid=0, mask=0):
     await FallingEdge(dut.clk)
+    dut.mask_valid.value = mask_valid
+    dut.mask.value = mask
     dut.cmd_valid.value = valid
     dut.cmd.value = code
     dut.bank.value = bank
@@ -194,3 +198,66 @@ async def abi_never_exceeds_limit(dut):
                                    rng.randrange(1 << 14), 1)
         for ph in (got[4], got[5]):
             assert bin(ph ^ 0x1FF).count("1") <= 5, (name, got)
+
+
+# Mask cycle (JESD212C.01 7.8): the pin that carries each mask bit, as in Tables 19 and 22
+# (group 0 = first byte-unit of the cycle, group 1 = second; beat 0..7 within a group).
+MASK_PINS = {
+    0: ["A10", "A9", "BA0", "BA3", "A0", "A1", "A2", "A3"],
+    1: ["BA2", "BA1", "A11", "A8", "A4", "A5", "A6", "A7"],
+}
+
+
+def expected_mask_cycle(mask, abi, has_a12a13=1, abi_max_low=5):
+    """Expected (cs, ras, cas, we, ph1, ph2, abi_n1, abi_n2) of a mask cycle."""
+    v = {f"BA{i}": 1 for i in range(4)}
+    v.update({f"A{i}": 1 for i in range(14)})
+    for g in (0, 1):
+        for beat, pin in enumerate(MASK_PINS[g]):
+            v[pin] = (mask >> (g * 8 + beat)) & 1
+    ph, abi_n = [], []
+    for order in (PHASE1_ORDER, PHASE2_ORDER):
+        word = pack(order, v)
+        zeros = sum(1 for i, n in enumerate(order)
+                    if not (n in ("A12", "A13") and not has_a12a13)
+                    and not (word >> (len(order) - 1 - i)) & 1)
+        if abi and zeros > abi_max_low:
+            word ^= 0x1FF
+            abi_n.append(0)
+        else:
+            abi_n.append(1)
+        ph.append(word)
+    return PINS["NOP"] + (ph[0], ph[1], abi_n[0], abi_n[1])
+
+
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
+async def mask_cycles(dut):
+    """A mask cycle is a NOP with the mask on the address pins; ABI applies to it."""
+    cocotb.start_soon(Clock(dut.clk, 2, unit="ns").start())
+    await reset(dut)
+    rng = random.Random(78)
+    cases = [0x0000, 0xFFFF, 0x0001, 0x8000, 0x00FF, 0xFF00, 0x5555, 0xAAAA]
+    cases += [rng.randrange(1 << 16) for _ in range(300)]
+    for mask in cases:
+        for abi in (0, 1):
+            got = await apply_and_read(dut, 0, 0, 0, abi, valid=0, mask_valid=1, mask=mask)
+            exp = expected_mask_cycle(mask, abi) + (0,)
+            assert got == exp, f"mask={mask:#06x} abi={abi}\n  got      {got}\n  expected {exp}"
+    # one bit at a time: each mask bit lands on its own pin (ABI off)
+    for bit in range(16):
+        got = await apply_and_read(dut, 0, 0, 0, 0, valid=0, mask_valid=1, mask=1 << bit)
+        assert got == expected_mask_cycle(1 << bit, 0) + (0,), bit
+        # a 1 is a high pin: exactly one of the 16 mask pins, plus the unused A12 and A13 (high)
+        high_pins = bin(got[4]).count("1") + bin(got[5]).count("1")
+        assert high_pins == 1 + 2, (bit, got)
+
+
+@cocotb.test(timeout_time=100_000, timeout_unit="ns")
+async def mask_with_command_is_error(dut):
+    """mask_valid together with cmd_valid gives DESELECT and cmd_err."""
+    cocotb.start_soon(Clock(dut.clk, 2, unit="ns").start())
+    await reset(dut)
+    got = await apply_and_read(dut, CMDS["WDM"], 3, 0x11, 0, valid=1, mask_valid=1, mask=0x1234)
+    assert got[:4] == (1, 1, 1, 1) and got[8] == 1, got
+    got = await apply_and_read(dut, CMDS["NOP"], 3, 0x11, 0, valid=0, mask_valid=0, mask=0x1234)
+    assert got[:4] == (1, 1, 1, 1) and got[8] == 0, got

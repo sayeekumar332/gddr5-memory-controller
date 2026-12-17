@@ -29,6 +29,10 @@
 //     ABI_MAX_LOW pins low, so a phase is inverted when needed and not otherwise.
 // With HAS_A12A13 = 0 the shared A12/A13 pin does not exist and is not counted.
 //
+// A mask cycle (mask_valid, JESD212C.01 7.8, Tables 19 and 22) must give NOP pins with the 16 mask bits on
+// the pins those tables list, and A12/A13 high; mask_valid together with cmd_valid must give DESELECT and
+// cmd_err.
+//
 // Undefined codes (including the reserved LDFF code) must give DESELECT pins and
 // cmd_err; every defined code must leave cmd_err low. A reset gives the idle pin
 // state. Verilog-2005.   -DCOVER_ALL : reachability covers.
@@ -40,6 +44,8 @@ module gddr5_cmd_enc_formal #(
     input wire        clk,
     input wire        rst_n,
     input wire        cmd_valid,
+    input wire        mask_valid,
+    input wire [15:0] mask,
     input wire [4:0]  cmd,
     input wire [3:0]  bank,
     input wire [13:0] addr,
@@ -53,6 +59,7 @@ module gddr5_cmd_enc_formal #(
     gddr5_cmd_enc #(.HAS_A12A13(HAS_A12A13), .ABI_MAX_LOW(ABI_MAX_LOW)) dut (
         .clk(clk), .rst_n(rst_n),
         .cmd_valid(cmd_valid), .cmd(cmd), .bank(bank), .addr(addr),
+        .mask_valid(mask_valid), .mask(mask),
         .abi_enable(abi_enable), .cke_n_in(cke_n_in),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
@@ -61,7 +68,8 @@ module gddr5_cmd_enc_formal #(
 
     // ---- previous-cycle inputs ----------------------------------------------
     reg        f_valid = 1'b0;
-    reg        p_rst_n, p_valid, p_abi, p_cke;
+    reg        p_rst_n, p_valid, p_abi, p_cke, p_mv;
+    reg [15:0] p_mask;
     reg [4:0]  p_cmd;
     reg [3:0]  p_bank;
     reg [13:0] p_addr;
@@ -69,6 +77,8 @@ module gddr5_cmd_enc_formal #(
         f_valid <= 1'b1;
         p_rst_n <= rst_n;
         p_valid <= cmd_valid;
+        p_mv    <= mask_valid;
+        p_mask  <= mask;
         p_cmd   <= cmd;
         p_bank  <= bank;
         p_addr  <= addr;
@@ -122,7 +132,18 @@ module gddr5_cmd_enc_formal #(
         end
 
         // command pins and fields
-        if (!p_valid) begin
+        if (p_mv && p_valid) begin
+            // a mask cycle and a command in the same cycle: DESELECT and an error
+            assert (cs_n && cmd_err);
+        end else if (p_mv) begin
+            // mask cycle (JESD212C.01 7.8, Tables 19 and 22): NOP pins, mask on the address pins
+            assert (!cs_n && ras_n && cas_n && we_n && !cmd_err);
+            // group 0: beats 0..3 on A10 A9 BA0 BA3 (CK_t), beats 4..7 on A0 A1 A2 A3 (CK_c)
+            assert ({l_a[3], l_a[2], l_a[1], l_a[0], l_ba[3], l_ba[0], l_a[9], l_a[10]} == p_mask[7:0]);   // beat 7 .. beat 0
+            // group 1: beats 0..3 on BA2 BA1 A11 A8, beats 4..7 on A4 A5 A6 A7
+            assert ({l_a[7], l_a[6], l_a[5], l_a[4], l_a[8], l_a[11], l_ba[1], l_ba[2]} == p_mask[15:8]);  // beat 7 .. beat 0
+            if (HAS_A12A13 != 0) assert (l_a[13] && l_a[12]);
+        end else if (!p_valid) begin
             assert (cs_n && !cmd_err);
         end else begin
             case (p_cmd)
@@ -208,6 +229,8 @@ module gddr5_cmd_enc_formal #(
     endgenerate
     always @(posedge clk) begin
         cover (ok && p_valid && p_cmd > 18 && cmd_err);
+        cover (ok && p_mv && !p_valid && !cmd_err && p_mask != 16'd0 && p_mask != 16'hFFFF);
+        cover (ok && p_mv && p_valid && cmd_err);
         cover (ok && p_abi && !abi_n_ph1);
         cover (ok && p_abi && !abi_n_ph2);
         cover (ok && p_abi && abi_n_ph1 && abi_n_ph2 && p_valid && p_cmd == `GDDR5_CMD_ACT);
