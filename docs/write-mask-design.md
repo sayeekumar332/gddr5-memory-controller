@@ -20,7 +20,7 @@ Status: proposal, no RTL changed yet. Basis: JESD212C.01 section 7.8 (WRITE DATA
    - A parameter can force WSM for any masked write.
    - `AUTO_PRECHARGE` selects the A variant, as for WOM.
 3. Request FIFO: payload grows from 26 to 58 bits (the mask rides with the request). The write-data queue is unchanged: the mask never goes through the DQ path.
-4. Command encoder: new inputs `mask_valid`, `mask[15:0]`. In a mask cycle it drives NOP command pins and puts the mask on the address pins (mapping per Tables 19 and 22). ABI applies as for any address cycle (to confirm, see open points).
+4. Command encoder: new inputs `mask_valid`, `mask[15:0]`. In a mask cycle it drives NOP command pins and puts the mask on the address pins (mapping per Tables 19 and 22). ABI applies as for any address cycle (settled: see below).
 5. Bus occupancy: WDM takes 1 extra cycle, WSM 2. A `mask_busy` counter blocks every other command source (scheduler, refresh, init, power, trainer) in those cycles. With tCCDS = 2 a back-to-back write after WSM is pushed from 2 to 3 cycles; after WDM nothing changes. Bank state machines and the timing tracker already treat all six write commands as writes.
 6. Device models: `dram_model.py` and the Hynix wrapper model read the mask from the address pins and write only the enabled bytes.
 
@@ -30,12 +30,13 @@ Status: proposal, no RTL changed yet. Basis: JESD212C.01 section 7.8 (WRITE DATA
 - Formal: encoder properties for the four commands' mask cycles; scheduler: class choice, no command issued in a mask cycle (all sources); re-run cmd_enc, sched, core and top proofs, plus the mutation set. Claims only for what SymbiYosys proves.
 - Synthesis: re-run equivalence and mapping for the affected configs; report the area change.
 
-## Open points to settle before coding
-- Whether ABI applies to the mask cycles in the way the encoder assumes (section 4.2 wording).
+## Settled by reading the standard and the H5GQ2H24AFR datasheet (Rev 1.2)
+- ABI applies to mask cycles: both documents say it covers the address lines whatever they carry, a data mask included (4.2; datasheet 2.2).
+- The datasheet repeats the JEDEC mask text (its 5.8) and gives no mask-specific timing. Only tCCDS / tCCDL limit consecutive writes. The datasheet gives tCCDL as 3 tCK (MR3); the controller default is 4. The extra mask cycles are command-bus occupancy on top of those limits.
+- Decided by the project owner: the controller chooses WDM or WSM itself; 32 extra flops per FIFO entry (with `WMASK_EN = 1`) are acceptable.
+
+## Still open
 - NOP versus DESELECT in the mask cycles (the standard allows either); the plan uses NOP.
-- Whether the H5GQ2H24AFR datasheet gives timing for mask commands that differs from tCCDS / tCCDL.
-- Whether the host wants the controller to pick WDM automatically (proposed) or to choose the command itself.
-- Payload cost: 32 extra flops per FIFO entry when `WMASK_EN = 1`.
 
 ## Proposed PR order
 1. Encoder mask cycles + cocotb + formal (no host change).
