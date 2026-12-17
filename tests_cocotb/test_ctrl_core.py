@@ -29,7 +29,8 @@ BANK_PARAMS = ("TRCDRD", "TRCDWR", "TRAS", "TRC", "TRP", "TRTP", "TW2PRE", "TRFC
 NAME = {v: k for k, v in CMDS.items()}
 # internal code -> (model command, auto-precharge)
 KIND = {"ACT": ("act", 0), "PRE": ("pre", 0), "RD": ("rd", 0), "RDA": ("rd", 1),
-        "WOM": ("wr", 0), "WOMA": ("wr", 1)}
+        "WOM": ("wr", 0), "WOMA": ("wr", 1), "WSM": ("wr", 0), "WSMA": ("wr", 1),
+        "WDM": ("wr", 0), "WDMA": ("wr", 1)}
 
 
 def read_params(dut):

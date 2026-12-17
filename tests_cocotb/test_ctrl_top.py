@@ -20,9 +20,30 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
 from test_bank_fsm import BankModel
-from test_cmd_enc import expected as pins_expected
+from test_cmd_enc import expected as pins_expected, expected_mask_cycle
 from test_ctrl_core import BANK_PARAMS, KIND, NAME, plan
 from test_timing import PARAM_NAMES as TIMING_PARAMS, TimingModel
+
+def mask_class(mask, force_wsm=False):
+    """Write command for a host mask (bit beat*4 + byte, 1 = inhibit), from the rules in
+    docs/write-mask-design.md: no bit set -> WOM; byte pairs 0/1 and 2/3 equal in every beat ->
+    WDM; otherwise WSM."""
+    if mask == 0:
+        return "WOM"
+    equal = all(((mask >> (b * 4)) & 1) == ((mask >> (b * 4 + 1)) & 1) and
+                ((mask >> (b * 4 + 2)) & 1) == ((mask >> (b * 4 + 3)) & 1) for b in range(8))
+    return "WDM" if equal and not force_wsm else "WSM"
+
+
+def mask_payloads(name, mask):
+    """The 16-bit mask word of each mask cycle after a WDM / WSM (JESD212C.01 Tables 19 and 22):
+    group 0 in bits 7:0, group 1 in bits 15:8, bit b = beat b."""
+    def byte(n):
+        return sum(((mask >> (b * 4 + n)) & 1) << b for b in range(8))
+    if name.startswith("WDM"):
+        return [byte(2) << 8 | byte(0)]
+    return [byte(2) << 8 | byte(0), byte(3) << 8 | byte(1)]
+
 
 def core_params(dut):
     """The module that carries the parameters: the wrapper's inner top, or the top itself."""
@@ -86,6 +107,10 @@ async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_l
     bmodels = [BankModel(bank_p) for _ in range(16)]
     tmodel = TimingModel(timing_p)
 
+    wmask_en = int(getattr(cp, "WMASK_EN").value) if hasattr(cp, "WMASK_EN") else 0
+    force_wsm = int(cp.MASK_FORCE_WSM.value) != 0 if wmask_en else False
+    expected_mask = []          # parallel to expected_cmds: the host mask of a column write, else None
+    mask_left = []              # payloads of the mask cycles still to come
     open_rows, expected_cmds = {}, []
     seen = done = accepted = hold_left = next_req = 0
     pending = None
@@ -111,6 +136,8 @@ async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_l
         if pending is not None:
             dut.h_write.value = int(pending[0])
             dut.h_addr.value = pending[1]
+            if wmask_en:
+                dut.h_wmask.value = pending[2] if len(pending) > 2 else 0
         await Timer(1, unit="ns")
 
         valid = int(dut.cmd_valid.value)
@@ -122,8 +149,15 @@ async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_l
                 int(dut.abi_n_ph1.value), int(dut.abi_n_ph2.value))
 
         if prev is not None:
-            exp = pins_expected(*prev, abi_max_low=abi_low)
+            if prev[0] == "MASK":
+                exp = expected_mask_cycle(prev[1], prev[2], abi_max_low=abi_low)
+            else:
+                exp = pins_expected(*prev, abi_max_low=abi_low)
             assert pins == exp, f"cycle {now}: pins {pins} != {exp} for {prev}"
+        mbusy = int(dut.mask_busy.value) if wmask_en else 0
+        if mbusy:
+            assert mask_left, f"cycle {now}: mask_busy with no mask pending"
+            assert not valid, f"cycle {now}: command issued in a mask cycle"
         for f in ("err_bank", "err_timing", "err_enc"):
             assert not int(getattr(dut, f).value), f"cycle {now}: {f}"
         assert 0 <= level <= depth, f"cycle {now}: level {level}"
@@ -146,6 +180,9 @@ async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_l
             assert seen < len(expected_cmds), f"cycle {now}: {name} with no request"
             assert (name, bank, addr) == expected_cmds[seen], (
                 f"cycle {now}: issued {(name, bank, addr)}, expected {expected_cmds[seen]}")
+            assert not mask_left, f"cycle {now}: {name} before the mask cycles ended"
+            if name[:3] in ("WSM", "WDM"):
+                mask_left = mask_payloads(name, expected_mask[seen])
             seen += 1
             key = name if name in ("ACT", "PRE") else "col"
             stats[key] = stats.get(key, 0) + 1
@@ -165,17 +202,29 @@ async def run_traffic(dut, host_reqs, seed, p_send=0.7, p_hold_start=0.0, hold_l
             else:
                 bmodels[b].step(now, None, 0, 0)
         tmodel.step(now, kind, bank, tvec)
-        prev = (NAME[code] if valid else "DES", bank if valid else 0, addr if valid else 0, abi)
+        if mbusy:
+            prev = ("MASK", mask_left.pop(0), abi)
+            stats["mask_cycles"] = stats.get("mask_cycles", 0) + 1
+        else:
+            prev = (NAME[code] if valid else "DES", bank if valid else 0, addr if valid else 0, abi)
 
         if pending is not None and ready:
             b, r, c = decode(mode, xor, pending[1], col_w)
-            expected_cmds.extend(plan((pending[0], b, r, c), open_rows, ap_mode))
+            seq = plan((pending[0], b, r, c), open_rows, ap_mode)
+            msk = pending[2] if (wmask_en and len(pending) > 2 and pending[0]) else None
+            if msk:
+                cls = mask_class(msk, force_wsm)
+                if cls != "WOM":
+                    n, bk, cl = seq[-1]
+                    seq[-1] = (cls + n[3:], bk, cl)     # WOM -> WSM/WDM, WOMA -> WSMA/WDMA
+            expected_cmds.extend(seq)
+            expected_mask.extend([None] * (len(seq) - 1) + [msk])
             accepted += 1
             next_req += 1
             pending = None
 
         if next_req == len(host_reqs) and pending is None and done == len(host_reqs) \
-                and seen == len(expected_cmds) and not int(dut.busy.value):
+                and seen == len(expected_cmds) and not int(dut.busy.value) and not mask_left:
             break
         await FallingEdge(dut.clk)
     else:
@@ -241,3 +290,53 @@ async def sparse(dut):
     stats = await run_traffic(dut, addrs(rng, 120, *geometry(dut), rows=16), seed=4,
                               p_send=p_send, max_cycles=2000000)
     assert stats["max_level"] <= 2
+
+
+def masked_requests(rng, n, row_w, col_w):
+    """Host requests (write, addr, mask): writes with no mask, a pair-equal mask (WDM), an all-ones
+    mask, a one-bit mask and a random mask, mixed with reads."""
+    out = []
+    for write, addr in addrs(rng, n, row_w, col_w, rows=3):
+        mask = 0
+        if write:
+            kind = rng.randrange(6)
+            if kind == 1:                       # byte pairs equal in every beat -> WDM
+                mask = 0
+                for b in range(8):
+                    mask |= (rng.getrandbits(1) * 0x3 | rng.getrandbits(1) * 0xC) << (b * 4)
+            elif kind == 2:
+                mask = 0xFFFFFFFF
+            elif kind == 3:
+                mask = 1 << rng.randrange(32)
+            elif kind == 4:
+                mask = rng.getrandbits(32)
+            elif kind == 5:                     # pairs equal except in one beat -> WSM
+                mask = 0x33333333 ^ (1 << (rng.randrange(8) * 4 + rng.randrange(4)))
+        out.append((write, addr, mask))
+    return out
+
+
+@cocotb.test(timeout_time=800_000, timeout_unit="ns")
+async def masked_writes(dut):
+    """Writes with masks: WOM / WDM / WSM chosen by the mask, mask cycles on the pins, nothing issued meanwhile."""
+    await start(dut)
+    if not int(core_params(dut).WMASK_EN.value):
+        dut._log.info("WMASK_EN = 0: nothing to check")
+        return
+    rng = random.Random(21)
+    stats = await run_traffic(dut, masked_requests(rng, 400, *geometry(dut)), seed=21, p_send=1.0)
+    assert stats["mask_cycles"] > 50, stats
+    dut._log.info("stats: %s", stats)
+
+
+@cocotb.test(timeout_time=700_000, timeout_unit="ns")
+async def masked_writes_hold(dut):
+    """The same with random gaps and hold bursts."""
+    await start(dut)
+    if not int(core_params(dut).WMASK_EN.value):
+        dut._log.info("WMASK_EN = 0: nothing to check")
+        return
+    rng = random.Random(22)
+    stats = await run_traffic(dut, masked_requests(rng, 300, *geometry(dut)), seed=22,
+                              p_send=0.6, p_hold_start=0.03)
+    assert stats["mask_cycles"] > 30, stats
