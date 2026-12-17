@@ -45,6 +45,8 @@ module gddr5_h5gq2h24afr #(
     parameter MAP_MODE       = 1,
     parameter MAP_XOR        = 0,
     parameter AUTO_PRECHARGE = 0,
+    parameter WMASK_EN       = 0,     // 1: h_wmask masks write bytes (WDM / WSM commands)
+    parameter MASK_FORCE_WSM = 0,     // 1: every masked write is a WSM
     parameter ABI_MAX_LOW    = 4,
     parameter REFRESH_EN     = 1,     // all-bank refresh; the device requires it
     parameter INIT_EN        = 0,     // 1: run the power-up sequence after init_start
@@ -91,6 +93,7 @@ module gddr5_h5gq2h24afr #(
     output wire        h_ready,
     input  wire        h_write,
     input  wire [(X16 ? 24 : 23)-1:0] h_addr,
+    input  wire [31:0] h_wmask,       // write mask, bit beat*4 + byte, 1 = inhibit (WMASK_EN = 1)
 
     input  wire        hold,
     input  wire        abi_enable,
@@ -141,7 +144,8 @@ module gddr5_h5gq2h24afr #(
     output wire        err_timing,
     output wire        err_enc,
     output wire [4:0]  ref_debt,
-    output wire        err_refresh
+    output wire        err_refresh,
+    output wire        mask_busy      // a write-mask cycle is on the address bus this cycle
 );
 
     // ---- AC values in picoseconds -------------------------------------------------
@@ -242,6 +246,7 @@ module gddr5_h5gq2h24afr #(
     gddr5_ctrl_top #(
         .FIFO_DEPTH(FIFO_DEPTH), .DEV_ROW_W(ROW_W), .DEV_COL_W(COL_W),
         .MAP_MODE(MAP_MODE), .MAP_XOR(MAP_XOR), .AUTO_PRECHARGE(AUTO_PRECHARGE),
+        .WMASK_EN(WMASK_EN), .MASK_FORCE_WSM(MASK_FORCE_WSM),
         .TRCDRD(C_TRCDRD), .TRCDWR(C_TRCDWR), .TRAS(C_TRAS), .TRC(C_TRC),
         .TRP(C_TRP), .TRTP(C_TRTP), .TW2PRE(C_TW2PRE),
         .TRFCPB(C_TRFC),                       // bank refresh time (the core uses TRFC when REFRESH_EN = 1)
@@ -266,7 +271,7 @@ module gddr5_h5gq2h24afr #(
         .WT_ENTER_OPS(WT_ENTER), .WT_EXIT_OPS(WT_EXIT), .WT_PLLRST_OP(OP_MR1)
     ) u_top (
         .clk(clk), .rst_n(rst_n),
-        .h_valid(h_valid), .h_ready(h_ready), .h_write(h_write), .h_addr(h_addr),
+        .h_valid(h_valid), .h_ready(h_ready), .h_write(h_write), .h_addr(h_addr), .h_wmask(h_wmask),
         .hold(hold), .abi_enable(abi_enable), .cke_n_in(cke_n_in),
         .init_start(init_start), .init_done(init_done), .reset_dev_n(reset_dev_n),
         .pd_req(pd_req), .sr_req(sr_req), .train_done(train_done),
@@ -281,6 +286,6 @@ module gddr5_h5gq2h24afr #(
         .busy(busy), .req_done(req_done), .fifo_level(fifo_level),
         .bank_idle(bank_idle),
         .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc),
-        .ref_debt(ref_debt), .err_refresh(err_refresh));
+        .ref_debt(ref_debt), .err_refresh(err_refresh), .mask_busy(mask_busy));
 
 endmodule

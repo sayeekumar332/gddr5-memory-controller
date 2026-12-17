@@ -15,6 +15,8 @@ module gddr5_ctrl_data #(
     parameter MAP_MODE = 1,
     parameter MAP_XOR = 0,
     parameter AUTO_PRECHARGE = 0,
+    parameter WMASK_EN = 0,
+    parameter MASK_FORCE_WSM = 0,
     parameter TRCDRD = 12,
     parameter TRCDWR = 8,
     parameter TRAS = 28,
@@ -95,6 +97,7 @@ module gddr5_ctrl_data #(
     output wire h_ready,
     input  wire h_write,
     input  wire [DEV_ROW_W+DEV_COL_W+3:0] h_addr,
+    input  wire [31:0] h_wmask,
     input  wire hold,
     input  wire abi_enable,
     input  wire cke_n_in,
@@ -139,6 +142,7 @@ module gddr5_ctrl_data #(
     output wire err_enc,
     output wire [4:0] ref_debt,
     output wire err_refresh,
+    output wire mask_busy,
     input  wire [255:0] h_wdata,          // with h_valid when h_write is high
     output wire         r_valid,          // one read burst returned
     output wire [255:0] r_data,
@@ -166,6 +170,8 @@ module gddr5_ctrl_data #(
         .MAP_MODE(MAP_MODE),
         .MAP_XOR(MAP_XOR),
         .AUTO_PRECHARGE(AUTO_PRECHARGE),
+        .WMASK_EN(WMASK_EN),
+        .MASK_FORCE_WSM(MASK_FORCE_WSM),
         .TRCDRD(TRCDRD),
         .TRCDWR(TRCDWR),
         .TRAS(TRAS),
@@ -237,6 +243,7 @@ module gddr5_ctrl_data #(
         .h_ready(h_ready),
         .h_write(h_write),
         .h_addr(h_addr),
+        .h_wmask(h_wmask),
         .hold(hold),
         .abi_enable(abi_enable),
         .cke_n_in(cke_n_in),
@@ -280,7 +287,8 @@ module gddr5_ctrl_data #(
         .err_timing(err_timing),
         .err_enc(err_enc),
         .ref_debt(ref_debt),
-        .err_refresh(err_refresh)
+        .err_refresh(err_refresh),
+        .mask_busy(mask_busy)
     );
 
     gddr5_datapath #(.DW(256), .WL(DATA_WL), .CL(DATA_CL), .DEPTH(DATA_DEPTH),
