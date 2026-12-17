@@ -19,7 +19,7 @@ Configurations (`synth/configs.txt`; names starting with `data_` are checked for
 
 ## What `map.sh` and `gatesim.sh` add
 - The design is mapped to the Nangate 45 nm open cell library (OpenSTA's `nangate45_slow.lib.gz`, slow corner 125 °C, 0.95 V, downloaded into `build/lib`, not committed). The mapped netlist passes `check -assert`.
-- OpenSTA times it with an ideal clock, zero input and output delay, no wire load and no placement.
+- OpenSTA times it with an ideal clock, zero input and output delay, no wire load and no placement. The run is `synth/sta.tcl` (a Tcl script driven by environment variables) and the constraints are in `synth/gddr5.sdc` (`PERIOD`, `IN_DELAY`, `OUT_DELAY`, `UNCERTAINTY`, defaults 7.0, 0, 0, 0). The last line of `sta.txt` is a `summary:` line with the setup slack, hold slack and the period at which setup slack would reach zero for this netlist. Setting `SWEEP="7.0 7.5 8.0"` when calling `synth/map.sh` also prints the slack at each period; the netlist is not re-mapped, so this is the same circuit under a looser constraint, not a re-synthesized one.
 - `gatesim.sh` runs the pyuvm `closure` test (scoreboard and coverage) on the generic netlist and on the mapped netlist, with cell models generated from the library. Only for configurations whose top is `gddr5_ctrl_top`.
 
 ## Results (2026-12-14, measured here)

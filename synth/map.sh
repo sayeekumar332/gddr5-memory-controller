@@ -2,7 +2,7 @@
 # Technology-map one configuration to the Nangate 45 nm open cell library (slow corner) and time it with OpenSTA.
 # Library: OpenSTA's examples/nangate45_slow.lib.gz, downloaded to build/lib (not committed).
 # Usage: synth/map.sh <name> [clock period in ns, default 7.0]
-# Writes build/synth/<name>/{mapped.v,mapped_stat.txt,sta.txt}.
+# Writes build/synth/<name>/{mapped.v,mapped_stat.txt,sta.txt}. Timing: synth/sta.tcl with the constraints in synth/gddr5.sdc.
 set -eu
 NAME=$1
 PERIOD=${2:-7.0}
@@ -41,19 +41,7 @@ if ! command -v "$STA" > /dev/null 2>&1; then
   echo "$NAME mapped to Nangate45 (slow): $(grep -E 'Number of cells' "$OUT/mapped_stat.txt" | head -1 | xargs); OpenSTA ('$STA') not found, no timing run"
   exit 0
 fi
-cat > "$OUT/sta.tcl" <<TCL
-read_liberty $LIB
-read_verilog $OUT/mapped.v
-link_design $TOP
-create_clock -name clk -period $PERIOD [get_ports clk]
-set_input_delay 0 -clock clk [lsearch -inline -all -not -exact [all_inputs] [get_ports clk]]
-set_output_delay 0 -clock clk [all_outputs]
-report_checks -path_delay max -group_path_count 1 -format full
-report_worst_slack -max
-report_worst_slack -min
-report_tns
-TCL
-$STA -no_init -exit "$OUT/sta.tcl" > "$OUT/sta.txt" 2>&1
+LIB="$LIB" NETLIST="$OUT/mapped.v" TOP="$TOP" PERIOD="$PERIOD" $STA -no_init -exit "$ROOT/synth/sta.tcl" > "$OUT/sta.txt" 2>&1
 echo "$NAME mapped to Nangate45 (slow), period $PERIOD ns:"
 grep -E "Chip area|Number of cells" "$OUT/mapped_stat.txt" | head -2
-grep -E "^worst slack|^tns" "$OUT/sta.txt"
+grep -E "^worst slack|^tns|^summary" "$OUT/sta.txt"
