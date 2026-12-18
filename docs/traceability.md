@@ -6,13 +6,15 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 
 ## Summary
 
-- 70 requirements in 13 areas.
-- Linked to: cocotb 70, directed TB 26, formal 62, pyuvm 35.
-- Two or more methods: 69. One method only: 1.
+- 72 requirements in 13 areas.
+- Linked to: cocotb 72, directed TB 26, formal 62, pyuvm 35.
+- Two or more methods: 69. One method only: 3.
 
 Requirements with a single method:
 
 - DATA-08 (Data path): cocotb only
+- MASK-05 (Write mask): cocotb only
+- MASK-06 (Write mask): cocotb only
 
 ## Known gaps
 
@@ -157,4 +159,6 @@ Requirements with a single method:
 | MASK-02 | A write whose mask is all zero is issued as WOM (WOMA with auto-precharge); a non-zero mask is issued as WDM (WDMA) when byte 0 equals byte 1 and byte 2 equals byte 3 in every beat, otherwise as WSM (WSMA); MASK_FORCE_WSM forces WSM | JESD212C.01 7.8 (Tables 19, 22) | `gddr5_sched.v` | cocotb: test_ctrl_top.py :: masked_writes<br>formal: sched proof, ctrl_core proof |
 | MASK-03 | The mask bytes go out on the cycles after a WDM (one cycle) or WSM (two cycles); no command, refresh or precharge is issued in those cycles (mask_busy) | JESD212C.01 7.8 (Tables 19, 22) | `gddr5_ctrl_core.v` | cocotb: test_ctrl_top.py :: masked_writes_hold<br>formal: ctrl_core proof, ctrl_top proof |
 | MASK-04 | The host mask h_wmask (bit beat*4 + byte lane, 1 = inhibit) travels through the request FIFO with its request and is ignored (the FIFO stays 26 bits wide) when WMASK_EN is 0 | JESD212C.01 7.8 | `gddr5_ctrl_top.v` | cocotb: test_ctrl_top.py :: masked_writes<br>formal: ctrl_top proof |
+| MASK-05 | A masked write stores only the bytes whose mask bit is 0; inhibited bytes keep their old value (the unwritten pattern if the word was never written), for WDM and WSM, with or without auto-precharge | JESD212C.01 7.8 (Tables 19, 22) | `gddr5_ctrl_data.v` | cocotb: test_data.py :: masked_patterns, test_data.py :: masked_unwritten, test_data.py :: masked_mix, test_data.py :: masked_burst |
+| MASK-06 | Masks do not change the data sent on the DQ bus, its DBI or its CRC: the full word is transferred and the device applies the mask when it stores it | JESD212C.01 7.8, 7.12 | `gddr5_datapath.v` | cocotb: test_data.py :: masked_mix |
 

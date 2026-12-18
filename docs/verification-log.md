@@ -233,6 +233,16 @@ New parameters `WMASK_EN` (default 0) and `MASK_FORCE_WSM` (default 0); new host
 - 27.5 Synthesis: new config `mask_small` (top, `WMASK_EN` 1, FIFO depth 4) synthesizes with 0 check problems, no latches and an equivalent netlist (`top_default` is still equivalent too); it is mapped but not gate-simulated because the pyuvm closure does not drive a mask yet.
 - 27.6 Limits: no device model applies a mask yet, so no data-level masked-write check exists; no cocotb test combines masks with refresh (formal does); datasheet tCCDL (3 tCK) and the NOP/DESELECT choice in mask cycles (NOP is used) are unchanged open items.
 
+## 28. Write masks, step 3a: device model and data-level tests (2026-12-18)
+
+The behavioural device (`tests_cocotb/dram_model.py`) now applies write masks, so a masked write can be checked on the data it stores, not only on the pins.
+
+- 28.1 Model: after a WDM / WDMA command the next cycle, after a WSM / WSMA the next two cycles, are mask cycles. The model decodes them from the pin lists of the tables (`test_cmd_enc.MASK_PINS`, ABI undone), not from the RTL; a command or DESELECT in a mask cycle, a mask cycle taken twice, or a write whose mask cycles are missing at its data are errors. A 1 keeps the old byte (the unwritten pattern for a word never written). The CRC and DBI are those of the bus data as sent.
+- 28.2 Tests (`test_data.py`, run when `WMASK_EN` is 1): `masked_patterns` (19 fixed masks on a written word, class counts checked), `masked_unwritten`, `masked_mix` (500 random requests twice, with and without gaps, random masks of every class), `masked_burst` (back-to-back masked writes). The host keeps its own merged copy of every word; every read is compared with it.
+- 28.3 Configurations (`make cocotb`): data `_m1` (default timings), `_m2` (small timings, refresh, DBI and CRC both ways, `MASK_FORCE_WSM` 1), `_m3` (FIFO depth 1, XOR map, auto-precharge, refresh on, CRC off). The full `make cocotb` run passes (102 test summaries, no failure).
+- 28.4 Fault injection (tried by hand, not kept in the repo): swapping the two WSM mask cycles in the core and a model that ignores the mask each make four tests fail; using bytes 1 and 3 in a WDM does not fail, which is expected because a WDM is only chosen when byte 0 equals byte 1 and byte 2 equals byte 3.
+- 28.5 Limits: masks with refresh are now also covered in simulation (`_m2` and `_m3` have refresh on), which closes the gap named in 27.6; mask cycles are NOP only, DESELECT in a mask cycle is flagged as an error by the model; the pyuvm layer, the BFM and the Hynix wrapper test do not drive masks yet (next PR).
+
 ## 22. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.

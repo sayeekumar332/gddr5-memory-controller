@@ -33,7 +33,7 @@ CI runs structure, lint and simulation, branch-name, the fast formal proofs and 
 
 ## Not done yet
 
-Write masks in the device models, data tests and the pyuvm layer (the controller side, `WMASK_EN`, is in but off by default), the EDC hold pattern check and AC DBI, PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
+Write masks in the pyuvm layer and the Hynix wrapper test (the controller side `WMASK_EN`, the device model and the data tests are in; off by default), the EDC hold pattern check and AC DBI, PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
 
 ## Reference
 
