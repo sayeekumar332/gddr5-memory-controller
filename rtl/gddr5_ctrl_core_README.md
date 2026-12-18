@@ -10,7 +10,7 @@ Microarchitecture specification for `rtl/gddr5_ctrl_core.v`.
 | Latency | Command pins appear one cycle after the command is issued (`cmd_valid`) |
 | Reference standard | JEDEC JESD212C.01: command truth table, Table 9 spacings, bank states |
 | Parent document | [`docs/microarchitecture.md`](../docs/microarchitecture.md), Section 6.5 |
-| Status | Implemented and verified (see Section 7). All-bank refresh is optional (`REFRESH_EN`); init, training and data paths are not part of it yet |
+| Status | Implemented and verified (see Section 7). All-bank refresh is optional (`REFRESH_EN`); init, training and data paths are not part of it (the top adds them); write masks are optional (`WMASK_EN`, Section 5.2) |
 
 > Spec text is paraphrased, not copied. Timing values are module parameters with illustrative defaults, because the AC table of the standard is vendor-defined.
 
@@ -39,13 +39,13 @@ flowchart LR
 | Group | Signals |
 |---|---|
 | Clock and reset | `clk`, `rst_n` (active-low, synchronous) |
-| Request in | `req_valid`, `req_ready`, `req_write`, `req_bank[3:0]`, `req_row[13:0]`, `req_col[6:0]` |
+| Request in | `req_valid`, `req_ready`, `req_write`, `req_bank[3:0]`, `req_row[13:0]`, `req_col[6:0]`, `req_wmask[31:0]` (only with `WMASK_EN`) |
 | Bus ownership | `hold`: another sequencer owns the command bus; nothing issues while it is high |
 | External command | `ext_valid`, `ext_cmd[4:0]`, `ext_bank[3:0]`, `ext_addr[13:0]`: a command from the initialization sequencer, issued as is |
 | Encoder controls | `abi_enable`, `cke_n_in` |
 | Device pins | `cke_n`, `cs_n`, `ras_n`, `cas_n`, `we_n`, `addr_ph1[8:0]`, `addr_ph2[8:0]`, `abi_n_ph1`, `abi_n_ph2` |
 | Observation | `cmd_valid`, `cmd[4:0]`, `cmd_bank[3:0]`, `cmd_addr[13:0]`: the command issued this cycle, before encoding |
-| Status | `busy`, `req_done`, `bank_idle[15:0]`, `err_bank`, `err_timing`, `err_enc`, `ref_debt[4:0]`, `err_refresh` |
+| Status | `busy`, `mask_busy`, `req_done`, `bank_idle[15:0]`, `err_bank`, `err_timing`, `err_enc`, `ref_debt[4:0]`, `err_refresh` |
 
 A request is accepted in a cycle where `req_valid` and `req_ready` are both high. `req_ready` is high when no request is held, and in the cycle the held request issues its column command, so back-to-back requests do not lose a cycle.
 
@@ -59,6 +59,7 @@ All parameters are forwarded unchanged to the submodule that uses them. Values a
 | Per bank | `TRCDRD`, `TRCDWR`, `TRAS`, `TRC`, `TRP`, `TRTP`, `TW2PRE`, `TRFCPB` | `gddr5_bank_fsm` |
 | Cross bank | `BG_ENABLE`, `GROUP_LSB`, `TRRDS`, `TRRDL`, `TFAW`, `T32AW`, `TCCDS`, `TCCDL`, `TW2RS`, `TW2RL`, `TRTW`, `TPPD` | `gddr5_timing` |
 | Encoder | `HAS_A12A13`, `ABI_MAX_LOW` | `gddr5_cmd_enc` |
+| Write masks | `WMASK_EN` (default 0), `MASK_FORCE_WSM` (default 0) | `gddr5_sched` and the mask sequencer in the core |
 | All-bank refresh | `REFRESH_EN`, `TREFI`, `MAX_DEBT`, `URGENT_DEBT`, `TRFC` | `gddr5_refresh_ab`; with `REFRESH_EN = 1` the banks use `TRFC` as their refresh time in place of `TRFCPB` |
 
 Each parameter is documented in the README of its module.
@@ -130,6 +131,24 @@ while ref_urgent:                            // debt >= URGENT_DEBT
 
 `pre_want` is `ref_need_pre`, or: a refresh is owed, the scheduler has no request, and a bank is open. The second term closes open-page rows when there is no traffic. `all_idle` is every bank's `can_act`, so it includes tRP and tRC. The refreshing state of the banks blocks every access command for tRFC.
 
+### 5.2 Write masks (`WMASK_EN = 1`)
+
+```
+on write request accepted with mask req_wmask:
+    class <- WOM  if req_wmask = 0
+             WDM  if in every beat byte 0 = byte 1 and byte 2 = byte 3, and MASK_FORCE_WSM = 0
+             WSM  otherwise                       (A variant when AUTO_PRECHARGE)
+on the column command (cycle T) of a WDM:  mask_busy at T+1, one mask cycle
+on the column command (cycle T) of a WSM:  mask_busy at T+1 and T+2, two mask cycles
+while mask_busy:
+    scheduler, refresh and single-bank precharge issue nothing
+    the encoder drives NOP pins with the mask bytes on the address pins:
+        WDM: {byte 2, byte 0}
+        WSM: first {byte 2, byte 0}, then {byte 3, byte 1}
+```
+
+Byte n of beat b is `req_wmask[b*4 + n]`, 1 = inhibit. The external command port is not gated: after a write the banks are not idle, so no init, power or training command can be issued then, and the formal proofs assert that no command is on the bus while `mask_busy` is high. With tCCDS = 2 a write after a WSM is pushed from 2 to 3 cycles. Details and results: `docs/write-mask-design.md`, `docs/verification-log.md` sections 26 to 29.
+
 ## 6. Error flags
 
 | Flag | Meaning |
@@ -164,4 +183,4 @@ With `REFRESH_EN = 1`, `tests_cocotb/test_ctrl_refresh_ab.py` runs random traffi
 | O1 | No request queue or address map: the caller supplies bank, row and column | Next PRs |
 | O2 | Per-bank refresh (REFPB) is not used; MRS and self-refresh are not issued | Init and power modules |
 | O3 | In-order scheduling only | Row-hit-first reordering over a queue |
-| O4 | No data path, write data or read capture | Data-path modules |
+| O4 | No data path, write data or read capture in the core | Done beside the top: `gddr5_datapath` (`rtl/gddr5_datapath_README.md`) |

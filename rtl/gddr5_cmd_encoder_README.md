@@ -82,6 +82,8 @@ The module is a combinational front end (decode, pack, count, invert) followed b
 | `addr` | 14 | Meaning depends on the command: row address `A13..A0` (ACT); mode-register opcode in bits 11:0 (MRS); column address in bits 7:0 (READ/WRITE variants). Other bits are ignored. |
 | `abi_enable` | 1 | 1: Address Bus Inversion in use. This is the logical "ABI is on" level; any inversion of the mode register bit's polarity is handled outside this module. |
 | `cke_n_in` | 1 | Requested CKE_n level. Registered and passed through so the power manager can align it with a command. |
+| `mask_valid` | 1 | 1: this cycle is a write-mask cycle: NOP command pins, the 16 bits of `mask` on the address pins (JESD212C.01 7.8, Tables 19 and 22), ABI as for any address cycle. With `cmd_valid` it gives DESELECT and `cmd_err`. |
+| `mask` | 16 | Mask bits, bit `g*8 + b` = DQ group `g`, beat `b`, 1 = inhibit. Group 0 is on A10 A9 BA0 BA3 (beats 0..3) and A0..A3 (beats 4..7); group 1 on BA2 BA1 A11 A8 and A4..A7. |
 
 ### 4.2 Outputs (all registered)
 
@@ -279,3 +281,4 @@ make all
 | Rev | Date | Change |
 |---|---|---|
 | 1.0 | 2026-11-19 | Initial module specification for the implemented encoder |
+| 1.1 | 2026-12-18 | Mask cycle inputs `mask_valid` and `mask[15:0]` added to the interface (they were implemented on 2026-12-17) |
