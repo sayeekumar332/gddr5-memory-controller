@@ -15,7 +15,8 @@
 //              and only in the cycle in which the sequencer samples (SAMPLE_DLY + 1 cycles
 //              after the READ); in every other cycle the echo is the complement.
 //              LO and HI are free constants, so every window, empty ones included,
-//              is covered. With that the outcome of a run is known in advance and is
+//              is covered, and so is one tap G inside the window that fails anyway (it
+//              splits the window in two runs). With that the outcome of a run is known in advance and is
 //              compared at `done`: ok / fail, win_start, win_len, the final tap, the
 //              number of READs (NPAT per passing tap, one per failing tap), of steps
 //              (NTAP-1 plus the final tap) and of zero pulses (two).
@@ -81,7 +82,8 @@ module gddr5_addr_train_formal #(
     // ---- plant ---------------------------------------------------------------------
     (* anyconst *) wire [7:0] k_lo;
     (* anyconst *) wire [7:0] k_hi;
-    always @(*) if (PLANT != 0) assume (k_lo <= NTAP + 1 && k_hi <= NTAP + 1);
+    (* anyconst *) wire [7:0] k_g;      // one tap inside the window that fails anyway (NTAP: none)
+    always @(*) if (PLANT != 0) assume (k_lo <= NTAP + 1 && k_hi <= NTAP + 1 && k_g <= NTAP);
 
     reg [7:0]  p_tap;
     reg [17:0] cap;
@@ -94,7 +96,7 @@ module gddr5_addr_train_formal #(
         if (cmd_valid && cmd == `GDDR5_CMD_ADTRD) p_age <= 8'd1;
         else if (p_age != 8'hFF) p_age <= p_age + 8'd1;
     end
-    wire        in_win = (p_tap >= k_lo) && (p_tap <= k_hi);
+    wire        in_win = (p_tap >= k_lo) && (p_tap <= k_hi) && (p_tap != k_g);
     // the echo is right only in the sampling cycle, SAMPLE_DLY + 1 cycles after the READ
     wire        valid  = (p_age == GS + 1);
     wire [17:0] ech    = (in_win && valid) ? cap : ~cap;
@@ -153,15 +155,31 @@ module gddr5_addr_train_formal #(
         end
     end
 
-    // expected outcome of a run in PLANT mode
-    wire [7:0] lo_c   = k_lo;
-    wire [7:0] hi_c   = (k_hi > NTAP - 1) ? (NTAP - 1) : k_hi;
-    wire       nonempty = (lo_c <= hi_c);
-    wire [7:0] e_len  = nonempty ? (hi_c - lo_c + 8'd1) : 8'd0;
-    wire [7:0] e_st   = nonempty ? lo_c : 8'd0;
-    wire       e_good = (e_len >= MIN_WIDTH);
-    wire [7:0] e_tgt  = e_good ? (e_st + ((e_len - 8'd1) >> 1)) : 8'd0;
-    wire [15:0] e_rd  = e_len * NPAT + (NTAP - e_len);
+    // expected outcome of a run in PLANT mode: the passing taps are those in [LO, HI] except G;
+    // the longest run of them, the first one on a tie
+    function [23:0] calc;       // {number of passing taps, start of the longest run, its length}
+        input [7:0] lo, hi, g;
+        integer t, cur, cs, best, bs, tot;
+        begin
+            cur = 0; cs = 0; best = 0; bs = 0; tot = 0;
+            for (t = 0; t < NTAP; t = t + 1) begin
+                if (t >= lo && t <= hi && t != g) begin
+                    tot = tot + 1;
+                    if (cur == 0) cs = t;
+                    cur = cur + 1;
+                    if (cur > best) begin best = cur; bs = cs; end
+                end else cur = 0;
+            end
+            calc = {tot[7:0], bs[7:0], best[7:0]};
+        end
+    endfunction
+    wire [23:0] ex     = calc(k_lo, k_hi, k_g);
+    wire [7:0]  e_tot  = ex[23:16];
+    wire [7:0]  e_st   = (ex[7:0] != 8'd0) ? ex[15:8] : 8'd0;
+    wire [7:0]  e_len  = ex[7:0];
+    wire        e_good = (e_len >= MIN_WIDTH);
+    wire [7:0]  e_tgt  = e_good ? (e_st + ((e_len - 8'd1) >> 1)) : 8'd0;
+    wire [15:0] e_rd   = e_tot * NPAT + (NTAP - e_tot);
     wire [15:0] e_stp = (NTAP - 1) + e_tgt;
 
     always @(posedge clk) if (f_valid && rst_n) begin

@@ -24,6 +24,5 @@ first_pass_missed @@ if (win_len == 8'd0) begin win_start <= tap; win_len <= 8'd
 exit_op @@ {2'b00, (st == S_EXIT) ? EXIT_OP : ENTER_OP} @@ {2'b00, ENTER_OP} @@ 1
 mrs_bank @@ assign cmd_bank  = (st == S_RD) ? p_now[17:14] : 4'hF; @@ assign cmd_bank  = (st == S_RD) ? p_now[17:14] : 4'h3; @@ 1
 read_cmd @@ assign cmd       = (st == S_RD) ? `GDDR5_CMD_ADTRD : `GDDR5_CMD_MRS; @@ assign cmd       = (st == S_RD) ? `GDDR5_CMD_RD : `GDDR5_CMD_MRS; @@ 1
-pattern_bank_bits @@ assign cmd_bank  = (st == S_RD) ? p_now[17:14] @@ assign cmd_bank  = (st == S_RD) ? p_now[3:0] @@ 1
 idle_not_rechecked @@ if (all_idle) begin\n                        pend <= 1'b0; ok <= 1'b0; @@ if (1) begin\n                        pend <= 1'b0; ok <= 1'b0; @@ 1
 ok_not_cleared @@ pend <= 1'b0; ok <= 1'b0; fail <= 1'b0; st <= S_ENT; @@ pend <= 1'b0; fail <= 1'b0; st <= S_ENT; @@ 1

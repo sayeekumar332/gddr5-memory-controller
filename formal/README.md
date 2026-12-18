@@ -412,36 +412,43 @@ Two modes:
   device. It keeps the address delay tap (set to 0 by `adt_zero`, one up by `adt_step`),
   registers the pattern of each special READ and returns it on `dq` / `dbi_n` (Table 11,
   written out again in the wrapper) when the tap is inside a window and inverted
-  outside. The window `[LO, HI]` is a free constant, so every window is covered,
-  empty ones and ones that reach past the sweep included. All pins share the window.
+  outside, and only in the sampling cycle (`SAMPLE_DLY + 1` cycles after the READ; in
+  every other cycle the echo is inverted). The window `[LO, HI]` is a free constant, so
+  every window is covered, empty ones and ones that reach past the sweep included, and
+  so is one failing tap `G` inside the window, which splits it into two runs. All pins
+  share the window.
 
 Rules checked in both modes: the first command of a run is the MRS to MR15 with the enter
 opcode and `adt_zero`, two cycles after a pending request met `all_idle` (high in the
 accepting cycle and the one after), with `ok` and `fail` low; the next MRS has the exit
 opcode and comes after `ok` or `fail`; between them only `ADTRD`, the first at least
-`max(TMRD,1)` cycles after the enter command and each at least two cycles after the
-previous one; `adt_step` only inside the mode and never in a command cycle; the tap stays
+`max(TMRD,1)` cycles after the enter command, each at least two cycles after the
+previous one and at least `max(SETTLE,1)` cycles after the last tap change; `adt_step` only inside the mode and never in a command cycle; the tap stays
 below `NTAP`; `done` comes exactly `max(TMRD,1) + TADZ + 1` cycles after the exit command
 and lasts one cycle; at `done` exactly one of `ok` and `fail` is set; `active` implies `busy`.
 
-Rules checked only with the device model, at `done`: `ok` is set exactly when the passing
-window inside the sweep is at least `MIN_WIDTH` wide; `win_start` and `win_len` equal the
-window; the final tap equals `win_start + (win_len - 1) / 2` when `ok` and 0 otherwise, in the
-DUT and in the model; the number of READs is `NPAT` per passing tap plus one per failing tap;
+Rules checked only with the device model, at `done`: `ok` is set exactly when the longest
+run of passing taps (the first one on a tie) is at least `MIN_WIDTH` wide; `win_start` and
+`win_len` equal that run; the final tap equals `win_start + (win_len - 1) / 2` when `ok` and 0 otherwise, in the
+DUT and in the model; the number of READs is `NPAT` per passing tap plus one per failing tap (the wrapper
+counts the passing taps itself);
 the number of steps is `NTAP - 1` plus the final tap; there are exactly two `adt_zero` pulses.
 
 | Task | Engine | Configuration (NTAP / NPAT / MIN_WIDTH / TMRD / TADZ / SAMPLE_DLY / SETTLE / HAS_A12A13) | Result |
 |------|--------|------------------------------------------|--------|
-| `bmc_a` | abc bmc3, 130 steps | device model, 4 / 2 / 2 / 1 / 1 / 1 / 1 / 1 | pass |
-| `bmc_b` | abc bmc3, 130 steps | device model, 5 / 2 / 2 / 2 / 2 / 2 / 2 / 0 | pass |
+| `bmc_a` | abc bmc3, 130 steps | device model, 4 / 2 / 2 / 1 / 1 / 1 / 1 / 1, patterns 36 and 37 | pass |
+| `bmc_b` | abc bmc3, 130 steps | device model, 5 / 2 / 2 / 2 / 2 / 2 / 2 / 0, patterns 36 and 37 | pass |
 | `bmc_c` | abc bmc3, 130 steps | free echo, 3 / 2 / 1 / 1 / 1 / 1 / 0 / 1 | pass |
 | `bmc_d` | abc bmc3, 130 steps | free echo, 3 / 3 / 2 / 3 / 1 / 2 / 1 / 0 | pass |
 | `reach_1`..`reach_4` | abc pdr (expected to fail) | `ok` at done; `fail` at done; `ok` with a tap above 0; `ok` with a window that neither starts at 0 nor fills the sweep | each goal reached |
 
 The proofs are bounded: 130 steps cover a whole run of the small sweeps (a few taps and
-patterns), not the 32 taps and 38 patterns of the default parameters. The wrapper gives
-all pins one window, so a pin that fails on its own is tested only in cocotb. ABI during
-training is not modelled.
+two patterns), not the 32 taps and 38 patterns of the default parameters. The two
+patterns used by the device-model configurations are the alternating ones (parameter
+`PAT_FIRST`), which tell apart a wrong echo mapping between two bits of different parity but
+not between two bits of equal parity; the walking patterns are tested in cocotb only.
+The wrapper gives all pins one window, so a pin that fails on its own is tested only in
+cocotb. ABI during training is not modelled.
 
 ## What is proved: `gddr5_power`
 
