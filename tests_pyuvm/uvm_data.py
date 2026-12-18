@@ -28,7 +28,16 @@ from pyuvm import ConfigDB, uvm_analysis_port, uvm_subscriber
 from dram_model import HALF, HALF_MASK, UNWRITTEN
 from gddr5_edc import ALL_ONES_DBI, dbi_decode, dbi_encode
 from uvm_items import decode
+from uvm_mask import mask_class
 from uvm_seqs import HostSeq
+
+BYTE_ONES = [0xFF << (8 * i) for i in range(32)]
+
+
+def merge(old, new, wmask):
+    """The word after a write with `wmask` (bit i = byte i of the word, 1 = keep the old byte)."""
+    keep = sum(BYTE_ONES[i] for i in range(32) if (wmask >> i) & 1)
+    return (new & ~keep) | (old & keep)
 
 WRITE_CODES = (6, 7, 8, 9, 10, 11)
 READ_CODES = (4, 5)
@@ -64,6 +73,8 @@ class DataScoreboard(uvm_subscriber):
         self.last = None               # previous accepted request kind and address
         self.run = (None, 0)           # kind of the current run of equal requests and its length
         self.max_level = 0
+        self.last_masked = False
+        self.wmask_exp = []            # (bank, row, col, mask) of each masked write, in order
 
     def error(self, cycle, text):
         self.n_errors += 1
@@ -96,7 +107,14 @@ class DataScoreboard(uvm_subscriber):
         # host side: an accepted request
         if t.accepted:
             if t.h_write:
-                self.host[t.h_addr] = t.wdata
+                old = self.host.get(t.h_addr)
+                self.host[t.h_addr] = merge(UNWRITTEN if old is None else old, t.wdata, t.wmask)
+                if t.wmask:
+                    self.wmask_exp.append(decode(self.mode, self.xor, t.h_addr, self.col_w) + (t.wmask,))
+                    self.ev_ap.write(("mask", t.wmask, old is not None))
+                    for i in range(32):
+                        if (t.wmask >> i) & 1:
+                            self.ev_ap.write(("masklane", i))
                 self.writes_acc += 1
                 self.pending.append(Req(1, t.h_addr, t.wdata))
                 self.level += 1
@@ -107,6 +125,9 @@ class DataScoreboard(uvm_subscriber):
                 self.reads_acc += 1
                 self.pending.append(Req(0, t.h_addr, word))
                 self.ev_ap.write(("read", t.h_addr, word, self.level))
+            if self.last_masked:
+                self.ev_ap.write(("after_mask", "wr" if t.h_write else "rd"))
+            self.last_masked = bool(t.h_write and t.wmask)
             kind = t.h_write
             self.run = (kind, self.run[1] + 1 if self.run[0] == kind else 1)
             self.ev_ap.write(("run", kind, self.run[1]))
@@ -196,6 +217,10 @@ class DataScoreboard(uvm_subscriber):
                     self.error(-1, f"device holds {got if got is None else hex(got)} for address "
                                    f"{addr:#x} (bank {bank} row {row} col {col}), host wrote {word:#x}")
                     break
+            got_masks = [k + (m,) for k, m in dev.mask_log]
+            if got_masks != self.wmask_exp:
+                self.error(-1, f"device saw {len(got_masks)} masked writes {got_masks[:3]}, "
+                               f"host sent {len(self.wmask_exp)} {self.wmask_exp[:3]}")
             if dev.errors:
                 for e in dev.errors[:5]:
                     self.error(-1, "device model: " + e)
@@ -246,6 +271,28 @@ class DataCoverage(uvm_subscriber):
         crc_on = bool(int(bfm.dut.DATA_CRC_W.value) and int(bfm.dut.DATA_CRC_R.value))
         extra = [CoverPoint("top.data.fault", xf=lambda e: e[1] if e[0] == "fault" else None,
                             bins=["rdata", "wedc", "redc"])] if crc_on else []
+        if bfm.wmask_en:
+            force = bfm.param("MASK_FORCE_WSM") != 0
+
+            def mask_size(e):
+                if e[0] != "mask":
+                    return None
+                n = bin(e[1]).count("1")
+                return "one" if n == 1 else "few" if n <= 8 else "many" if n < 32 else "all"
+
+            extra += [
+                CoverPoint("top.data.mask_class",
+                           xf=lambda e: mask_class(e[1], force)[1:] if e[0] == "mask" else None,
+                           bins=["SM"] if force else ["DM", "SM"]),
+                CoverPoint("top.data.mask_size", xf=mask_size, bins=["one", "few", "many", "all"]),
+                CoverPoint("top.data.mask_lane", xf=lambda e: e[1] if e[0] == "masklane" else None,
+                           bins=list(range(32))),
+                CoverPoint("top.data.mask_target",
+                           xf=lambda e: ("written" if e[2] else "unwritten") if e[0] == "mask" else None,
+                           bins=["written", "unwritten"]),
+                CoverPoint("top.data.mask_then", xf=lambda e: e[1] if e[0] == "after_mask" else None,
+                           bins=["wr", "rd"]),
+            ]
 
         @coverage_section(
             CoverPoint("top.data.dbi_inv", xf=dbi_inv, bins=["none", "some", "all"]),

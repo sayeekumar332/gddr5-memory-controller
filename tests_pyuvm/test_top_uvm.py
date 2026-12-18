@@ -1,6 +1,6 @@
 """pyuvm tests for gddr5_ctrl_top, run under cocotb (`make TEST=<name>`).
 
-Tests: smoke, random, linear, bank_sweep, conflict, burst, sparse, closure. `closure` runs every
+Tests: smoke, random, linear, bank_sweep, conflict, burst, sparse, mask, closure. `closure` runs every
 sequence once and requires the functional coverage in uvm_coverage.py to reach 100 %.
 """
 
@@ -17,7 +17,8 @@ from uvm_env import TopEnv
 from uvm_data import (BankDataSeq, DbiSeq, MixDataSeq, PatternSeq, RawSeq, RunDataSeq, UnwrittenSeq,
                       WawSeq)
 from uvm_life import InitSeq, PowerSeq, TrainSeq, TrainThenPowerSeq
-from uvm_seqs import (BankSweepSeq, BurstSeq, ConflictSeq, LinearSeq, RandomSeq, SparseSeq)
+from uvm_seqs import (BankSweepSeq, BurstSeq, ConflictSeq, LinearSeq, MaskClosedSeq, MaskMixSeq, MaskSeq, RandomSeq,
+                      SparseSeq)
 
 DRAIN_CYCLES = 200000
 
@@ -90,6 +91,16 @@ class BurstTest(BaseTest):
         return [BurstSeq("burst")]
 
 
+class MaskTest(BaseTest):
+    """Write masks (needs WMASK_EN 1): directed masks, then random reads and writes with random
+    masks and random hold. Runs on gddr5_ctrl_top and on gddr5_ctrl_data."""
+    HOLD = (0.02, 8)
+
+    def sequences(self):
+        assert self.bfm.wmask_en, "the mask test needs WMASK_EN 1"
+        return [MaskClosedSeq("mask_closed"), MaskSeq("mask"), MaskMixSeq("mask_mix", seed=7, n=800)]
+
+
 class SparseTest(BaseTest):
     def sequences(self):
         return [SparseSeq("sparse")]
@@ -99,9 +110,13 @@ class ClosureTest(BaseTest):
     HOLD = (0.02, 8)
 
     def sequences(self):
-        seqs = [BankSweepSeq("sweep"), ConflictSeq("conflict"), BurstSeq("burst"),
-                RandomSeq("random", seed=6, n=800), LinearSeq("linear", n=150),
-                SparseSeq("sparse", n=6)]
+        # masked writes to closed banks come first: they need banks that nothing has touched yet
+        seqs = [MaskClosedSeq("mask_closed")] if self.bfm.wmask_en else []
+        seqs += [BankSweepSeq("sweep"), ConflictSeq("conflict"), BurstSeq("burst"),
+                 RandomSeq("random", seed=6, n=800), LinearSeq("linear", n=150),
+                 SparseSeq("sparse", n=6)]
+        if self.bfm.wmask_en:
+            seqs += [MaskSeq("mask"), MaskMixSeq("mask_mix", seed=8, n=500)]
         if self.bfm.has_data:           # gddr5_ctrl_data: the data bins need their own sequences
             seqs += DataBase.all_data()
         return seqs
@@ -401,7 +416,7 @@ class LifeClosureTest(LifeBase):
 
 TESTS = {"smoke": "SmokeTest", "random": "RandomTest", "linear": "LinearTest",
          "bank_sweep": "BankSweepTest", "conflict": "ConflictTest", "burst": "BurstTest",
-         "sparse": "SparseTest", "closure": "ClosureTest",
+         "sparse": "SparseTest", "closure": "ClosureTest", "mask": "MaskTest",
          "data_raw": "DataRawTest", "data_pattern": "DataPatternTest", "data_run": "DataRunTest",
          "data_mix": "DataMixTest", "data_closure": "DataClosureTest",
          "init": "InitTest", "init_quiet": "InitQuietTest", "power": "PowerTest", "power_pd": "PowerPdTest", "power_sr": "PowerSrTest",

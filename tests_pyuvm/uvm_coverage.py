@@ -11,6 +11,7 @@ from collections import namedtuple
 from cocotb_coverage.coverage import CoverCross, CoverPoint, coverage_db, coverage_section
 from pyuvm import ConfigDB, uvm_subscriber
 
+from uvm_mask import mask_class
 from uvm_scoreboard import NAME
 
 Cyc = namedtuple("Cyc", "cmd level backpressure hold_busy abi_cmd")
@@ -32,6 +33,14 @@ class RequestCoverage(uvm_subscriber):
         self.ap_mode = bfm.param("AUTO_PRECHARGE") != 0
         depth = bfm.param("FIFO_DEPTH")
         states = ["closed"] if self.ap_mode else ["closed", "hit", "miss"]
+        mbins = None
+        if bfm.wmask_en:
+            force = bfm.param("MASK_FORCE_WSM") != 0
+
+            def mclass(r):
+                return mask_class(r.mask, force)[1:] if r.write and r.mask else None
+
+            mbins = ["SM"] if force else ["DM", "SM"]
 
         @coverage_section(
             CoverPoint("top.req.kind", xf=lambda r: r.write, bins=[0, 1]),
@@ -46,9 +55,22 @@ class RequestCoverage(uvm_subscriber):
             pass
 
         self._sample = sample
+        self._sample_mask = None
+        if mbins:
+            # a second section: the cross needs the state point of the first one to exist
+            @coverage_section(
+                CoverPoint("top.req.mask_class", xf=mclass, bins=mbins),
+                CoverCross("top.req.mask_x_state", items=["top.req.mask_class", "top.req.state"]),
+            )
+            def sample_mask(r):
+                pass
+
+            self._sample_mask = sample_mask
 
     def write(self, r):
         self._sample(r)
+        if self._sample_mask is not None:
+            self._sample_mask(r)
 
 
 class CycleCoverage(uvm_subscriber):
