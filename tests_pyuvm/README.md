@@ -3,8 +3,8 @@
 Constrained-random and directed host traffic, a scoreboard with independent models, and functional coverage. Runs under cocotb with Icarus Verilog.
 
 ```
-make -C tests_pyuvm TEST=closure          # tests: smoke random linear bank_sweep conflict burst sparse closure
-make pyuvm                                # all tests plus four parameter configs
+make -C tests_pyuvm TEST=closure          # tests: smoke random linear bank_sweep conflict burst sparse mask closure
+make pyuvm                                # all tests plus four parameter configs and three with write masks
 make pyuvm-life                           # init, low-power and training tests on the cocotb configs
 make pyuvm-mutate                         # mutation check (about 40 minutes with the lifecycle runs)
 tests_pyuvm/run_life.sh train_a life_closure   # one lifecycle test on one config of life_configs.txt
@@ -19,9 +19,10 @@ tests_pyuvm/run_life.sh train_a life_closure   # one lifecycle test on one confi
 | `uvm_coverage.py` | request and cycle coverage (cocotb-coverage) |
 | `uvm_life.py` | lifecycle layer: control-input agent and sequences (init, power-down/self-refresh, training request), `LifeChecker` (init lock-step against the `InitModel` of `tests_cocotb`, power-down/self-refresh protocol rules, training run rules and aligned delays), `LifeCoverage` |
 | `life_configs.txt`, `run_life.sh` | the six parameter sets of the cocotb `top_init`, `top_power`, `top_train` runs, and a runner |
-| `uvm_seqs.py` | random, linear, bank sweep, conflict, burst, sparse sequences |
+| `uvm_seqs.py` | random, linear, bank sweep, conflict, burst, sparse sequences; write-mask sequences |
+| `uvm_mask.py` | `MaskTracker`: write-mask class, `mask_busy` and mask-pin checks shared by the scoreboard and `LifeChecker` (see Write masks below) |
 | `test_top_uvm.py` | tests and cocotb entry; `closure` requires 100 % of the bins |
-| `mutate.py` | applies the wiring mutants of `formal/ctrl_top/mutants.txt` and reports which the tests kill |
+| `mutate.py` | applies the wiring mutants of `formal/ctrl_top/mutants.txt` (or another mutant file) and reports which the tests kill; `mask_*_mutants.txt` are the write-mask mutants |
 
 ## Results (see `docs/verification-log.md`, section 20)
 

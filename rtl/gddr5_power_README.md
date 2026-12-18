@@ -9,7 +9,7 @@ Microarchitecture specification for `rtl/gddr5_power.v`.
 | Clock domain | `clk` (the controller clock, CK) |
 | Reference | SK hynix H5GQ2H24AFR datasheet Rev 1.2, sections 5.16 and 5.17, Tables 27 to 29, Table 44 |
 | Parent document | [`docs/microarchitecture.md`](../docs/microarchitecture.md), Section 6.6 |
-| Status | Implemented and verified (Section 6). Not yet connected to `gddr5_ctrl_top` (Section 7) |
+| Status | Implemented and verified (Section 6). Connected in `gddr5_ctrl_top` and the Hynix wrapper (`POWER_EN`, Section 7) |
 
 > Spec text is paraphrased, not copied. Section numbers refer to this document unless a datasheet is named.
 
