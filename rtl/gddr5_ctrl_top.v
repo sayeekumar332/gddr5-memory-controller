@@ -21,6 +21,10 @@ module gddr5_ctrl_top #(
     parameter MAP_MODE   = 1,
     parameter MAP_XOR    = 0,
     parameter AUTO_PRECHARGE = 0,
+    // write masks (see gddr5_sched): 1 adds the h_wmask port to the request FIFO and lets the
+    // scheduler issue WDM and WSM; 0 leaves every write a WOM and h_wmask is ignored
+    parameter WMASK_EN       = 0,
+    parameter MASK_FORCE_WSM = 0,
     // gddr5_bank_fsm
     parameter TRCDRD = 12,
     parameter TRCDWR = 8,
@@ -104,6 +108,7 @@ module gddr5_ctrl_top #(
     output wire        h_ready,
     input  wire        h_write,
     input  wire [DEV_ROW_W+DEV_COL_W+3:0] h_addr,
+    input  wire [31:0] h_wmask,     // write mask, bit beat*4 + byte, 1 = inhibit; with h_valid (WMASK_EN = 1)
 
     // Another sequencer owns the command bus.
     input  wire        hold,
@@ -163,7 +168,8 @@ module gddr5_ctrl_top #(
     output wire        err_timing,
     output wire        err_enc,
     output wire [4:0]  ref_debt,
-    output wire        err_refresh
+    output wire        err_refresh,
+    output wire        mask_busy      // a write-mask cycle is on the address bus this cycle
 );
 
     // ---- address map ----------------------------------------------------------
@@ -178,16 +184,26 @@ module gddr5_ctrl_top #(
     wire [13:0] m_row14 = {{(14-DEV_ROW_W){1'b0}}, m_row};
     wire [6:0]  m_col7  = {{(7-DEV_COL_W){1'b0}}, m_col};
 
-    // ---- request FIFO: {write, bank, row, col} --------------------------------
+    // ---- request FIFO: {mask (WMASK_EN), write, bank, row, col} ----------------------
+    localparam FW = (WMASK_EN != 0) ? 58 : 26;
     wire        f_valid;
     wire        f_ready;
-    wire [25:0] f_data;
+    wire [FW-1:0] f_data;
     wire        f_in_ready;
+    wire [FW-1:0] f_in;
+    generate
+        if (WMASK_EN != 0) begin : g_fin
+            assign f_in = {h_wmask, h_write, m_bank, m_row14, m_col7};
+        end else begin : g_fin0
+            assign f_in = {h_write, m_bank, m_row14, m_col7};
+            wire unused_wmask = |h_wmask;
+        end
+    endgenerate
 
-    gddr5_req_fifo #(.WIDTH(26), .DEPTH(FIFO_DEPTH)) u_fifo (
+    gddr5_req_fifo #(.WIDTH(FW), .DEPTH(FIFO_DEPTH)) u_fifo (
         .clk(clk), .rst_n(rst_n),
         .in_valid(h_valid), .in_ready(f_in_ready),
-        .in_data({h_write, m_bank, m_row14, m_col7}),
+        .in_data(f_in),
         .out_valid(f_valid), .out_ready(f_ready), .out_data(f_data),
         .level(fifo_level));
 
@@ -331,8 +347,14 @@ module gddr5_ctrl_top #(
     wire [3:0]  x_bank  = t_valid ? t_bank : i_bank;
     wire [13:0] x_addr  = t_valid ? t_addr : i_addr;
 
+    // The mask sits above the 26 request bits; a wider vector keeps the select legal when the
+    // FIFO is only 26 bits wide (WMASK_EN = 0).
+    wire [57:0] f_wide  = {{(58-FW){1'b0}}, f_data};
+    wire [31:0] f_wmask = (WMASK_EN != 0) ? f_wide[57:26] : 32'd0;
+    wire        unused_wide = |f_wide[25:0];
+
     gddr5_ctrl_core #(
-        .AUTO_PRECHARGE(AUTO_PRECHARGE),
+        .AUTO_PRECHARGE(AUTO_PRECHARGE), .WMASK_EN(WMASK_EN), .MASK_FORCE_WSM(MASK_FORCE_WSM),
         .TRCDRD(TRCDRD), .TRCDWR(TRCDWR), .TRAS(TRAS), .TRC(TRC), .TRP(TRP),
         .TRTP(TRTP), .TW2PRE(TW2PRE), .TRFCPB(TRFCPB),
         .REFRESH_EN(REFRESH_EN), .TREFI(TREFI), .MAX_DEBT(MAX_DEBT),
@@ -346,7 +368,7 @@ module gddr5_ctrl_top #(
         .clk(clk), .rst_n(rst_n),
         .req_valid(f_valid), .req_ready(f_ready),
         .req_write(f_data[25]), .req_bank(f_data[24:21]),
-        .req_row(f_data[20:7]), .req_col(f_data[6:0]),
+        .req_row(f_data[20:7]), .req_col(f_data[6:0]), .req_wmask(f_wmask),
         .hold(hold || p_hold || t_active), .abi_enable(abi_enable), .cke_n_in(c_cke_n),
         .ext_valid(x_valid), .ext_cmd(x_cmd), .ext_bank(x_bank), .ext_addr(x_addr),
         .ref_sync(!i_done || p_sync), .drain(p_drain || t_busy),
@@ -356,7 +378,7 @@ module gddr5_ctrl_top #(
         .cmd_valid(cmd_valid), .cmd(cmd), .cmd_bank(cmd_bank), .cmd_addr(cmd_addr),
         .busy(c_busy), .req_done(req_done), .bank_idle(bank_idle), .all_idle(c_all_idle),
         .err_bank(err_bank), .err_timing(err_timing), .err_enc(err_enc),
-        .ref_debt(ref_debt), .err_refresh(err_refresh));
+        .ref_debt(ref_debt), .err_refresh(err_refresh), .mask_busy(mask_busy));
 
     assign busy = c_busy || f_valid || i_busy || p_busy || t_busy;
 

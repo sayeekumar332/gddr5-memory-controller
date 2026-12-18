@@ -21,7 +21,12 @@
 // Row-hit-first reordering and refresh arbitration are separate, later steps.
 // -----------------------------------------------------------------------------
 module gddr5_sched #(
-    parameter AUTO_PRECHARGE = 0
+    parameter AUTO_PRECHARGE = 0,
+    // Write masks (JESD212C.01 7.8). 0: every write is WOM and req_wmask is ignored.
+    // 1: a write with a non-zero mask is WDM when every byte pair (0/1 and 2/3) has equal mask
+    // bits in every beat, else WSM (WSM always when MASK_FORCE_WSM = 1); an all-zero mask is WOM.
+    parameter WMASK_EN       = 0,
+    parameter MASK_FORCE_WSM = 0
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -33,6 +38,7 @@ module gddr5_sched #(
     input  wire [3:0]  req_bank,
     input  wire [13:0] req_row,
     input  wire [6:0]  req_col,
+    input  wire [31:0] req_wmask,          // write mask, bit beat*4 + byte, 1 = inhibit (WMASK_EN = 1)
 
     // Another sequencer owns the command bus.
     input  wire        hold,
@@ -56,6 +62,7 @@ module gddr5_sched #(
     output reg  [4:0]   cmd,
     output wire [3:0]   cmd_bank,
     output reg  [13:0]  cmd_addr,
+    output wire [31:0]  cmd_wmask,         // the mask of the request being issued (zero when WMASK_EN = 0)
 
     // Strobes to the bank state machines and the timing tracker.
     output wire [15:0]  bank_act,
@@ -78,6 +85,21 @@ module gddr5_sched #(
     reg  [3:0]  q_bank;
     reg  [13:0] q_row;
     reg  [6:0]  q_col;
+    reg  [31:0] q_wmask;
+
+    // Mask class of the request being worked on.
+    function pairs_equal;
+        input [31:0] m;
+        integer b;
+        begin
+            pairs_equal = 1'b1;
+            for (b = 0; b < 8; b = b + 1)
+                if (m[b*4] != m[b*4+1] || m[b*4+2] != m[b*4+3]) pairs_equal = 1'b0;
+        end
+    endfunction
+    wire use_mask = (WMASK_EN != 0) && q_write && (q_wmask != 32'd0);
+    wire use_wdm  = use_mask && pairs_equal(q_wmask) && (MASK_FORCE_WSM == 0);
+    assign cmd_wmask = q_wmask;
 
     wire [13:0] open_row = bank_open_row[14*q_bank +: 14];
     wire        rv       = bank_row_valid[q_bank];
@@ -121,7 +143,11 @@ module gddr5_sched #(
             cmd      = `GDDR5_CMD_PRE;
         end else if (go_col) begin
             cmd_addr = {7'd0, q_col};
-            if (q_write) cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WOMA : `GDDR5_CMD_WOM;
+            if (q_write) begin
+                if (use_wdm)       cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WDMA : `GDDR5_CMD_WDM;
+                else if (use_mask) cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WSMA : `GDDR5_CMD_WSM;
+                else               cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WOMA : `GDDR5_CMD_WOM;
+            end
             else         cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_RDA  : `GDDR5_CMD_RD;
         end
     end
@@ -133,12 +159,14 @@ module gddr5_sched #(
             q_bank   <= 4'd0;
             q_row    <= 14'd0;
             q_col    <= 7'd0;
+            q_wmask  <= 32'd0;
         end else if (req_valid && req_ready) begin
             have_req <= 1'b1;
             q_write  <= req_write;
             q_bank   <= req_bank;
             q_row    <= req_row;
             q_col    <= req_col;
+            q_wmask  <= (WMASK_EN != 0) ? req_wmask : 32'd0;
         end else if (done) begin
             have_req <= 1'b0;
         end

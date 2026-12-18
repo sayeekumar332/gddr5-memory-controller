@@ -222,6 +222,17 @@ The top was checked with a separate address map, a model queue of accepted reque
 - 26.4 Also run after the change: `ctrl_core` and `ctrl_top` formal `bmc_a` pass and `reach_1` is reached as expected; cocotb `ctrl_top` 4/4 and `hynix_a` 4/4 (after removing a stale `sim_build_hynix_a`). The remaining `ctrl_core`/`ctrl_top` tasks were not re-run for this step because the encoder instances there tie the new inputs low; they must be re-run when the scheduler changes (step 2).
 - 26.5 Limits: no scheduler, FIFO or host port yet; no device model support for masks; the encoder is checked at the pin level only.
 
+## 27. Write masks, step 2: scheduler, request FIFO, host port, bus blocking (2026-12-17)
+
+New parameters `WMASK_EN` (default 0) and `MASK_FORCE_WSM` (default 0); new host port `h_wmask[31:0]` (bit `beat*4 + byte lane`, 1 = inhibit) and output `mask_busy`. With `WMASK_EN` 0 the port is ignored and the request FIFO stays 26 bits wide.
+
+- 27.1 Class choice (`gddr5_sched.v`): a mask of zero issues WOM (WOMA with auto-precharge); otherwise WDM (WDMA) when byte 0 equals byte 1 and byte 2 equals byte 3 in every beat and `MASK_FORCE_WSM` is 0, else WSM (WSMA). The mask travels in the FIFO with its request (32 more bits per entry with `WMASK_EN` 1).
+- 27.2 Mask cycles (`gddr5_ctrl_core.v`): the command is at cycle T; `mask_busy` is high at T+1 (WDM) or T+1 and T+2 (WSM). The encoder gets the mask in those cycles (WDM {byte 2, byte 0}; WSM first cycle {byte 2, byte 0}, second {byte 3, byte 1}). `mask_busy` blocks the scheduler, refresh and single-bank precharge. External commands (init, power, training) are not gated: after a write the banks are not idle, so none of them can issue then; this is not assumed in the proofs, formal asserts `mask_busy` implies no command.
+- 27.3 Formal: `sched` prove_c, prove_d, prove_e (unbounded) pass, reach_7 and reach_8 reach a WDM and a WSM; `ctrl_core` bmc_k, bmc_l, bmc_m, bmc_n pass, reach_10 and reach_11 reached; `ctrl_top` bmc_j, bmc_k, bmc_l, bmc_m pass, reach_10 and reach_11 reached. These are bounded proofs, as before. Regression with `WMASK_EN` 0: `ctrl_core` bmc_a, b, c, d, e, p..z (14 more) and `ctrl_top` bmc_a..i pass (22 in the final run) and reach_1..9 are reached as expected.
+- 27.4 Simulation: the full `make cocotb` run passes (every config, 0 failures); cocotb `ctrl_top` with `WMASK_EN` 1 (tag `_wm1`) 6/6 and with force-WSM, auto-precharge, small timings and FIFO depth 3 (tag `_wm2`) 6/6; the tests `masked_writes` and `masked_writes_hold` check the class, the mask-busy cycles (no command) and the mask pins against a reference. Mutation: sched 8 new mutants, all killed; some existing core and top mutant texts were updated to the new RTL lines.
+- 27.5 Synthesis: new config `mask_small` (top, `WMASK_EN` 1, FIFO depth 4) synthesizes with 0 check problems, no latches and an equivalent netlist (`top_default` is still equivalent too); it is mapped but not gate-simulated because the pyuvm closure does not drive a mask yet.
+- 27.6 Limits: no device model applies a mask yet, so no data-level masked-write check exists; no cocotb test combines masks with refresh (formal does); datasheet tCCDL (3 tCK) and the NOP/DESELECT choice in mask cycles (NOP is used) are unchanged open items.
+
 ## 22. Notes
 
 - `feature/refresh-integration` had no open pull request; the open timing-README pull request was checked against the unchanged `gddr5_timing.v` parameters and ports before it was merged.

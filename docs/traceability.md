@@ -6,9 +6,9 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 
 ## Summary
 
-- 67 requirements in 13 areas.
-- Linked to: cocotb 67, directed TB 26, formal 59, pyuvm 35.
-- Two or more methods: 66. One method only: 1.
+- 70 requirements in 13 areas.
+- Linked to: cocotb 70, directed TB 26, formal 62, pyuvm 35.
+- Two or more methods: 69. One method only: 1.
 
 Requirements with a single method:
 
@@ -154,4 +154,7 @@ Requirements with a single method:
 | ID | Requirement | Source | RTL | Verification |
 |---|---|---|---|---|
 | MASK-01 | A mask cycle (mask_valid) is a NOP whose address pins carry the 16 write-mask bits in the pin order of the standard (1 = inhibit), with ABI applied as for any address cycle; mask_valid with a command is an error | JESD212C.01 7.8 (Tables 19, 22), 4.2 | `gddr5_cmd_enc.v` | cocotb: test_cmd_enc.py :: mask_cycles<br>formal: cmd_enc proof |
+| MASK-02 | A write whose mask is all zero is issued as WOM (WOMA with auto-precharge); a non-zero mask is issued as WDM (WDMA) when byte 0 equals byte 1 and byte 2 equals byte 3 in every beat, otherwise as WSM (WSMA); MASK_FORCE_WSM forces WSM | JESD212C.01 7.8 (Tables 19, 22) | `gddr5_sched.v` | cocotb: test_ctrl_top.py :: masked_writes<br>formal: sched proof, ctrl_core proof |
+| MASK-03 | The mask bytes go out on the cycles after a WDM (one cycle) or WSM (two cycles); no command, refresh or precharge is issued in those cycles (mask_busy) | JESD212C.01 7.8 (Tables 19, 22) | `gddr5_ctrl_core.v` | cocotb: test_ctrl_top.py :: masked_writes_hold<br>formal: ctrl_core proof, ctrl_top proof |
+| MASK-04 | The host mask h_wmask (bit beat*4 + byte lane, 1 = inhibit) travels through the request FIFO with its request and is ignored (the FIFO stays 26 bits wide) when WMASK_EN is 0 | JESD212C.01 7.8 | `gddr5_ctrl_top.v` | cocotb: test_ctrl_top.py :: masked_writes<br>formal: ctrl_top proof |
 

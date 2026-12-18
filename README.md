@@ -33,7 +33,7 @@ CI runs structure, lint and simulation, branch-name, the fast formal proofs and 
 
 ## Not done yet
 
-Write masks (WSM/WDM) and the scheduler change they need, the EDC hold pattern check and AC DBI, PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
+Write masks in the device models, data tests and the pyuvm layer (the controller side, `WMASK_EN`, is in but off by default), the EDC hold pattern check and AC DBI, PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
 
 ## Reference
 

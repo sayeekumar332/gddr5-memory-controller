@@ -30,6 +30,9 @@
 // -----------------------------------------------------------------------------
 module gddr5_ctrl_core #(
     parameter AUTO_PRECHARGE = 0,
+    // write masks (see gddr5_sched); the mask cycles after a WSM/WDM are driven here
+    parameter WMASK_EN       = 0,
+    parameter MASK_FORCE_WSM = 0,
     // gddr5_bank_fsm
     parameter TRCDRD = 12,
     parameter TRCDWR = 8,
@@ -72,6 +75,7 @@ module gddr5_ctrl_core #(
     input  wire [3:0]  req_bank,
     input  wire [13:0] req_row,
     input  wire [6:0]  req_col,
+    input  wire [31:0] req_wmask,     // write mask, bit beat*4 + byte, 1 = inhibit (WMASK_EN = 1)
 
     // Another sequencer owns the command bus.
     input  wire        hold,
@@ -124,7 +128,8 @@ module gddr5_ctrl_core #(
     output wire        err_timing,    // the timing tracker saw an illegal strobe
     output wire        err_enc,       // the encoder saw an undefined command code
     output wire [4:0]  ref_debt,      // refreshes owed (0 when REFRESH_EN = 0)
-    output wire        err_refresh    // a refresh deadline was missed, or a refresh ack was illegal
+    output wire        err_refresh,   // a refresh deadline was missed, or a refresh ack was illegal
+    output wire        mask_busy      // this cycle carries a write-mask cycle: no command may issue
 );
 
     // ---- scheduler <-> banks and timing -------------------------------------
@@ -183,15 +188,22 @@ module gddr5_ctrl_core #(
     wire pre_legal = (|b_row_valid) && ((b_row_valid & ~b_can_pre) == 16'd0) && t_pre_ok;
     wire pre_want  = ref_need_pre || ((ref_debt != 5'd0) && !busy && !all_idle) || (drain && !all_idle);
 
-    assign ref_issue = ref_valid && !hold && !ext_valid;
-    assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid;
+    // The cycle(s) after a WDM / WSM carry the mask on the address pins (JESD212C.01 7.8), so no
+    // command of any source may issue then. External commands (ext_valid) are not blocked: their
+    // sequencers run only with every bank idle, which cannot be so right after a write; if one
+    // did collide, the encoder would flag err_enc.
+    assign ref_issue = ref_valid && !hold && !ext_valid && !mask_busy;
+    assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid && !mask_busy;
     wire ref_cmd   = ref_issue || pre_issue;
-    wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent;
+    wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent || mask_busy;
 
-    gddr5_sched #(.AUTO_PRECHARGE(AUTO_PRECHARGE)) u_sched (
+    wire [31:0] s_wmask;
+
+    gddr5_sched #(.AUTO_PRECHARGE(AUTO_PRECHARGE), .WMASK_EN(WMASK_EN),
+                  .MASK_FORCE_WSM(MASK_FORCE_WSM)) u_sched (
         .clk(clk), .rst_n(rst_n),
         .req_valid(req_valid), .req_ready(req_ready), .req_write(req_write),
-        .req_bank(req_bank), .req_row(req_row), .req_col(req_col),
+        .req_bank(req_bank), .req_row(req_row), .req_col(req_col), .req_wmask(req_wmask),
         .hold(sched_hold),
         .bank_row_valid(b_row_valid), .bank_open_row(b_open_row),
         .bank_can_act(b_can_act), .bank_can_rd(b_can_rd),
@@ -199,6 +211,7 @@ module gddr5_ctrl_core #(
         .t_act_ok(t_act_ok), .t_rd_ok(t_rd_ok), .t_wr_ok(t_wr_ok),
         .t_pre_ok(t_pre_ok),
         .cmd_valid(s_cmd_valid), .cmd(s_cmd), .cmd_bank(s_cmd_bank), .cmd_addr(s_cmd_addr),
+        .cmd_wmask(s_wmask),
         .bank_act(s_act), .bank_rd(s_rd), .bank_wr(s_wr), .bank_pre(s_pre),
         .bank_ap(s_ap),
         .t_issue_act(t_issue_act), .t_issue_rd(t_issue_rd),
@@ -255,10 +268,62 @@ module gddr5_ctrl_core #(
         .cmd_err(err_timing)
     );
 
+    // ---- write-mask cycles ------------------------------------------------------------
+    // WDM is followed by one mask cycle, WSM by two. The cycle after the command (the cycle
+    // in which the encoder takes mask_valid) is the first one; nothing else issues meanwhile
+    // (sched_hold, ref_issue, pre_issue). Mask bit b*4 + n is beat b of byte n. WDM: group 0 =
+    // bytes 0/1 (equal), group 1 = bytes 2/3 (equal). WSM: first cycle bytes 0 and 2, second
+    // cycle bytes 1 and 3 (JESD212C.01 Tables 19 and 22).
+    wire        mask_valid_w;
+    wire [15:0] mask_w;
+    generate
+        if (WMASK_EN != 0) begin : g_mask
+            wire s_wsm = s_cmd_valid && (s_cmd == `GDDR5_CMD_WSM || s_cmd == `GDDR5_CMD_WSMA);
+            wire s_wdm = s_cmd_valid && (s_cmd == `GDDR5_CMD_WDM || s_cmd == `GDDR5_CMD_WDMA);
+            reg  [1:0]  left;      // mask cycles still to drive
+            reg         wsm;       // the pending mask is a WSM's
+            reg  [31:0] data;
+            function [7:0] byte_mask;
+                input [31:0] m;
+                input integer n;
+                integer b;
+                begin
+                    for (b = 0; b < 8; b = b + 1) byte_mask[b] = m[b*4 + n];
+                end
+            endfunction
+            always @(posedge clk) begin
+                if (!rst_n) begin
+                    left <= 2'd0;
+                    wsm  <= 1'b0;
+                    data <= 32'd0;
+                end else if (s_wsm) begin
+                    left <= 2'd2;
+                    wsm  <= 1'b1;
+                    data <= s_wmask;
+                end else if (s_wdm) begin
+                    left <= 2'd1;
+                    wsm  <= 1'b0;
+                    data <= s_wmask;
+                end else if (left != 2'd0) begin
+                    left <= left - 2'd1;
+                end
+            end
+            assign mask_valid_w = (left != 2'd0);
+            assign mask_w = !wsm        ? {byte_mask(data, 2), byte_mask(data, 0)} :
+                            (left == 2'd2) ? {byte_mask(data, 2), byte_mask(data, 0)} :
+                                             {byte_mask(data, 3), byte_mask(data, 1)};
+        end else begin : g_nomask
+            wire unused_wmask = (|s_wmask) | (|req_wmask);
+            assign mask_valid_w = 1'b0;
+            assign mask_w       = 16'd0;
+        end
+    endgenerate
+    assign mask_busy = mask_valid_w;
+
     gddr5_cmd_enc #(.HAS_A12A13(HAS_A12A13), .ABI_MAX_LOW(ABI_MAX_LOW)) u_enc (
         .clk(clk), .rst_n(rst_n),
         .cmd_valid(cmd_valid), .cmd(cmd), .bank(cmd_bank), .addr(cmd_addr),
-        .mask_valid(1'b0), .mask(16'd0),
+        .mask_valid(mask_valid_w), .mask(mask_w),
         .abi_enable(abi_enable), .cke_n_in(cke_n_in),
         .cke_n(cke_n), .cs_n(cs_n), .ras_n(ras_n), .cas_n(cas_n), .we_n(we_n),
         .addr_ph1(addr_ph1), .addr_ph2(addr_ph2),
