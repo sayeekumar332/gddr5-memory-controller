@@ -18,6 +18,16 @@ n-th write bus word / read bus word / write EDC / read EDC (n counts bursts from
 write word is stored as received and its CRC is computed from what was received.
 
 Checks (each adds a line to `errors`): ACTIVE on an open bank, READ or WRITE with no open row,
+Write masks (JESD212C.01 7.8): after a WDM / WDMA command the next cycle, after a WSM / WSMA
+command the next two cycles, are mask cycles: NOP pins with the mask bits on the address pins
+(Tables 19 and 22, pin lists from test_cmd_enc.MASK_PINS, ABI undone as for a command). A 1 inhibits
+the write of that byte: the stored word keeps the old byte (the unwritten pattern if the word was
+never written). WDM bit g*8+b covers the two bytes of DQ group g in beat b; WSM covers one byte per
+group: the first mask cycle bytes 0 and 2, the second bytes 1 and 3. The device keeps the mask of
+a write in host order, bit beat*4 + byte lane (= the byte index of the 256-bit word), and records
+it in `mask_log`. The CRC and DBI of the bus are those of the data as sent, masks do not change
+them. A command in a mask cycle is an error.
+
 PRECHARGE and REFRESH rules for rows, write data absent or present in the wrong cycles, two
 transfers on the DQ bus in the same cycle, unknown pin patterns. It does not check command timing
 (tRCD and so on); the controller has its own checks for that.
@@ -25,7 +35,7 @@ transfers on the DQ bus in the same cycle, unknown pin patterns. It does not che
 
 from cocotb.triggers import RisingEdge
 
-from test_cmd_enc import PHASE1_ORDER, PHASE2_ORDER, PINS, WRITE_MASK
+from test_cmd_enc import MASK_PINS, PHASE1_ORDER, PHASE2_ORDER, PINS, WRITE_MASK
 from gddr5_edc import ALL_ONES_DBI, burst_crc, dbi_decode, dbi_encode, edc_halves
 
 UNWRITTEN = 0xDEADBEEF_CAFEF00D_DEADBEEF_CAFEF00D_DEADBEEF_CAFEF00D_DEADBEEF_CAFEF00D
@@ -35,6 +45,34 @@ HALF_MASK = (1 << HALF) - 1
 
 def unpack(order, word):
     return {n: (word >> (len(order) - 1 - i)) & 1 for i, n in enumerate(order)}
+
+
+def decode_mask(cs, ras, cas, we, ph1, ph2, abin1, abin2):
+    """The 16 mask bits (bit g*8 + beat) on the address pins of a mask cycle."""
+    if not abin1:
+        ph1 ^= 0x1FF
+    if not abin2:
+        ph2 ^= 0x1FF
+    v = unpack(PHASE1_ORDER, ph1)
+    v.update(unpack(PHASE2_ORDER, ph2))
+    return sum(v[pin] << (g * 8 + beat) for g in (0, 1) for beat, pin in enumerate(MASK_PINS[g]))
+
+
+class MaskHold:
+    """The mask of one write, collected from its mask cycles; `bits` is in host order."""
+
+    def __init__(self, need, wide):
+        self.need, self.wide, self.got, self.bits = need, wide, 0, 0
+
+    def add(self, part, m):
+        for g in (0, 1):
+            for b in range(8):
+                if (m >> (g * 8 + b)) & 1:
+                    if self.wide:                       # WDM: both bytes of the group
+                        self.bits |= 3 << (b * 4 + 2 * g)
+                    else:                               # WSM: byte `part` of the group
+                        self.bits |= 1 << (b * 4 + 2 * g + part)
+        self.got += 1
 
 
 def decode_pins(cs, ras, cas, we, ph1, ph2, abin1, abin2):
@@ -96,6 +134,11 @@ class DramCore:
         self.drive = {}               # cycle -> (valid, data) to drive in that cycle
         self.wr_first = {}            # cycle -> key of the write whose first half is due
         self.wr_second = {}           # cycle -> key of the write whose second half is due
+        self.wr_hold = {}             # second-half cycle -> MaskHold of that write (None: no mask)
+        self.mask_due = {}            # cycle -> (MaskHold, part) of a mask cycle expected then
+        self.mask_log = []            # (key, host mask) of every masked write, in write order
+        self.masked_writes = 0
+        self.write_names = {}         # WOM / WDM / WSM (with or without A) -> count
         self.low = {}                 # key -> first half, while the second half is awaited
         self.reads = self.writes = 0
         self.last_bus = {}            # cycle -> "r" or "w" (for the one-transfer-per-cycle check)
@@ -153,6 +196,16 @@ class DramCore:
                 self.bus(c + self.wl, "w")
                 self.bus(c + self.wl + 1, "w")
                 self.wr_second[c + self.wl + 1] = key
+                self.write_names[name] = self.write_names.get(name, 0) + 1
+                hold = None
+                if name.startswith(("WDM", "WSM")):
+                    wide = name.startswith("WDM")
+                    hold = MaskHold(1 if wide else 2, wide)
+                    for part in range(hold.need):
+                        if c + 1 + part in self.mask_due:
+                            self.err(f"mask cycle {c + 1 + part} already taken")
+                        self.mask_due[c + 1 + part] = (hold, part)
+                self.wr_hold[c + self.wl + 1] = hold
             if name.endswith("A"):
                 self.open.pop(bank, None)
 
@@ -170,11 +223,19 @@ class DramCore:
         """One cycle c: `pins` is the 8-tuple (cs, ras, cas, we, ph1, ph2, abi_n1, abi_n2) on the
         device in that cycle, wvalid/wdata the DQ write bus in the same cycle."""
         self.cycle = c
-        cmd = decode_pins(*pins)
-        if cmd is None:
-            self.err("unknown command pins")
+        due = self.mask_due.pop(c, None)
+        if due is not None:
+            hold, part = due
+            if pins[:4] != PINS["NOP"]:
+                self.err("command or DESELECT in a mask cycle")
+            else:
+                hold.add(part, decode_mask(*pins))
         else:
-            self.command(c, *cmd)
+            cmd = decode_pins(*pins)
+            if cmd is None:
+                self.err("unknown command pins")
+            else:
+                self.command(c, *cmd)
         if c in self.wr_first:
             key = self.wr_first.pop(c)
             if not wvalid:
@@ -195,7 +256,17 @@ class DramCore:
                 bit = self.faults.get("wdata", {}).get(n)
                 if bit is not None:
                     bus ^= 1 << bit                  # corrupted on the way: stored as received
-                self.mem[key] = dbi_decode(bus, dbi) if self.wdbi else bus
+                new = dbi_decode(bus, dbi) if self.wdbi else bus
+                hold = self.wr_hold.pop(c, None)
+                if hold is not None:
+                    if hold.got != hold.need:
+                        self.err(f"write has {hold.got} of {hold.need} mask cycles at its data")
+                    if hold.bits:
+                        keep = sum(0xFF << (8 * i) for i in range(32) if (hold.bits >> i) & 1)
+                        new = (new & ~keep) | (self.word(key) & keep)
+                    self.mask_log.append((key, hold.bits))
+                    self.masked_writes += 1
+                self.mem[key] = new
                 if self.crc_w:
                     # the second half arrives in cycle P+WL+1, so EDC starts at P+WL+CRCWL = c-1+CRCWL
                     self.send_edc(c - 1 + self.crcwl, burst_crc(bus, dbi), "w", n)
