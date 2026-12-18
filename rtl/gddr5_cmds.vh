@@ -30,6 +30,7 @@
 `define GDDR5_CMD_REFPB  5'd16   // PER-BANK REFRESH
 `define GDDR5_CMD_REF    5'd17   // REFRESH (all banks)
 `define GDDR5_CMD_SRE    5'd18   // SELF REFRESH ENTRY (CKE_n driven high by the power manager)
+`define GDDR5_CMD_ADTRD  5'd20   // READ in address training mode (JESD212C.01 5.2): READ pins, bank and addr go out as given
 // 5'd19 is reserved for LDFF (load FIFO); its data-bit placement is an open
 // item in docs/microarchitecture.md and it is not yet encoded.
 

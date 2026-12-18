@@ -14,7 +14,7 @@
 // (SK hynix H5GQ2H24AFR datasheet Table 16) for the code that was applied:
 //
 //   DES / NOP / MRS / ACT / RD, RDA / WOM, WOMA / WSM, WSMA / WDM, WDMA /
-//   RDTR / WRTR / PRE / PREALL / REF / SRE
+//   ADTRD / RDTR / WRTR / PRE / PREALL / REF / SRE
 //
 // Pins the table marks "X" are not checked. REFPB is not in the SK hynix table;
 // it is checked as the REFRESH pins with A8 low and a bank address, as the
@@ -192,6 +192,10 @@ module gddr5_cmd_enc_formal #(
                     assert (!cs_n && ras_n && !cas_n && !we_n && !cmd_err);
                     assert (l_ba == p_bank &&  a11 && !a10 &&  a8 && l_a[6:0] == p_addr[6:0]);
                 end
+                `GDDR5_CMD_ADTRD: begin
+                    assert (!cs_n && ras_n && !cas_n && we_n && !cmd_err);
+                    assert (l_ba == p_bank && l_a == p_addr);   // pattern goes out unchanged
+                end
                 `GDDR5_CMD_RDTR: begin
                     assert (!cs_n && ras_n && !cas_n && we_n && !cmd_err);
                     assert (a11 && a10 && !a8);
@@ -228,7 +232,8 @@ module gddr5_cmd_enc_formal #(
         end
     endgenerate
     always @(posedge clk) begin
-        cover (ok && p_valid && p_cmd > 18 && cmd_err);
+        cover (ok && p_valid && p_cmd == `GDDR5_CMD_ADTRD);
+        cover (ok && p_valid && p_cmd == 5'd19 && cmd_err);
         cover (ok && p_mv && !p_valid && !cmd_err && p_mask != 16'd0 && p_mask != 16'hFFFF);
         cover (ok && p_mv && p_valid && cmd_err);
         cover (ok && p_abi && !abi_n_ph1);

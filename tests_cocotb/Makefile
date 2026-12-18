@@ -13,6 +13,7 @@
 #   make DUT=top_train        WCK2CK training inside gddr5_ctrl_top (system test)
 #   make DUT=hynix_train      the same on the H5GQ2H24AFR wrapper
 #   make DUT=wck_train        run the gddr5_wck_train (WCK2CK training) tests
+#   make DUT=addr_train       run the gddr5_addr_train (address training) tests
 #   make DUT=power            run the gddr5_power (power-down, self-refresh) tests
 #   make DUT=hynix_mr         mode-register table of the H5GQ2H24AFR wrapper
 #   make DUT=hynix_init       the same on the H5GQ2H24AFR wrapper
@@ -108,6 +109,9 @@ COCOTB_TEST_MODULES = test_top_train
 else ifeq ($(DUT),wck_train)
 TOPLEVEL            = gddr5_wck_train
 COCOTB_TEST_MODULES = test_wck_train
+else ifeq ($(DUT),addr_train)
+TOPLEVEL            = gddr5_addr_train
+COCOTB_TEST_MODULES = test_addr_train
 else ifeq ($(DUT),power)
 TOPLEVEL            = gddr5_power
 COCOTB_TEST_MODULES = test_power

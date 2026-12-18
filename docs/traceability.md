@@ -6,9 +6,9 @@ Each requirement is paraphrased from the module specifications in `rtl/*_README.
 
 ## Summary
 
-- 72 requirements in 13 areas.
-- Linked to: cocotb 72, directed TB 26, formal 62, pyuvm 40.
-- Two or more methods: 71. One method only: 1.
+- 77 requirements in 14 areas.
+- Linked to: cocotb 77, directed TB 27, formal 67, pyuvm 40.
+- Two or more methods: 76. One method only: 1.
 
 Requirements with a single method:
 
@@ -159,4 +159,14 @@ Requirements with a single method:
 | MASK-04 | The host mask h_wmask (bit beat*4 + byte lane, 1 = inhibit) travels through the request FIFO with its request and is ignored (the FIFO stays 26 bits wide) when WMASK_EN is 0 | JESD212C.01 7.8 | `gddr5_ctrl_top.v` | cocotb: test_ctrl_top.py :: masked_writes<br>formal: ctrl_top proof<br>pyuvm: uvm_bfm.py |
 | MASK-05 | A masked write stores only the bytes whose mask bit is 0; inhibited bytes keep their old value (the unwritten pattern if the word was never written), for WDM and WSM, with or without auto-precharge | JESD212C.01 7.8 (Tables 19, 22) | `gddr5_ctrl_data.v` | cocotb: test_data.py :: masked_patterns, test_data.py :: masked_unwritten, test_data.py :: masked_mix, test_data.py :: masked_burst<br>pyuvm: uvm_data.py |
 | MASK-06 | Masks do not change the data sent on the DQ bus, its DBI or its CRC: the full word is transferred and the device applies the mask when it stores it | JESD212C.01 7.8, 7.12 | `gddr5_datapath.v` | cocotb: test_data.py :: masked_mix<br>pyuvm: uvm_data.py |
+
+## Address training
+
+| ID | Requirement | Source | RTL | Verification |
+|---|---|---|---|---|
+| ADT-01 | Address training mode is entered and left with an MRS to MR15 whose A10 is the ADT bit (single data rate, works without training); the module waits tMRD after each, and tADZ after leaving | JESD212C.01 5.2 and 4.10; datasheet 3.2 and 4.10 | `gddr5_addr_train.v` | cocotb: test_addr_train.py :: windows<br>formal: addr_train proof |
+| ADT-02 | The special READ (READ command pins only, address pins carry the pattern) is sent only inside the mode, at least two cycles apart, and the pattern is echoed on DQ and DBI_n per Table 11 | JESD212C.01 5.2 Table 11; datasheet 3.2 Table 10 | `gddr5_cmd_enc.v` | cocotb: test_cmd_enc.py :: random_vectors, test_addr_train.py :: windows<br>directed TB: tb_gddr5_cmd_enc.v<br>formal: cmd_enc proof, addr_train proof |
+| ADT-03 | Walking one, walking zero and alternating patterns are compared with the echo; any mismatch (stuck or swapped pin, bad capture) fails the tap | JESD212C.01 5.2 | `gddr5_addr_train.v` | cocotb: test_addr_train.py :: faulty_pins, test_addr_train.py :: late_echo_is_caught<br>formal: addr_train proof |
+| ADT-04 | The address delay is swept over NTAP taps, the longest passing run is found, and the delay is left at its middle; a run narrower than MIN_WIDTH fails and leaves tap 0 | JESD212C.01 5.2 (controller adjusts address transmit timing) | `gddr5_addr_train.v` | cocotb: test_addr_train.py :: windows, test_addr_train.py :: narrow_and_empty, test_addr_train.py :: glitch_splits_window<br>formal: addr_train proof |
+| ADT-05 | A run starts only with all banks idle, a failed run still leaves the mode, and nothing follows done | JESD212C.01 5.2 (only READ, MRS, NOP allowed in the mode) | `gddr5_addr_train.v` | cocotb: test_addr_train.py :: waits_for_idle<br>formal: addr_train proof |
 

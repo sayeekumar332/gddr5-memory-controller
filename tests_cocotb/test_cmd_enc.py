@@ -16,14 +16,14 @@ CMDS = {
     "DES": 0, "NOP": 1, "MRS": 2, "ACT": 3, "RD": 4, "RDA": 5,
     "WOM": 6, "WOMA": 7, "WSM": 8, "WSMA": 9, "WDM": 10, "WDMA": 11,
     "RDTR": 12, "WRTR": 13, "PRE": 14, "PREALL": 15, "REFPB": 16,
-    "REF": 17, "SRE": 18,
+    "REF": 17, "SRE": 18, "ADTRD": 20,
 }
 
 # Table 17: command pins (CS_n, RAS_n, CAS_n, WE_n)
 PINS = {
     "DES": (1, 1, 1, 1), "NOP": (0, 1, 1, 1), "MRS": (0, 0, 0, 0),
     "ACT": (0, 0, 1, 1),
-    "RD": (0, 1, 0, 1), "RDA": (0, 1, 0, 1), "RDTR": (0, 1, 0, 1),
+    "RD": (0, 1, 0, 1), "RDA": (0, 1, 0, 1), "RDTR": (0, 1, 0, 1), "ADTRD": (0, 1, 0, 1),
     "WOM": (0, 1, 0, 0), "WOMA": (0, 1, 0, 0), "WSM": (0, 1, 0, 0),
     "WSMA": (0, 1, 0, 0), "WDM": (0, 1, 0, 0), "WDMA": (0, 1, 0, 0),
     "WRTR": (0, 1, 0, 0),
@@ -73,6 +73,10 @@ def logical_bits(name, bank, addr):
         a11, a10, ap = WRITE_MASK[name]
         set_bank(); set_col()
         v["A11"], v["A10"], v["A8"] = a11, a10, ap
+    elif name == "ADTRD":
+        set_bank()
+        for i in range(14):
+            v[f"A{i}"] = (addr >> i) & 1
     elif name in ("RDTR", "WRTR"):
         v["A11"], v["A10"], v["A8"] = 1, 1, 0
     elif name in ("PRE", "REFPB"):
@@ -180,7 +184,7 @@ async def undefined_codes_flag_error(dut):
     """Reserved (LDFF) and undefined codes drive DESELECT and set cmd_err."""
     cocotb.start_soon(Clock(dut.clk, 2, unit="ns").start())
     await reset(dut)
-    for code in (19, 20, 25, 31):
+    for code in (19, 21, 25, 31):
         got = await apply_and_read(dut, code, 0, 0, 0)
         assert got[:4] == (1, 1, 1, 1), (code, got)
         assert got[8] == 1, (code, got)

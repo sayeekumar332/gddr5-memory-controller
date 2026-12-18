@@ -126,6 +126,9 @@ module tb_gddr5_cmd_enc;
         run("RDTR",     1, `GDDR5_CMD_RDTR,    4'h3, 14'h0035,     1'b0, 0, 1, 0, 1, 9'b111111110, 9'b111111111, 1, 1, 0);
         run("WRTR",     1, `GDDR5_CMD_WRTR,    4'h3, 14'h0035,     1'b0, 0, 1, 0, 0, 9'b111111110, 9'b111111111, 1, 1, 0);
 
+        // Special READ of address training: READ pins, bank and address go out as given
+        run("ADTRD",    1, `GDDR5_CMD_ADTRD,   4'h3, 14'h0035,     1'b0, 0, 1, 0, 1, 9'b001100000, 9'b011100100, 1, 1, 0);
+
         // REFRESH family: A8 high = all banks, A8 low = per bank
         run("REF",      1, `GDDR5_CMD_REF,     4'h5, 14'h0000,     1'b0, 0, 0, 0, 1, 9'b111111111, 9'b111111111, 1, 1, 0);
         run("REFPB",    1, `GDDR5_CMD_REFPB,   4'h5, 14'h0000,     1'b0, 0, 0, 0, 1, 9'b010111110, 9'b111111111, 1, 1, 0);

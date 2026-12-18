@@ -133,7 +133,8 @@ Defined in `rtl/gddr5_cmds.vh`. These codes are internal to the controller; they
 | 17 | `REF` | REFRESH, all banks |
 | 18 | `SRE` | SELF REFRESH ENTRY |
 | 19 | (reserved) | LDFF, not yet encoded |
-| 20–31 | (undefined) | |
+| 20 | `ADTRD` | READ in address training mode (JESD212C.01 5.2): READ pins, `bank` and `addr[13:0]` are driven as given |
+| 21–31 | (undefined) | |
 
 ## 6. Functional description
 
@@ -165,6 +166,7 @@ Pin values from Table 17 (§7.1). "V" pins are driven high.
 | WSMA | L | H | L | L | L | H | H | as RD |
 | WDM | L | H | L | L | H | L | L | as RD |
 | WDMA | L | H | L | L | H | L | H | as RD |
+| ADTRD | L | H | L | H | `addr` bits as given | `addr` bits as given | `addr` bits as given | BA = `bank`; every address pin is the pattern to be echoed |
 | RDTR | L | H | L | H | H | H | L | BA and all other bits high |
 | WRTR | L | H | L | L | H | H | L | BA and all other bits high |
 | PRE | L | L | H | L | H | H | L | BA = bank; other bits high |
@@ -219,7 +221,7 @@ A synchronous, active-low reset (`rst_n` low at a rising edge) forces the output
 
 ### 6.7 Error handling
 
-Command codes 19 (reserved for LDFF) through 31 are not encoded. For these codes, with `cmd_valid` high, the encoder drives DESELECT pins and an all-ones address (no inversion needed) and sets `cmd_err` for that cycle. `cmd_err` is not sticky; it follows the code presented. The scheduler must never issue these codes; a testbench or assertion should flag `cmd_err`.
+Command codes 19 (reserved for LDFF) and 21 through 31 are not encoded. For these codes, with `cmd_valid` high, the encoder drives DESELECT pins and an all-ones address (no inversion needed) and sets `cmd_err` for that cycle. `cmd_err` is not sticky; it follows the code presented. The scheduler must never issue these codes; a testbench or assertion should flag `cmd_err`.
 
 ## 7. Integration notes
 
@@ -282,3 +284,4 @@ make all
 |---|---|---|
 | 1.0 | 2026-11-19 | Initial module specification for the implemented encoder |
 | 1.1 | 2026-12-18 | Mask cycle inputs `mask_valid` and `mask[15:0]` added to the interface (they were implemented on 2026-12-17) |
+| 1.2 | 2026-12-18 | Command `ADTRD` (code 20), the special READ of address training |

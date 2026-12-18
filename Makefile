@@ -65,6 +65,7 @@ FORMAL_WCK_CH_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a
 FORMAL_ADDR_MAP_TASKS := prove_a prove_b prove_c prove_d prove_e prove_f
 FORMAL_REFRESH_PB_TASKS := prove_a prove_b prove_c prove_d prove_e cover_a reach_1 reach_2 reach_3
 FORMAL_WCK_TRAIN_TASKS := bmc_a bmc_b bmc_c bmc_d bmc_e bmc_f $(addprefix reach_,1 2 3 4 5 6 7)
+FORMAL_ADDR_TRAIN_TASKS := bmc_a bmc_b bmc_c bmc_d $(addprefix reach_,1 2 3 4)
 FORMAL_POWER_TASKS := prove_a prove_b prove_c prove_d prove_e prove_f $(addprefix reach_,1 2 3 4 5 6 7)
 FORMAL_INIT_TASKS := prove_a prove_b prove_c prove_d prove_e $(addprefix reach_,1 2 3 4 5)
 FORMAL_SCHED_TASKS := prove_a prove_b prove_c prove_d prove_e $(addprefix reach_,1 2 3 4 5 6 7 8)
@@ -82,6 +83,7 @@ formal:
 	cd formal/addr_map && for t in $(FORMAL_ADDR_MAP_TASKS); do sby -f addr_map.sby $$t || exit 1; done
 	cd formal/refresh_pb && for t in $(FORMAL_REFRESH_PB_TASKS); do sby -f refresh_pb.sby $$t || exit 1; done
 	cd formal/wck_train && for t in $(FORMAL_WCK_TRAIN_TASKS); do sby -f wck_train.sby $$t || exit 1; done
+	cd formal/addr_train && for t in $(FORMAL_ADDR_TRAIN_TASKS); do sby -f addr_train.sby $$t || exit 1; done
 	cd formal/power && for t in $(FORMAL_POWER_TASKS); do sby -f power.sby $$t || exit 1; done
 	cd formal/init && for t in $(FORMAL_INIT_TASKS); do sby -f init.sby $$t || exit 1; done
 	cd formal/sched && for t in $(FORMAL_SCHED_TASKS); do sby -f sched.sby $$t || exit 1; done
@@ -99,6 +101,7 @@ formal-mutate:
 	python3 formal/mutate.py formal/addr_map rtl/gddr5_addr_map.v formal/addr_map/addr_map.sby formal/addr_map/gddr5_addr_map_formal.v prove_a,prove_b,prove_c,prove_d,prove_e,prove_f formal/addr_map/mutants.txt
 	python3 formal/mutate.py formal/refresh_pb rtl/gddr5_refresh.v formal/refresh_pb/refresh_pb.sby formal/refresh_pb/gddr5_refresh_formal.v prove_a,prove_b,prove_c,prove_d,prove_e formal/refresh_pb/mutants.txt
 	python3 formal/mutate.py formal/wck_train rtl/gddr5_wck_train.v formal/wck_train/wck_train.sby formal/wck_train/gddr5_wck_train_formal.v bmc_c,bmc_e,bmc_a,bmc_f,bmc_b,bmc_d formal/wck_train/mutants.txt
+	python3 formal/mutate.py formal/addr_train rtl/gddr5_addr_train.v formal/addr_train/addr_train.sby formal/addr_train/gddr5_addr_train_formal.v bmc_c,bmc_a,bmc_b,bmc_d formal/addr_train/mutants.txt
 	python3 formal/mutate.py formal/power rtl/gddr5_power.v formal/power/power.sby formal/power/gddr5_power_formal.v prove_a,prove_b,prove_c,prove_d,prove_e,prove_f formal/power/mutants.txt
 	python3 formal/mutate.py formal/init rtl/gddr5_init.v formal/init/init.sby formal/init/gddr5_init_formal.v prove_a,prove_c,prove_d,prove_b,prove_e formal/init/mutants.txt
 	python3 formal/mutate.py formal/sched rtl/gddr5_sched.v formal/sched/sched.sby formal/sched/gddr5_sched_formal.v prove_a,prove_b,prove_c,prove_d,prove_e formal/sched/mutants.txt
@@ -277,6 +280,9 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=wck_train TAG=_b PARAMS="-Pgddr5_wck_train.ENTER_OPS=18902454178064 -Pgddr5_wck_train.EXIT_OPS=35399156109824 -Pgddr5_wck_train.PLLRST_OP=1445 -Pgddr5_wck_train.PLL_ON=1 -Pgddr5_wck_train.SETTLE=0 -Pgddr5_wck_train.CONFIRM=1 -Pgddr5_wck_train.BACKOFF=2 -Pgddr5_wck_train.TMRD=1 -Pgddr5_wck_train.MAX_STEPS=20 -Pgddr5_wck_train.TLK=30"
 	$(MAKE) -C tests_cocotb DUT=wck_train TAG=_c PARAMS="-Pgddr5_wck_train.ENTER_OPS=18902454178064 -Pgddr5_wck_train.EXIT_OPS=35399156109824 -Pgddr5_wck_train.PLLRST_OP=1445 -Pgddr5_wck_train.CONFIRM=2 -Pgddr5_wck_train.SETTLE=3 -Pgddr5_wck_train.INV_FIX=0 -Pgddr5_wck_train.TMRD=3 -Pgddr5_wck_train.TLK=5"
 	$(MAKE) -C tests_cocotb DUT=wck_train TAG=_d PARAMS="-Pgddr5_wck_train.ENTER_OPS=18902454178064 -Pgddr5_wck_train.EXIT_OPS=35399156109824 -Pgddr5_wck_train.PLLRST_OP=1445 -Pgddr5_wck_train.CONFIRM=5 -Pgddr5_wck_train.SETTLE=1 -Pgddr5_wck_train.PLL_ON=1 -Pgddr5_wck_train.TLK=1 -Pgddr5_wck_train.BACKOFF=1 -Pgddr5_wck_train.TMRD=2 -Pgddr5_wck_train.MAX_STEPS=14"
+	$(MAKE) -C tests_cocotb DUT=addr_train
+	$(MAKE) -C tests_cocotb DUT=addr_train TAG=_b PARAMS="-Pgddr5_addr_train.NTAP=12 -Pgddr5_addr_train.MIN_WIDTH=1 -Pgddr5_addr_train.TMRD=1 -Pgddr5_addr_train.SAMPLE_DLY=1 -Pgddr5_addr_train.SETTLE=1 -Pgddr5_addr_train.TADZ=1 -Pgddr5_addr_train.HAS_A12A13=0"
+	$(MAKE) -C tests_cocotb DUT=addr_train TAG=_c PARAMS="-Pgddr5_addr_train.NTAP=48 -Pgddr5_addr_train.MIN_WIDTH=5 -Pgddr5_addr_train.TMRD=3 -Pgddr5_addr_train.SAMPLE_DLY=5 -Pgddr5_addr_train.SETTLE=3 -Pgddr5_addr_train.TADZ=7 -Pgddr5_addr_train.ENTER_OP=1536 -Pgddr5_addr_train.EXIT_OP=256"
 	$(MAKE) -C tests_cocotb DUT=top_train TAG=_a PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.REFRESH_EN=1 -Pgddr5_ctrl_top.TREFI=60 -Pgddr5_ctrl_top.TRFC=14 -Pgddr5_ctrl_top.POWER_EN=1 -Pgddr5_ctrl_top.PM_TCKE=4 -Pgddr5_ctrl_top.PM_TCKSRE=3 -Pgddr5_ctrl_top.PM_TCKSRX=3 -Pgddr5_ctrl_top.PM_TPD=5 -Pgddr5_ctrl_top.PM_TXPN=6 -Pgddr5_ctrl_top.PM_TXSNRW=14 -Pgddr5_ctrl_top.PM_TRDSRE=7 -Pgddr5_ctrl_top.PM_TWRSRE=11 -Pgddr5_ctrl_top.PM_TRAIN_EN=1 -Pgddr5_ctrl_top.WCK_TRAIN_EN=1 -Pgddr5_ctrl_top.WT_ENTER_OPS=18902454178064 -Pgddr5_ctrl_top.WT_EXIT_OPS=35399156109824 -Pgddr5_ctrl_top.WT_PLLRST_OP=1445 -Pgddr5_ctrl_top.WT_TMRD=3 -Pgddr5_ctrl_top.WT_TLK=20 -Pgddr5_ctrl_top.WT_SETTLE=2 -Pgddr5_ctrl_top.WT_CONFIRM=2 -Pgddr5_ctrl_top.WT_MAX_STEPS=12 -Pgddr5_ctrl_top.WT_BACKOFF=1 -Pgddr5_ctrl_top.WT_PLL_ON=1"
 	$(MAKE) -C tests_cocotb DUT=top_train TAG=_b PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.REFRESH_EN=1 -Pgddr5_ctrl_top.TREFI=60 -Pgddr5_ctrl_top.TRFC=14 -Pgddr5_ctrl_top.POWER_EN=1 -Pgddr5_ctrl_top.PM_TCKE=4 -Pgddr5_ctrl_top.PM_TCKSRE=3 -Pgddr5_ctrl_top.PM_TCKSRX=3 -Pgddr5_ctrl_top.PM_TPD=5 -Pgddr5_ctrl_top.PM_TXPN=6 -Pgddr5_ctrl_top.PM_TXSNRW=14 -Pgddr5_ctrl_top.PM_TRDSRE=7 -Pgddr5_ctrl_top.PM_TWRSRE=11 -Pgddr5_ctrl_top.PM_TRAIN_EN=1 -Pgddr5_ctrl_top.WCK_TRAIN_EN=1 -Pgddr5_ctrl_top.WT_ENTER_OPS=18902454178064 -Pgddr5_ctrl_top.WT_EXIT_OPS=35399156109824 -Pgddr5_ctrl_top.WT_PLLRST_OP=1445 -Pgddr5_ctrl_top.WT_TMRD=2 -Pgddr5_ctrl_top.WT_TLK=1 -Pgddr5_ctrl_top.WT_SETTLE=0 -Pgddr5_ctrl_top.WT_CONFIRM=1 -Pgddr5_ctrl_top.WT_MAX_STEPS=9 -Pgddr5_ctrl_top.WT_BACKOFF=0 -Pgddr5_ctrl_top.WT_PLL_ON=0 -Pgddr5_ctrl_top.PM_TRAIN_PD=1"
 	$(MAKE) -C tests_cocotb DUT=hynix_train TAG=_a PARAMS="-Pgddr5_h5gq2h24afr.POWER_EN=1 -Pgddr5_h5gq2h24afr.PM_TRAIN_EN=1 -Pgddr5_h5gq2h24afr.WCK_TRAIN_EN=1 -Pgddr5_h5gq2h24afr.WT_TLK=40 -Pgddr5_h5gq2h24afr.WT_MAX_STEPS=16 -Pgddr5_h5gq2h24afr.WT_BACKOFF=1 -Pgddr5_h5gq2h24afr.WT_SETTLE=3 -Pgddr5_h5gq2h24afr.WT_CONFIRM=2 -Pgddr5_h5gq2h24afr.PLL_ON=1"
@@ -317,7 +323,7 @@ clean:
 # Every module proof except the whole command path (gddr5_ctrl_core) and the host-facing top
 # (gddr5_ctrl_top), which need hours. `make formal-fast` runs them in turn; CI runs one
 # `formal-fast-<module>` per job. `make formal` runs everything.
-FAST_MODS := refresh_ab bank_fsm act_window timing req_fifo cmd_enc wck_ch addr_map refresh_pb wck_train power init sched
+FAST_MODS := refresh_ab bank_fsm act_window timing req_fifo cmd_enc wck_ch addr_map refresh_pb wck_train addr_train power init sched
 .PHONY: formal-fast $(addprefix formal-fast-,$(FAST_MODS))
 formal-fast: $(addprefix formal-fast-,$(FAST_MODS))
 
@@ -339,6 +345,8 @@ formal-fast-addr_map:
 	cd formal/addr_map && for t in $(FORMAL_ADDR_MAP_TASKS); do sby -f addr_map.sby $$t || exit 1; done
 formal-fast-refresh_pb:
 	cd formal/refresh_pb && for t in $(FORMAL_REFRESH_PB_TASKS); do sby -f refresh_pb.sby $$t || exit 1; done
+formal-fast-addr_train:
+	cd formal/addr_train && for t in $(FORMAL_ADDR_TRAIN_TASKS); do sby -f addr_train.sby $$t || exit 1; done
 formal-fast-wck_train:
 	cd formal/wck_train && for t in $(FORMAL_WCK_TRAIN_TASKS); do sby -f wck_train.sby $$t || exit 1; done
 formal-fast-power:

@@ -16,6 +16,7 @@ ports against a small specification model.
 | `gddr5_addr_map` | `addr_map/gddr5_addr_map_formal.v` | `addr_map/addr_map.sby` |
 | `gddr5_refresh` | `refresh_pb/gddr5_refresh_formal.v` | `refresh_pb/refresh_pb.sby` |
 | `gddr5_wck_train` | `wck_train/gddr5_wck_train_formal.v` | `wck_train/wck_train.sby` |
+| `gddr5_addr_train` | `addr_train/gddr5_addr_train_formal.v` | `addr_train/addr_train.sby` |
 | `gddr5_power` | `power/gddr5_power_formal.v` | `power/power.sby` |
 | `gddr5_init` | `init/gddr5_init_formal.v` | `init/init.sby` |
 | `gddr5_sched` | `sched/gddr5_sched_formal.v` | `sched/sched.sby` |
@@ -210,7 +211,7 @@ in the encoder header, and compares them with the command truth table of the
 SK hynix datasheet (Table 16):
 
 - the `CS#`, `RAS#`, `CAS#`, `WE#` pins of DES, NOP, MRS, ACT, RD, RDA, WOM, WOMA,
-  WSM, WSMA, WDM, WDMA, RDTR, WRTR, PRE, PREALL, REF, REFPB and SRE;
+  WSM, WSMA, WDM, WDMA, ADTRD, RDTR, WRTR, PRE, PREALL, REF, REFPB and SRE;
 - the `A11`, `A10` and `A8` values that tell the column commands apart, the bank,
   column, row and mode-register fields where the command uses them, and the
   upper row bits `A12`/`A13` when the part has that pin;
@@ -228,6 +229,9 @@ SK hynix datasheet (Table 16):
   `mask_valid` and `cmd_valid` are both high. `mask_valid` and `mask` are free
   inputs. Nothing issues mask cycles yet (the core ties them low).
 
+- the special READ of address training (`ADTRD`, JESD212C.01 5.2): READ pins, and
+  the bank and the 14 address bits go out as given (no fixed bits).
+
 Pins the table marks "don't care" are not checked. REFPB is not in the SK hynix
 table; it is checked as the REFRESH pins with `A8` low and a bank address, which is
 what the encoder header states for JESD212C.01. The pin-to-phase order is taken
@@ -236,7 +240,7 @@ from that header and is not re-derived from the datasheet.
 | Task | Engine | HAS_A12A13 / ABI_MAX_LOW | Result |
 |------|--------|--------------------------|--------|
 | `prove_a`..`prove_d` | abc pdr (unbounded) | a: 1/5, b: 0/4, c: 1/4, d: 0/5 | pass |
-| `cover_a` | smtbmc + z3, 6 steps | a | all 23 covers reached |
+| `cover_a` | smtbmc + z3, 6 steps | a | all 26 covers reached |
 
 Each proof finishes in about two seconds. There are no bounded tasks, since the
 module has no memory beyond one cycle of registered outputs.
@@ -394,6 +398,57 @@ survives. With the detector model the channels read alike and finish together, s
 flag is harmless; with free detectors the wrapper has no expected result, so a decision
 taken before the slower channel finishes is not seen. Closing it needs a model of each
 channel's sample times, or detector readings that make the channels finish apart.
+
+## What is proved: `gddr5_addr_train`
+
+`start`, `all_idle` and, after the first cycle, `rst_n` are free. The only assumption is a
+reset in the first cycle.
+
+Two modes:
+
+- **Free echo** (`PLANT = 0`, configs c and d): `dq` and `dbi_n` are free inputs. Only
+  rules on the interface are checked.
+- **Device model** (`PLANT = 1`, configs a and b): the echo comes from a model of the
+  device. It keeps the address delay tap (set to 0 by `adt_zero`, one up by `adt_step`),
+  registers the pattern of each special READ and returns it on `dq` / `dbi_n` (Table 11,
+  written out again in the wrapper) when the tap is inside a window and inverted
+  outside, and only in the sampling cycle (`SAMPLE_DLY + 1` cycles after the READ; in
+  every other cycle the echo is inverted). The window `[LO, HI]` is a free constant, so
+  every window is covered, empty ones and ones that reach past the sweep included, and
+  so is one failing tap `G` inside the window, which splits it into two runs. All pins
+  share the window.
+
+Rules checked in both modes: the first command of a run is the MRS to MR15 with the enter
+opcode and `adt_zero`, two cycles after a pending request met `all_idle` (high in the
+accepting cycle and the one after), with `ok` and `fail` low; the next MRS has the exit
+opcode and comes after `ok` or `fail`; between them only `ADTRD`, the first at least
+`max(TMRD,1)` cycles after the enter command, each at least two cycles after the
+previous one and at least `max(SETTLE,1)` cycles after the last tap change; `adt_step` only inside the mode and never in a command cycle; the tap stays
+below `NTAP`; `done` comes exactly `max(TMRD,1) + TADZ + 1` cycles after the exit command
+and lasts one cycle; at `done` exactly one of `ok` and `fail` is set; `active` implies `busy`.
+
+Rules checked only with the device model, at `done`: `ok` is set exactly when the longest
+run of passing taps (the first one on a tie) is at least `MIN_WIDTH` wide; `win_start` and
+`win_len` equal that run; the final tap equals `win_start + (win_len - 1) / 2` when `ok` and 0 otherwise, in the
+DUT and in the model; the number of READs is `NPAT` per passing tap plus one per failing tap (the wrapper
+counts the passing taps itself);
+the number of steps is `NTAP - 1` plus the final tap; there are exactly two `adt_zero` pulses.
+
+| Task | Engine | Configuration (NTAP / NPAT / MIN_WIDTH / TMRD / TADZ / SAMPLE_DLY / SETTLE / HAS_A12A13) | Result |
+|------|--------|------------------------------------------|--------|
+| `bmc_a` | abc bmc3, 130 steps | device model, 4 / 2 / 2 / 1 / 1 / 1 / 1 / 1, patterns 36 and 37 | pass |
+| `bmc_b` | abc bmc3, 130 steps | device model, 5 / 2 / 2 / 2 / 2 / 2 / 2 / 0, patterns 36 and 37 | pass |
+| `bmc_c` | abc bmc3, 130 steps | free echo, 3 / 2 / 1 / 1 / 1 / 1 / 0 / 1 | pass |
+| `bmc_d` | abc bmc3, 130 steps | free echo, 3 / 3 / 2 / 3 / 1 / 2 / 1 / 0 | pass |
+| `reach_1`..`reach_4` | abc pdr (expected to fail) | `ok` at done; `fail` at done; `ok` with a tap above 0; `ok` with a window that neither starts at 0 nor fills the sweep | each goal reached |
+
+The proofs are bounded: 130 steps cover a whole run of the small sweeps (a few taps and
+two patterns), not the 32 taps and 38 patterns of the default parameters. The two
+patterns used by the device-model configurations are the alternating ones (parameter
+`PAT_FIRST`), which tell apart a wrong echo mapping between two bits of different parity but
+not between two bits of equal parity; the walking patterns are tested in cocotb only.
+The wrapper gives all pins one window, so a pin that fails on its own is tested only in
+cocotb. ABI during training is not modelled.
 
 ## What is proved: `gddr5_power`
 

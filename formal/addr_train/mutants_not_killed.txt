@@ -1,0 +1,6 @@
+# Mutants of gddr5_addr_train.v that the formal proofs do not kill (all killed by the cocotb tests)
+# name @@ old text @@ new text
+pattern_bank_bits @@ assign cmd_bank  = (st == S_RD) ? p_now[17:14] : 4'hF; @@ assign cmd_bank  = (st == S_RD) ? p_now[3:0] : 4'hF;
+# Reason: the formal configurations use only the two alternating patterns (PAT_FIRST 36), and for those bits
+# 3:0 equal bits 17:14, so reading the bank field from the wrong place changes nothing. The walking patterns
+# of the cocotb tests differ in the two places: the mutant makes 5 of the 6 cocotb tests fail.

@@ -1,0 +1,28 @@
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+mrd_plus_one @@ localparam [15:0] G_MRD = (TMRD > 1) ? TMRD : 1; @@ localparam [15:0] G_MRD = (TMRD > 1) ? TMRD + 1 : 1; @@ 1
+smp_plus_one @@ localparam [15:0] G_SMP = (SAMPLE_DLY > 1) ? SAMPLE_DLY : 1; @@ localparam [15:0] G_SMP = (SAMPLE_DLY > 1) ? SAMPLE_DLY + 1 : 1; @@ 1
+smp_minus_one @@ localparam [15:0] G_SMP = (SAMPLE_DLY > 1) ? SAMPLE_DLY : 1; @@ localparam [15:0] G_SMP = (SAMPLE_DLY > 2) ? SAMPLE_DLY - 1 : 1; @@ 1
+no_tadz @@ localparam [15:0] G_EXT = G_MRD + TADZ; @@ localparam [15:0] G_EXT = G_MRD; @@ 1
+settle_short @@ localparam [15:0] G_SET = (SETTLE > 1) ? SETTLE : 1; @@ localparam [15:0] G_SET = 1; @@ 1
+echo_a10 @@ echo[10] = q[0]; @@ echo[10] = q[2]; @@ 1
+echo_ba3 @@ echo[17] = q[6]; @@ echo[17] = q[4]; @@ 1
+echo_a7 @@ echo[7]  = q[23]; @@ echo[7]  = q[21]; @@ 1
+echo_a13 @@ echo[13] = d[2]; @@ echo[13] = d[0]; @@ 1
+mask_wrong @@ 18'h3CFFF @@ 18'h3FFFF @@ 1
+mask_wrong2 @@ 18'h3CFFF @@ 18'h3EFFF @@ 1
+last_pattern_early @@ else if (pi == NPAT - 1) st <= S_TAPEND; @@ else if (pi == NPAT - 2) st <= S_TAPEND; @@ 1
+no_stop_on_miss @@ if (miss) begin\n                        bad <= 1'b1; st <= S_TAPEND;\n                    end else if @@ if (miss) begin\n                        bad <= 1'b1;\n                    end\n                    if (1'b0) begin end else if @@ 1
+tie_takes_later @@ if (run_len + 8'd1 > win_len) begin @@ if (run_len + 8'd1 >= win_len) begin @@ 1
+width_gt @@ if (win_len >= MIN_WIDTH) begin @@ if (win_len > MIN_WIDTH) begin @@ 1
+centre_high @@ target <= win_start + ((win_len - 8'd1) >> 1); @@ target <= win_start + (win_len >> 1); @@ 1
+fail_target @@ target <= 8'd0; fail <= 1'b1; @@ target <= win_start; fail <= 1'b1; @@ 1
+step_at_target @@ assign adt_step  = (st == S_STEP) || (st == S_MOVE && tap != target); @@ assign adt_step  = (st == S_STEP) || (st == S_MOVE); @@ 1
+no_zero_after_sweep @@ assign adt_zero  = (st == S_ENT) || (st == S_ZERO); @@ assign adt_zero  = (st == S_ENT); @@ 1
+sweep_one_short @@ st <= (tap == ntap_m) ? S_DEC : S_STEP; @@ st <= (tap == ntap_m - 8'd1) ? S_DEC : S_STEP; @@ 1
+run_not_reset @@ end else in_run <= 1'b0; @@ end else in_run <= in_run; @@ 1
+first_pass_missed @@ if (win_len == 8'd0) begin win_start <= tap; win_len <= 8'd1; end @@ if (1'b0) begin win_start <= tap; win_len <= 8'd1; end @@ 1
+exit_op @@ {2'b00, (st == S_EXIT) ? EXIT_OP : ENTER_OP} @@ {2'b00, ENTER_OP} @@ 1
+mrs_bank @@ assign cmd_bank  = (st == S_RD) ? p_now[17:14] : 4'hF; @@ assign cmd_bank  = (st == S_RD) ? p_now[17:14] : 4'h3; @@ 1
+read_cmd @@ assign cmd       = (st == S_RD) ? `GDDR5_CMD_ADTRD : `GDDR5_CMD_MRS; @@ assign cmd       = (st == S_RD) ? `GDDR5_CMD_RD : `GDDR5_CMD_MRS; @@ 1
+idle_not_rechecked @@ if (all_idle) begin\n                        pend <= 1'b0; ok <= 1'b0; @@ if (1) begin\n                        pend <= 1'b0; ok <= 1'b0; @@ 1
+ok_not_cleared @@ pend <= 1'b0; ok <= 1'b0; fail <= 1'b0; st <= S_ENT; @@ pend <= 1'b0; fail <= 1'b0; st <= S_ENT; @@ 1
