@@ -23,6 +23,7 @@ jobs:
           - addr_map
           - refresh_pb
           - wck_train
+          - addr_train
           - power
           - init
           - sched

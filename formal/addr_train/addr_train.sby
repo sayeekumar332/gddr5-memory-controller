@@ -1,0 +1,43 @@
+[tasks]
+bmc_a     bmc cfga
+bmc_b     bmc cfgb
+bmc_c     bmc cfgc
+bmc_d     bmc cfgd
+reach_1   reach cfga reachk1
+reach_2   reach cfga reachk2
+reach_3   reach cfga reachk3
+reach_4   reach cfgb reachk4
+
+[options]
+bmc: mode bmc
+bmc: depth 130
+reach: mode prove
+reach: expect fail
+aigsmt none
+
+[engines]
+reach: abc pdr
+bmc: abc bmc3
+
+[script]
+read_verilog -formal gddr5_addr_train.v
+read_verilog -formal gddr5_addr_train_formal.v
+# NTAP NPAT FIRST MIN TMRD TADZ SAMPLE SETTLE HAS
+# cfga: 4 2 36 2 1 1 1 1 1   (plant; the two alternating patterns)
+# cfgb: 5 2 35 2 2 2 2 2 0   (plant, no A12/A13; walking zero of BA3 and an alternating pattern)
+# cfgc: 3 2 1 1 1 1 0 1   (free echo)
+# cfgd: 3 3 2 3 1 2 1 0   (free echo)
+cfga: chparam -set PLANT 1 -set NTAP 4 -set NPAT 2 -set PAT_FIRST 36 -set MIN_WIDTH 2 -set TMRD 1 -set TADZ 1 -set SAMPLE_DLY 1 -set SETTLE 1 -set HAS_A12A13 1 gddr5_addr_train_formal
+cfgb: chparam -set PLANT 1 -set NTAP 5 -set NPAT 2 -set PAT_FIRST 35 -set MIN_WIDTH 2 -set TMRD 2 -set TADZ 2 -set SAMPLE_DLY 2 -set SETTLE 2 -set HAS_A12A13 0 gddr5_addr_train_formal
+cfgc: chparam -set PLANT 0 -set NTAP 3 -set NPAT 2 -set MIN_WIDTH 1 -set TMRD 1 -set TADZ 1 -set SAMPLE_DLY 1 -set SETTLE 0 -set HAS_A12A13 1 gddr5_addr_train_formal
+cfgd: chparam -set PLANT 0 -set NTAP 3 -set NPAT 3 -set MIN_WIDTH 2 -set TMRD 3 -set TADZ 1 -set SAMPLE_DLY 2 -set SETTLE 1 -set HAS_A12A13 0 gddr5_addr_train_formal
+reachk1: chparam -set REACH 1 gddr5_addr_train_formal
+reachk2: chparam -set REACH 2 gddr5_addr_train_formal
+reachk3: chparam -set REACH 3 gddr5_addr_train_formal
+reachk4: chparam -set REACH 4 gddr5_addr_train_formal
+prep -top gddr5_addr_train_formal
+
+[files]
+../../rtl/gddr5_cmds.vh
+../../rtl/gddr5_addr_train.v
+gddr5_addr_train_formal.v
