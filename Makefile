@@ -230,6 +230,9 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=data TAG=_e PARAMS="$(DATA_E)"
 	$(MAKE) -C tests_cocotb DUT=data TAG=_f PARAMS="$(DATA_F)"
 	$(MAKE) -C tests_cocotb DUT=data TAG=_g PARAMS="$(DATA_G)"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_m1 PARAMS="$(DATA_A) -Pgddr5_ctrl_data.WMASK_EN=1"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_m2 PARAMS="$(DATA_F) -Pgddr5_ctrl_data.WMASK_EN=1 -Pgddr5_ctrl_data.MASK_FORCE_WSM=1"
+	$(MAKE) -C tests_cocotb DUT=data TAG=_m3 PARAMS="$(DATA_C) -Pgddr5_ctrl_data.WMASK_EN=1"
 	$(MAKE) -C tests_cocotb DUT=datapath TAG=_a PARAMS="-Pgddr5_datapath.WL=3 -Pgddr5_datapath.CL=6 -Pgddr5_datapath.CRC_W=1 -Pgddr5_datapath.CRC_R=1 -Pgddr5_datapath.CRCWL=14 -Pgddr5_datapath.CRCRL=0"
 	$(MAKE) -C tests_cocotb DUT=datapath TAG=_b PARAMS="-Pgddr5_datapath.CRC_W=1 -Pgddr5_datapath.CRC_R=1 -Pgddr5_datapath.CRCWL=14 -Pgddr5_datapath.CRCRL=4"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top
