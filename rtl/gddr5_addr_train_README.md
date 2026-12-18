@@ -29,7 +29,7 @@ A failed run still leaves the mode. `win_start`, `win_len` and `tap` stay valid 
 
 ## 3. Patterns
 
-The patterns have 18 bits, `{BA3..BA0, A13..A0}`. The first `NPAT` of this list are used (default 38, all of it):
+The patterns have 18 bits, `{BA3..BA0, A13..A0}`. `NPAT` patterns of this list, from index `PAT_FIRST`, are used (default all 38):
 
 | Index | Pattern |
 |---|---|
@@ -54,7 +54,7 @@ The echo is read from DQ and DBI_n as in Table 11 of the standard (bytes 0 and 2
 | `busy`, `active`, `done`, `ok`, `fail` | out | status, as in `gddr5_wck_train` |
 | `tap`, `win_start`, `win_len` | out | current tap; longest passing run of the last sweep |
 
-Parameters: `TMRD` (6), `TADZ` (4), `SAMPLE_DLY` (3), `SETTLE` (2), `NTAP` (32), `NPAT` (38), `MIN_WIDTH` (3), `HAS_A12A13` (1), `ENTER_OP` (`12'h400`), `EXIT_OP` (`12'h000`). `SAMPLE_DLY` must cover the encoder's output stage, the PHY and tADR (datasheet Table 9: 0.5 tCK to 0.5 tCK + 10 ns after the READ); `TADZ` covers tADZ (up to 0.5 tCK + 10 ns). Both are cycle counts the integrator sets for the clock in use; the defaults are not derived from a speed grade.
+Parameters: `TMRD` (6), `TADZ` (4), `SAMPLE_DLY` (3), `SETTLE` (2), `NTAP` (32), `NPAT` (38), `PAT_FIRST` (0; first pattern index used, so that a short list can reach other pins, as the proofs do), `MIN_WIDTH` (3), `HAS_A12A13` (1), `ENTER_OP` (`12'h400`), `EXIT_OP` (`12'h000`). `SAMPLE_DLY` must cover the encoder's output stage, the PHY and tADR (datasheet Table 9: 0.5 tCK to 0.5 tCK + 10 ns after the READ); `TADZ` covers tADZ (up to 0.5 tCK + 10 ns). Both are cycle counts the integrator sets for the clock in use; the defaults are not derived from a speed grade.
 
 ## 6. Verification
 
