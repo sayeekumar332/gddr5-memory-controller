@@ -296,7 +296,7 @@ The cocotb reference model shares no structure with the RTL. It stores the cycle
 
 **Mutation testing.** Faults were injected into the RTL to check that the tests notice them. Against the directed testbench, 13 of 14 applicable faults were caught; the survivor was a redundant term, which was removed from the RTL. Against the cocotb tests, 14 of 15 were caught: off-by-one spacings, ignored tRTP and write-to-precharge, a bank accepting a column command during auto-precharge, a truncated row compare, and a swapped read and write counter. The one survivor clears `open_row` on reset, which cannot be observed while `row_valid` is low.
 
-Not yet covered: formal properties (planned in phase 5) and a check against a DRAM model (planned with the behavioral PHY).
+Formal properties are in `formal/` (see `formal/README.md`), and the behavioural device model `tests_cocotb/dram_model.py` checks the whole command stream in the data-path runs, which drive the full top (this module is inside it); there is still no PHY.
 
 ## 11. Spec traceability
 

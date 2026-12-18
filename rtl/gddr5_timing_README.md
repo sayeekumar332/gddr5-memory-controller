@@ -254,7 +254,7 @@ The cocotb reference model keeps a history of recent commands and checks each pa
 
 **Mutation testing.** Faults were injected into both modules: wrong or missing loads for each spacing, off-by-one windows, the window ignoring a slot, a window push by an illegal ACT, wrong group mapping, ignored bank-group disable, the keep-the-larger rule replaced by a plain load. Some survived the first pass and led to additions: the illegal-ACT test, the standalone window testbench, and the odd timing set. After those, every fault that changes behavior was caught.
 
-Not yet covered: formal properties (planned in phase 5) and a check against a DRAM model (planned with the behavioral PHY).
+Formal properties are in `formal/` (see `formal/README.md`), and the behavioural device model `tests_cocotb/dram_model.py` checks the whole command stream in the data-path runs, which drive the full top (this module is inside it); there is still no PHY.
 
 ## 11. Spec traceability
 
