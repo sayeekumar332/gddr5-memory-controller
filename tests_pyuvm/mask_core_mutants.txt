@@ -1,0 +1,14 @@
+# file: gddr5_ctrl_core.v
+# runs: mask
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+wsm_cycles_swapped @@ (left == 2'd2) ? {byte_mask(data, 2), byte_mask(data, 0)} : @@ (left == 2'd2) ? {byte_mask(data, 3), byte_mask(data, 1)} : @@ 1
+wsm_second_cycle_wrong_bytes @@ {byte_mask(data, 3), byte_mask(data, 1)}; @@ {byte_mask(data, 2), byte_mask(data, 1)}; @@ 1
+wsm_first_cycle_wrong_bytes @@ (left == 2'd2) ? {byte_mask(data, 2), byte_mask(data, 0)} : @@ (left == 2'd2) ? {byte_mask(data, 2), byte_mask(data, 1)} : @@ 1
+wdm_wrong_group @@ assign mask_w = !wsm        ? {byte_mask(data, 2), byte_mask(data, 0)} : @@ assign mask_w = !wsm        ? {byte_mask(data, 0), byte_mask(data, 2)} : @@ 1
+wsm_one_cycle @@ left <= 2'd2;\n                    wsm  <= 1'b1; @@ left <= 2'd1;\n                    wsm  <= 1'b1; @@ 1
+wdm_two_cycles @@ left <= 2'd1;\n                    wsm  <= 1'b0; @@ left <= 2'd2;\n                    wsm  <= 1'b0; @@ 1
+wsm_taken_as_wdm @@ wire s_wsm = s_cmd_valid && (s_cmd == `GDDR5_CMD_WSM || s_cmd == `GDDR5_CMD_WSMA); @@ wire s_wsm = s_cmd_valid && (s_cmd == `GDDR5_CMD_WSM); @@ 1
+wdma_no_mask @@ wire s_wdm = s_cmd_valid && (s_cmd == `GDDR5_CMD_WDM || s_cmd == `GDDR5_CMD_WDMA); @@ wire s_wdm = s_cmd_valid && (s_cmd == `GDDR5_CMD_WDM); @@ 1
+mask_bit_order @@ byte_mask[b] = m[b*4 + n]; @@ byte_mask[b] = m[(7-b)*4 + n]; @@ 1
+mask_not_blocking_sched @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent || mask_busy; @@ wire sched_hold = hold || drain || ext_valid || ref_cmd || ref_urgent; @@ 1
+mask_data_not_loaded @@ data <= s_wmask;\n                end else if (s_wdm) begin @@ data <= 32'd0;\n                end else if (s_wdm) begin @@ 1

@@ -1,0 +1,9 @@
+# file: gddr5_sched.v
+# runs: mask
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+wdm_ignores_second_pair @@ if (m[b*4] != m[b*4+1] || m[b*4+2] != m[b*4+3]) pairs_equal = 1'b0; @@ if (m[b*4] != m[b*4+1]) pairs_equal = 1'b0; @@ 1
+wdm_ignores_first_pair @@ if (m[b*4] != m[b*4+1] || m[b*4+2] != m[b*4+3]) pairs_equal = 1'b0; @@ if (m[b*4+2] != m[b*4+3]) pairs_equal = 1'b0; @@ 1
+wdm_pairs_crossed @@ if (m[b*4] != m[b*4+1] || m[b*4+2] != m[b*4+3]) pairs_equal = 1'b0; @@ if (m[b*4] != m[b*4+2] || m[b*4+1] != m[b*4+3]) pairs_equal = 1'b0; @@ 1
+zero_mask_is_mask @@ wire use_mask = (WMASK_EN != 0) && q_write && (q_wmask != 32'd0); @@ wire use_mask = (WMASK_EN != 0) && q_write; @@ 1
+force_wsm_ignored @@ && (MASK_FORCE_WSM == 0); @@ ; @@ 1
+ap_class_not_applied @@ if (use_wdm)       cmd = (AUTO_PRECHARGE != 0) ? `GDDR5_CMD_WDMA : `GDDR5_CMD_WDM; @@ if (use_wdm)       cmd = `GDDR5_CMD_WDM; @@ 1

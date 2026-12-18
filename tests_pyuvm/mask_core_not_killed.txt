@@ -1,0 +1,7 @@
+# file: gddr5_ctrl_core.v
+# Not killed by the pyuvm runs (see the README): with the write-to-precharge and tRFC values of the
+# standard, no refresh or precharge can be ready in the one or two cycles after a write.
+# runs: mask
+# name @@ old text @@ new text @@ occurrence (1-based); \n in a field is a line break
+mask_not_blocking_refresh @@ assign ref_issue = ref_valid && !hold && !ext_valid && !mask_busy; @@ assign ref_issue = ref_valid && !hold && !ext_valid; @@ 1
+mask_not_blocking_precharge @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid && !mask_busy; @@ assign pre_issue = pre_want && pre_legal && !hold && !ref_issue && !ext_valid; @@ 1

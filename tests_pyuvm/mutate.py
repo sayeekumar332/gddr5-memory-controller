@@ -46,15 +46,37 @@ def make_var(name):
                        capture_output=True, text=True, cwd=os.path.dirname(MAKEFILE))
     return r.stdout.strip()
 
+def mask_runs():
+    """Closures with write masks: the top (default timings; small timings with forced WSM and
+    auto-precharge; and auto-precharge with WDMA) and the data path (defaults, with refresh, with dense refresh so that a refresh falls in a mask
+    cycle, with DBI and CRC). The data runs
+    get DUT=data in main()."""
+    top, data = "-Pgddr5_ctrl_top.", " -Pgddr5_ctrl_data.WMASK_EN=1"
+    return [("closure", "_w1", top + "WMASK_EN=1"),
+            ("closure", "_w2", top_small() + f" {top}WMASK_EN=1 {top}MASK_FORCE_WSM=1 {top}AUTO_PRECHARGE=1 "
+             f"{top}FIFO_DEPTH=3"),
+            ("data_closure", "_Mw", make_var("DATA_A") + data),
+            ("data_closure", "_Mr", make_var("UVMDATA_R") + data),
+            ("closure", "_w3", f"{top}WMASK_EN=1 {top}AUTO_PRECHARGE=1"),
+            ("data_closure", "_Mq", make_var("DATA_A") + data + " -Pgddr5_ctrl_data.REFRESH_EN=1 "
+             "-Pgddr5_ctrl_data.TREFI=70 -Pgddr5_ctrl_data.TRFC=14"),
+            ("data_closure", "_Mc", make_var("UVMDATA_DC") + data)]
+
+
 def main():
     mutfile = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "formal", "ctrl_top", "mutants.txt")
     TOPFILE = TOP
+    mask_runs_wanted = False
     for line in open(mutfile):
         if line.startswith("# file:"):
             TOPFILE = line.split(":", 1)[1].strip()
+        if line.startswith("# runs: mask"):
+            mask_runs_wanted = True
     text = open(os.path.join(RTL, TOPFILE)).read()
     extra = []
-    if TOPFILE == TOP:
+    if mask_runs_wanted:      # mutants of the write-mask code: the closures with WMASK_EN on (see mask_runs)
+        runs = mask_runs()
+    elif TOPFILE == TOP:
         runs = [("closure", "", ""),
                 ("closure", "_d1", top_small() + " -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1")] + life_runs()
     else:
@@ -101,7 +123,8 @@ def main():
                 else:
                     cmd = None
                 r = subprocess.run(cmd, capture_output=True, text=True) if cmd else subprocess.run(
-                    ["make", "-C", HERE, *extra, "WALL_TIMEOUT_S=120", f"TEST={test}", f"TAG={tag}", f"RTL_DIR={work}",
+                    ["make", "-C", HERE, *(extra or (["DUT=data"] if test.startswith("data_") else [])),
+                     "WALL_TIMEOUT_S=120", f"TEST={test}", f"TAG={tag}", f"RTL_DIR={work}",
                      f"SIM_BUILD={work}/sb{tag}", f"COCOTB_RESULTS_FILE={work}/r{tag}.xml",
                      f"COV_XML={work}/c.xml", f"PARAMS={params}"],
                     capture_output=True, text=True)
