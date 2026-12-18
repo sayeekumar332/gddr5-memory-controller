@@ -157,6 +157,11 @@ module gddr5_cmd_enc #(
                     a_l  = {2'b11, 1'b1, 1'b0, 1'b1, 1'b1, addr[7:0]};
                 end
                 // Training: READ/WRITE command pins with A11=H A10=H A8=L
+                `GDDR5_CMD_ADTRD: begin   // special READ of address training mode (5.2):
+                    c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;
+                    ba_l = bank;                  // the address pins carry the pattern to
+                    a_l  = addr;                  // be echoed, so nothing is fixed here
+                end
                 `GDDR5_CMD_RDTR: begin
                     c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;
                     a_l  = 14'h3EFF;                  // A8 low, others high

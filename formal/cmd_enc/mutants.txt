@@ -40,3 +40,6 @@ mask_a0_beat4_wrong @@ a_l[0]  = mask[4];  a_l[1] = mask[5]; @@ a_l[0]  = mask[5
 mask_group_bytes_swapped @@ ba_l[2] = mask[8];  ba_l[1] = mask[9]; @@ ba_l[2] = mask[9];  ba_l[1] = mask[8]; @@ 1
 mask_cs_high @@ c_cs_n = 1'b0;\n            a_l[10] = mask[0]; @@ c_cs_n = 1'b1;\n            a_l[10] = mask[0]; @@ 1
 mask_with_cmd_no_error @@ err_c = 1'b1;                             // two uses of one cycle @@ err_c = 1'b0;                             // two uses of one cycle @@ 1
+adtrd_we_low @@ c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b1;\n                    ba_l = bank;                  // the address pins carry @@ c_cs_n = 1'b0; c_ras_n = 1'b1; c_cas_n = 1'b0; c_we_n = 1'b0;\n                    ba_l = bank;                  // the address pins carry @@ 1
+adtrd_a8_forced @@ a_l  = addr;                  // be echoed, so nothing is fixed here @@ a_l  = {addr[13:9], 1'b0, addr[7:0]};  // be echoed, so nothing is fixed here @@ 1
+adtrd_bank_fixed @@ ba_l = bank;                  // the address pins carry @@ ba_l = 4'hF;                  // the address pins carry @@ 1
