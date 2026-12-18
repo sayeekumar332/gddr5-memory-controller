@@ -151,6 +151,10 @@ pyuvm:
 	$(MAKE) -C tests_pyuvm TEST=closure TAG=_xap PARAMS="-Pgddr5_ctrl_top.MAP_XOR=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"
 	$(MAKE) -C tests_pyuvm TEST=closure TAG=_d1 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=1 -Pgddr5_ctrl_top.MAP_XOR=1"
 	$(MAKE) -C tests_pyuvm TEST=closure TAG=_d3 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.FIFO_DEPTH=3 -Pgddr5_ctrl_top.MAP_MODE=0"
+	$(MAKE) -C tests_pyuvm TEST=mask TAG=_w1 PARAMS="-Pgddr5_ctrl_top.WMASK_EN=1"
+	$(MAKE) -C tests_pyuvm TEST=closure TAG=_w1 PARAMS="-Pgddr5_ctrl_top.WMASK_EN=1"
+	$(MAKE) -C tests_pyuvm TEST=closure TAG=_w3 PARAMS="-Pgddr5_ctrl_top.WMASK_EN=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1"
+	$(MAKE) -C tests_pyuvm TEST=closure TAG=_w2 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.WMASK_EN=1 -Pgddr5_ctrl_top.MASK_FORCE_WSM=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1 -Pgddr5_ctrl_top.FIFO_DEPTH=3"
 
 # pyuvm lifecycle tests: init, power-down/self-refresh and training on the cocotb configs
 # (tests_pyuvm/life_configs.txt). Not part of `make pyuvm`; about 2 minutes.
@@ -170,6 +174,13 @@ pyuvm-data:
 	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_DC PARAMS="$(UVMDATA_DC)" || exit 1; \
 	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_NC PARAMS="$(UVMDATA_NC)" || exit 1; \
 	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_RC PARAMS="$(UVMDATA_RC)" || exit 1; done
+	# write masks on the data path: MA = A, MR = R (lifecycle checker), MC = DC (auto-precharge, DBI,
+	# CRC), MQ = A with refresh every 70 cycles (a refresh then often meets a mask cycle)
+	for t in mask data_closure; do \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_MA PARAMS="$(DATA_A) -Pgddr5_ctrl_data.WMASK_EN=1" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_MR PARAMS="$(UVMDATA_R) -Pgddr5_ctrl_data.WMASK_EN=1" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_MC PARAMS="$(UVMDATA_DC) -Pgddr5_ctrl_data.WMASK_EN=1" || exit 1; \
+	  $(MAKE) -C tests_pyuvm DUT=data TEST=$$t TAG=_MQ PARAMS="$(DATA_A) -Pgddr5_ctrl_data.REFRESH_EN=1 -Pgddr5_ctrl_data.TREFI=70 -Pgddr5_ctrl_data.TRFC=14 -Pgddr5_ctrl_data.WMASK_EN=1" || exit 1; done
 
 # Mutation check of the pyuvm environment (about 40 minutes with the lifecycle runs).
 pyuvm-mutate:
@@ -188,7 +199,7 @@ synth:
 synth-map:
 	for c in $(filter-out data_%,$(SYNTH_CFGS)); do synth/map.sh $$c || exit 1; done
 gatesim:
-	for c in $(filter-out data_% mask_%,$(SYNTH_CFGS)); do synth/gatesim.sh $$c || exit 1; done
+	for c in $(filter-out data_%,$(SYNTH_CFGS)); do synth/gatesim.sh $$c || exit 1; done
 
 # Tables of the cocotb and synthesis results already on disk (reads only; see scripts/report.pl).
 report:
@@ -243,6 +254,7 @@ cocotb:
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_wm1 PARAMS="-Pgddr5_ctrl_top.WMASK_EN=1"
 	$(MAKE) -C tests_cocotb DUT=ctrl_top TAG=_wm2 PARAMS="$(TOP_SMALL) -Pgddr5_ctrl_top.WMASK_EN=1 -Pgddr5_ctrl_top.MASK_FORCE_WSM=1 -Pgddr5_ctrl_top.AUTO_PRECHARGE=1 -Pgddr5_ctrl_top.FIFO_DEPTH=3"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_a PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0"
+	$(MAKE) -C tests_cocotb DUT=hynix TAG=_wm PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.WMASK_EN=1"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_b PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=800 -Pgddr5_h5gq2h24afr.BG_ENABLE=0 -Pgddr5_h5gq2h24afr.MAP_MODE=0"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_c PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=1000 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.WL=4 -Pgddr5_h5gq2h24afr.CL=15 -Pgddr5_h5gq2h24afr.MAP_XOR=1"
 	$(MAKE) -C tests_cocotb DUT=hynix TAG=_d PARAMS="-Pgddr5_h5gq2h24afr.REFRESH_EN=0 -Pgddr5_h5gq2h24afr.TCK_PS=800 -Pgddr5_h5gq2h24afr.VDD_135=1 -Pgddr5_h5gq2h24afr.X16=1 -Pgddr5_h5gq2h24afr.BANK_GROUPS=8 -Pgddr5_h5gq2h24afr.AUTO_PRECHARGE=1 -Pgddr5_h5gq2h24afr.FIFO_DEPTH=3"

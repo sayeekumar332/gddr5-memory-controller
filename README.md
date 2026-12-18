@@ -2,7 +2,7 @@
 
 A GDDR5 SGRAM memory controller written in Verilog-2005, built to the JEDEC standard **JESD212C.01** and verified with a Verilog testbench, cocotb, pyuvm and assertion-based checks. Everything is simulated; there is no silicon or FPGA board validation.
 
-> **Status:** RTL for the command path, host-facing top, refresh, power-up, power-down/self-refresh and WCK2CK training is written and checked in simulation and with bounded formal proofs. The data path (write queue, DQ timing, read return, DBI, CRC/EDC checking; `gddr5_ctrl_data`) is checked in cocotb and pyuvm against a Python device model with fault injection; there is no write mask or PHY yet, and the design is synthesised and timed only against an open 45 nm library at an arbitrary clock (`synth/README.md`). Everything is simulation or formal only; nothing has run on silicon or an FPGA.
+> **Status:** RTL for the command path, host-facing top, refresh, power-up, power-down/self-refresh and WCK2CK training is written and checked in simulation and with bounded formal proofs. The data path (write queue, DQ timing, read return, DBI, CRC/EDC checking; `gddr5_ctrl_data`) is checked in cocotb and pyuvm against a Python device model with fault injection; write masks (WDM, WSM; `WMASK_EN`, off by default) are in, there is no PHY yet, and the design is synthesised and timed only against an open 45 nm library at an arbitrary clock (`synth/README.md`). Everything is simulation or formal only; nothing has run on silicon or an FPGA.
 
 ## What exists
 
@@ -33,7 +33,7 @@ CI runs structure, lint and simulation, branch-name, the fast formal proofs and 
 
 ## Not done yet
 
-Write masks in the pyuvm layer and the Hynix wrapper test (the controller side `WMASK_EN`, the device model and the data tests are in; off by default), the EDC hold pattern check and AC DBI, PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
+Write masks are in (`WMASK_EN`, off by default: scheduler, host port, device model, data tests, pyuvm checks). Not done: the EDC hold pattern check and AC DBI, PHY, a formal proof of the data path, timing at a realistic clock and place and route, the unbounded formal proofs.
 
 ## Reference
 

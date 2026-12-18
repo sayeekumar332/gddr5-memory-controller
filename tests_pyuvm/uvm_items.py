@@ -36,12 +36,13 @@ def encode(mode, xor, bank, row, col, col_w):
 class HostItem(uvm_sequence_item):
     """One host request: read or write at a flat address, then `gap` idle cycles."""
 
-    def __init__(self, name="host_item", write=0, addr=0, gap=0, data=None):
+    def __init__(self, name="host_item", write=0, addr=0, gap=0, data=None, wmask=0):
         super().__init__(name)
         self.write = int(write)
         self.addr = int(addr)
         self.gap = int(gap)
         self.data = data      # 256-bit word of a write; None: the BFM picks a random word
+        self.wmask = int(wmask)   # write mask, bit beat*4 + byte lane, 1 = inhibit (writes only)
 
     def __str__(self):
         return f"{'WR' if self.write else 'RD'} addr={self.addr:#x} gap={self.gap}"

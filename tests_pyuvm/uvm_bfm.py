@@ -55,6 +55,8 @@ class CycleTxn:
     err_refresh: int = 0
     # Data path (gddr5_ctrl_data only); see uvm_data.py.
     wdata: int = 0                 # h_wdata as driven
+    wmask: int = 0                 # h_wmask as driven (a write that is presented, else 0)
+    mask_busy: int = 0
     r_valid: int = 0
     r_data: int = 0
     dq_w: tuple = (0, 0)           # (dq_wvalid, dq_wdata)
@@ -103,6 +105,8 @@ class TopBfm:
         self.p_train_done = 0.3
         self.phy = None              # WCK2CK phase-detector model, see set_phy()
         self.mr3 = None
+        self.has_wmask = hasattr(dut, "h_wmask")
+        self.wmask_en = self.has_wmask and self.param("WMASK_EN") != 0
         self.has_data = hasattr(dut, "dq_wvalid")      # gddr5_ctrl_data: data path present
         self.device = None                             # DramCore, see uvm_device.py
         self.data_rng = random.Random(77)
@@ -140,6 +144,8 @@ class TopBfm:
     async def reset(self):
         d = self.dut
         cocotb.start_soon(Clock(d.clk, 10, unit="ns").start())
+        if hasattr(d, "h_wmask"):
+            d.h_wmask.value = 0
         for s in ("h_valid", "h_write", "h_addr", "hold", "abi_enable", "cke_n_in", "init_start",
                   "pd_req", "sr_req", "train_done", "train_req"):
             getattr(d, s).value = 0
@@ -188,6 +194,8 @@ class TopBfm:
             if item is not None:
                 d.h_write.value = item.write
                 d.h_addr.value = item.addr
+                if self.has_wmask:
+                    d.h_wmask.value = item.wmask if item.write and self.wmask_en else 0
                 if self.has_data:
                     if item.write and item.data is None:
                         item.data = self.data_rng.getrandbits(256)
@@ -223,7 +231,10 @@ class TopBfm:
                            (int(d.wck23_step.value), int(d.wck23_inc.value))),
                 wck_ok=int(d.wck_ok.value), wck_fail=int(d.wck_fail.value),
                 bank_idle=int(d.bank_idle.value), ref_debt=int(d.ref_debt.value),
-                req_done=int(d.req_done.value), err_refresh=int(d.err_refresh.value))
+                req_done=int(d.req_done.value), err_refresh=int(d.err_refresh.value),
+                wmask=(item.wmask if item.write and self.wmask_en else 0)
+                if item is not None else 0,
+                mask_busy=int(d.mask_busy.value) if self.has_wmask else 0)
             if self.has_data:
                 self._sample_data(txn, item, dq_r)
             if self.phy is not None:

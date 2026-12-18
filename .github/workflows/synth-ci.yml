@@ -30,7 +30,7 @@ jobs:
         if: ${{ !startsWith(matrix.cfg, 'data_') }}
         run: synth/map.sh ${{ matrix.cfg }}
       - name: Gate-level simulation (pyuvm closure on both netlists)
-        if: ${{ !startsWith(matrix.cfg, 'data_') && !startsWith(matrix.cfg, 'mask_') }}
+        if: ${{ !startsWith(matrix.cfg, 'data_') }}
         run: synth/gatesim.sh ${{ matrix.cfg }}
       - name: Upload reports
         if: always()
