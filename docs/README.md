@@ -12,6 +12,7 @@
 | [../rtl/gddr5_refresh_ab_README.md](../rtl/gddr5_refresh_ab_README.md) | 1.0 | Module specification for the all-bank REFRESH scheduler |
 | [../rtl/gddr5_wck_train_README.md](../rtl/gddr5_wck_train_README.md) | 1.0 | Module specification for the WCK2CK training sequencer |
 | [../rtl/gddr5_datapath_README.md](../rtl/gddr5_datapath_README.md) | 1.0 | Module specification for the data path (write queue, DQ timing, read return, DBI, CRC/EDC) |
+| [../rtl/gddr5_addr_train_README.md](../rtl/gddr5_addr_train_README.md) | 1.0 | Module specification for the address training sequencer |
 | [write-mask-design.md](write-mask-design.md) | implemented | Write masks (WDM, WSM): standard reading, design, what was delivered |
 | [devices/sk-hynix-h5gq2h24afr.md](devices/sk-hynix-h5gq2h24afr.md) | 1.0 | SK hynix H5GQ2H24AFR profile: datasheet timings, derived cycle counts, differences from JEDEC defaults, open items |
 | [traceability.md](traceability.md) | generated | Requirement-to-test traceability: each requirement linked to the tests and proofs that exercise it |
