@@ -93,6 +93,6 @@ The caller chooses the values that are legal for the speed grade; the module doe
 - The power-up sequence (datasheet section 1.1, steps 5 to 19) is implemented in `gddr5_init`; it is connected in the wrapper (`INIT_EN`, off by default) with timings derived from `TCK_PS` and the mode registers generated from the wrapper parameters (section Mode registers).
 - Power-down and self-refresh: `gddr5_power`, connected in the wrapper (`POWER_EN`, off by default); tCKE, tPD, tXPN follow the speed grade, tRDSRE = CL+2, tWRSRE from WL, tDAL and CRCWL, exit wait tXSNRW = tRFC. The 1.35 V table reads ambiguously; the larger value is used.
 - WCK2CK training: `gddr5_wck_train`, connected in the wrapper (`WCK_TRAIN_EN`, off by default); the MR3 values for entering and leaving training mode and for the WCK01/WCK23 inversion bits (A4, A2, A3) come from the programmed MR3. The PLL lock time `WT_TLK` is a placeholder.
-- Not yet built: address training and the vendor-ID read (steps 13 to 15), read and write training (LDFF, RDTR, WRTR), and data paths.
+- Not yet built: address training and the vendor-ID read (steps 13 to 15) and the read and write training sequences (the RDTR and WRTR commands are encoded, LDFF is not). Built since: the data path (`gddr5_datapath`, `gddr5_ctrl_data`) and write masks (`WMASK_EN`).
 - The WRTR, RDTR and LDFF commands are allowed during refresh after tREFTR when MR5 A2 is 0; the controller does not use this.
 - The datasheet text says the refreshing state ends at tRC while the AC table gives tRFC. The wrapper uses tRFC.

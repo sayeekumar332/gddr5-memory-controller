@@ -161,7 +161,7 @@ Simple valid/ready protocol. An AXI4 wrapper can be added later without changing
 | `req_addr` | in | `ADDR_W` | Byte address, burst-aligned (32 bytes per burst on x32) |
 | `req_id` | in | `ID_W` | Returned with read data |
 | `req_wdata` | in | 256 | One full burst (8 beats × 32 bits) |
-| `req_wmask` | in | 32 | Byte-enable (used when write masking is enabled, phase 3) |
+| `req_wmask` | in | 32 | Write mask, bit i = byte i of the 256-bit word, 1 = inhibit (used with `WMASK_EN`; in the implemented top the port is `h_wmask`, see `docs/write-mask-design.md`) |
 | `rsp_valid` / `rsp_ready` | out / in | 1 | Read response handshake |
 | `rsp_id` | out | `ID_W` | Matching request id |
 | `rsp_rdata` | out | 256 | One full burst |
@@ -361,7 +361,7 @@ Inputs: request queue entries (from `gddr5_host_if` through `gddr5_addr_map`), b
 - **Per-bank refresh** (REFPB) is used when enabled in MR8 and supported by the vendor. REF and REFPB are distinguished by address pin A8. The target bank must be idle, and the per-bank interval is tREFIPB.
 - The standard allows training commands (WRTR, RDTR, LDFF) to run in parallel with refresh after tREFTR if MR5 bit A2 is 0; the controller exposes this to `gddr5_training` as an optional mode.
 
-**Implemented (rev 0.9):** `gddr5_power` sequences precharge power-down and self-refresh entry and exit: [`rtl/gddr5_power_README.md`](../rtl/gddr5_power_README.md). It is not yet connected to `gddr5_ctrl_top`.
+**Implemented (rev 0.9):** `gddr5_power` sequences precharge power-down and self-refresh entry and exit: [`rtl/gddr5_power_README.md`](../rtl/gddr5_power_README.md). It is connected in `gddr5_ctrl_top` (`POWER_EN`, off by default).
 
 **Self-refresh** (§7.16)
 - *Entry:* all banks precharged and tRP met, last read/write data (and CRC) complete (tRDSRE / tWRSRE). The entry command looks like a REFRESH with CKE_n driven high. After entry the controller sends NOPs for tCKSRE. Clocks may then be stopped or changed.
@@ -436,7 +436,7 @@ Neither LDFF/RDTR nor WRTR/RDTR touch the memory array, which means training doe
 - Accepts one 256-bit burst from the host, buffers it until the scheduler issues the WRITE, and presents it to the PHY at write latency WLmrs after the command.
 - **DBI** (§7.11): for each byte, if more than four of the eight DQ bits would be low, the byte is inverted and DBI_n is driven low; otherwise it is sent unchanged with DBI_n high. Limiting low bits to four per byte reduces power and noise. DBI is enabled by the WDBI bit in MR1.
 - **CRC** (§7.12): the controller computes the same CRC the device computes over each byte lane's burst (CRC-8 using the ATM HEC polynomial x⁸ + x² + x + 1, seed zero, over the 8 DQ bits plus the DBI bit across 8 beats = 72 bits per lane) and compares it with the checksum returned on the EDC pin. A mismatch sets `rsp_err` or an error flag for the write. The device performs detection only, no correction, so retry is the controller's choice (retry policy is a CSR option).
-- Write data **mask** variants (WOM, WSM, WDM, §7.7–7.8) are deferred to phase 3; the interface already carries `req_wmask`.
+- Write data **mask** variants (WOM, WSM, WDM, §7.7–7.8): implemented as `WMASK_EN` (off by default): the scheduler picks the command from the mask, the mask goes out on the cycles after the command, and the write data itself is unchanged (`docs/write-mask-design.md`).
 
 ### 6.10 `gddr5_rdata_path` — read data path
 **Spec basis:** §7.9–7.12, §7.21.
@@ -562,7 +562,7 @@ These are deliberate gaps in revision 0.1, not hidden assumptions.
 | # | Item | Plan |
 |---|---|---|
 | O1 | LDFF encoding: data-bit placement (Table 17 note 7) overlaps the fixed A8/A10 qualifier pins | Re-read §5.4 and the LDFF figure; encode when resolved. RDTR and WRTR are done (Section 6.7) |
-| O2 | Write mask data handling (WOM/WSM/WDM command encodings are done) | Read §7.7–7.8 for how mask data accompanies the burst, then define `req_wmask` handling |
+| O2 | Write mask data handling | Closed: implemented with `WMASK_EN` (`docs/write-mask-design.md`) |
 | O3 | READ timing and DQ preamble details (§7.9, §7.10) | Read and add data-window timing diagrams |
 | O4 | Address training and WCK2CK protocol details (§5.2, §5.3) | Read in full; write `docs/training_algorithm.md` |
 | O5 | Exact MR field definitions (§6.1–6.11) | Generate a field table from the standard when writing `gddr5_csr` |
