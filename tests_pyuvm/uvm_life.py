@@ -25,6 +25,7 @@ from pyuvm import (ConfigDB, uvm_analysis_port, uvm_component, uvm_driver, uvm_s
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests_cocotb"))
 from test_cmd_enc import expected as pins_expected                    # noqa: E402
+from uvm_mask import MaskTracker, norm                                # noqa: E402,F401
 from test_init import InitModel, NOP, MRS, PREALL, REF                # noqa: E402
 
 RD = (4, 5, 12)
@@ -165,6 +166,7 @@ class LifeChecker(uvm_subscriber):
         g = bfm.param
         self.ev_ap = uvm_analysis_port("ev_ap", self)
         self.abi_low = g("ABI_MAX_LOW")
+        self.masks = MaskTracker(bfm)
         self.has_init, self.has_power, self.has_train = g("INIT_EN"), g("POWER_EN"), g("WCK_TRAIN_EN")
         self.n_errors, self.messages = 0, []
         self.accepted = self.done = 0
@@ -221,7 +223,7 @@ class LifeChecker(uvm_subscriber):
             self.logger.error("cycle %d: %s", cycle, text)
 
     def idle(self):
-        return self.accepted == self.done
+        return self.accepted == self.done and self.masks.idle()
 
     def emit(self, *ev):
         self.ev_ap.write(ev)
@@ -235,8 +237,9 @@ class LifeChecker(uvm_subscriber):
                 self.error(now, f"{name} high")
         if t.err_refresh:
             self.error(now, "err_refresh high")
+        mask_exp = self.masks.step(t, NAMES.get(t.code, "NOP") if t.valid else None, self.error)
         if self.prev is not None:
-            exp = pins_expected(*self.prev, abi_max_low=self.abi_low)
+            exp = mask_exp or pins_expected(*self.prev, abi_max_low=self.abi_low)
             if t.pins != exp:
                 self.error(now, f"pins {t.pins} != {exp} for {self.prev}")
         self.prev = (NAMES.get(t.code, "NOP") if t.valid else "DES",

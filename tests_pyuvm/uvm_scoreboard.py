@@ -25,9 +25,10 @@ from test_ctrl_core import BANK_PARAMS, KIND, NAME, plan              # noqa: E4
 from test_timing import PARAM_NAMES as TIMING_PARAMS, TimingModel     # noqa: E402
 
 from uvm_items import decode                                          # noqa: E402
+from uvm_mask import MaskTracker, norm                                # noqa: E402
 
 # One accepted host request as the scoreboard saw it: state is "closed", "hit" or "miss".
-ReqInfo = namedtuple("ReqInfo", "cycle write bank row col state level")
+ReqInfo = namedtuple("ReqInfo", "cycle write bank row col state level mask", defaults=(0,))
 
 
 class TopScoreboard(uvm_subscriber):
@@ -52,6 +53,7 @@ class TopScoreboard(uvm_subscriber):
         self.messages = []
         self.n_errors = 0
         self.checked_cycles = 0
+        self.masks = MaskTracker(bfm)
 
     def error(self, cycle, text):
         self.n_errors += 1
@@ -60,13 +62,14 @@ class TopScoreboard(uvm_subscriber):
             self.logger.error("cycle %d: %s", cycle, text)
 
     def idle(self):
-        return self.accepted == self.done and self.seen == len(self.expected)
+        return self.accepted == self.done and self.seen == len(self.expected) and self.masks.idle()
 
     def write(self, t):
         now = t.cycle
         self.checked_cycles += 1
+        mask_exp = self.masks.step(t, NAME[t.code] if t.valid else None, self.error)
         if self.prev is not None:
-            exp = pins_expected(*self.prev, abi_max_low=self.abi_low)
+            exp = mask_exp or pins_expected(*self.prev, abi_max_low=self.abi_low)
             if t.pins != exp:
                 self.error(now, f"pins {t.pins} != {exp} for {self.prev}")
         for name, v in zip(("err_bank", "err_timing", "err_enc"), t.errs):
@@ -94,7 +97,7 @@ class TopScoreboard(uvm_subscriber):
                 if self.seen >= len(self.expected):
                     self.error(now, f"{name} with no request outstanding")
                 else:
-                    if (name, t.bank, t.addr) != self.expected[self.seen]:
+                    if (norm(name), t.bank, t.addr) != self.expected[self.seen]:
                         self.error(now, f"issued {(name, t.bank, t.addr)}, "
                                         f"expected {self.expected[self.seen]}")
                     self.seen += 1
@@ -124,7 +127,7 @@ class TopScoreboard(uvm_subscriber):
             state = "closed" if cur is None else ("hit" if cur == row else "miss")
             self.expected.extend(plan((t.h_write, bank, row, col), self.open_rows, self.ap_mode))
             self.accepted += 1
-            self.req_ap.write(ReqInfo(now, t.h_write, bank, row, col, state, t.level))
+            self.req_ap.write(ReqInfo(now, t.h_write, bank, row, col, state, t.level, t.wmask))
 
     def check_phase(self):
         if self.accepted != self.done:
@@ -137,3 +140,5 @@ class TopScoreboard(uvm_subscriber):
     def report_phase(self):
         self.logger.info("scoreboard: %d cycles, %d requests accepted and completed, %d commands, "
                          "%d errors", self.checked_cycles, self.done, self.seen, self.n_errors)
+        if self.masks.en:
+            self.logger.info("write masks: %s", self.masks.counts)
